@@ -89,7 +89,8 @@ Rules: sentence case everywhere. Numbers use `en-GB` formatting with thousands s
 ## 4. Layout
 
 - **Page**: `max-width: 1440px`, gutter as above, a 12-column grid with 24 px gaps.
-- **Page head**: on the left, an overline (yellow location tag "Step 4 of 7" plus a micro label), the H1 and a lead paragraph. On the right, the **routine route map** (see 8.10).
+- **Page head**: one column at every width, 44 px between its two parts. First the overline (yellow location tag "Step 4 of 7" plus a micro label), the H1 and a lead paragraph (at most 38em wide, so lines stay readable). Below them, the **routine route map** (see 8.10) as a full-width strip.
+- **H1 size**: `clamp(40px, 5vw, 72px)`, `max-width: 30ch`, balanced wrapping; this replaces the page-title size in section 3. 30ch is the narrowest measure at which Home's live sentence fits in 2 lines at 1440 px (4 at 390 px) for every wording, up to "100 of 100 products".
 - **Common splits**: `8 + 4` (chart + reading guide), `6 + 6` (two related pictures), `4 + 4 + 4` (states, small multiples), full width (tables, long charts).
 - **Analysis**: a sticky "aisle index" on the left (230 px) and the content on the right.
 - **Breakpoints**: below 1100 px every split stacks and the aisle index becomes a horizontal scroller. Below 760 px the nav becomes a scrolling row under the brand, section numbers sit above their titles, ledger rows become stock cards, and bar rows put the bar on its own line.
@@ -106,6 +107,8 @@ Rules: sentence case everywhere. Numbers use `en-GB` formatting with thousands s
 | Nav | Five tabs with icon and label. A yellow 5 px tab on the left **pulls out to fill the tab on hover** (width transition). The current page is ink-filled and has `aria-current="page"`. |
 | Data LED | "Mock data" (amber, steady) or "Live" (green, slow pulse), from `config.js apiBase`. A tooltip names the source. |
 | Theme switch | Button "Day shift" (sun) / "Night shift" (moon), `aria-pressed`, stored in `localStorage` with try/catch. |
+| Page head | One column: tag row, H1 and lead, then the route strip (section 4). |
+| Route strip | Full content width. Seven 28 px stations spread evenly (`display: flex; justify-content: space-between`), with the dashed line running behind them from the first station to the last. Labels are centred under their station, except the first (left-aligned) and the last (right-aligned), so the strip meets both page edges; label width `clamp(80px, 10.5vw, 150px)`. "You are here" sits above the current station, aligned the same way, and never wraps. A station that is also on this page has an ink border and a 5 px yellow bottom edge. Below 760 px only the current station keeps its label. |
 | Disclaimer | Hazard-tape strip with a bold lead-in and the text from `/api/disclaimer` (static fallback). It always shows, with an optional "Why?" disclosure. |
 | Footer | A "packing slip": perforated top edge and four columns (About, Pages, Model and data, System). The System column has an API health LED and the build stamp ("Model ensemble · data to 28 Nov 2011 · forecast week 5 Dec 2011", from `/api/model-info`). Kaggle links appear **only** when `/api/model-info` returns real URLs. |
 | Skip link | "Skip to content", visible on focus. |

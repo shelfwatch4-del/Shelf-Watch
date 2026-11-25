@@ -58,6 +58,13 @@
     var uses = all("use").map(function (u) { return u.getAttribute("href"); });
     var missing = uses.filter(function (h) { return !d.querySelector(h); });
     check("one icon sprite, and every icon points at a symbol" + tag, all(T("icon-sprite")).length === 1 && uses.length >= 6 && !missing.length, missing.join(","));
+    // Page head: one column, with the route as an evenly spaced full-width strip under the lead.
+    var rt = q(T("route")).getBoundingClientRect(), main = q("main").getBoundingClientRect();
+    var boxes = all(T("route") + " li").map(function (li) { return li.getBoundingClientRect(); });
+    var gaps = boxes.slice(1).map(function (b, k) { return b.left - boxes[k].left; });
+    check("route strip sits under the h1 and the lead" + tag, all("h1, h1 ~ p").every(function (e) { return e.getBoundingClientRect().bottom <= rt.top; }));
+    check("route strip is full width and evenly spaced" + tag, Math.abs(rt.width - main.width) < 1 && Math.abs(boxes[0].left - rt.left) < 1 && Math.abs(boxes[6].right - rt.right) < 1 &&
+      Math.max.apply(null, gaps) - Math.min.apply(null, gaps) < 1, rt.width + " of " + main.width + "; " + gaps.map(Math.round).join());
     if (width !== 1100) return f;
 
     var cur = all(T("nav-link")).filter(function (a) { return a.getAttribute("aria-current") === "page"; });

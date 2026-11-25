@@ -61,16 +61,18 @@ main:focus{outline:none} /* only focused by the skip link */
 .tape details{margin-left:auto}
 .tape summary{cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap}
 
-.phead{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:var(--s6);align-items:end;padding:40px 0 28px}
-.phead h1{font-size:clamp(44px,6vw,84px);text-wrap:balance}
+.phead{display:grid;grid-template-columns:minmax(0,1fr);gap:44px;padding:40px 0 28px}
+.phead h1{font-size:clamp(40px,5vw,72px);max-width:30ch;text-wrap:balance}
 .phead .lead{font-size:18.5px;color:var(--mu);max-width:38em;margin-top:12px}
 .phead .over{display:flex;gap:10px;align-items:center;margin-bottom:14px}
 .over .loc{background:var(--y);color:var(--on-y);border-color:var(--ink)}
 
-.route{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);position:relative}
-.route::before{content:"";position:absolute;left:calc(100%/14);right:calc(100%/14);top:13px;border-top:2px dashed var(--ln)}
-.route li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center}
-.route a{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;font-size:11.5px;color:var(--mu);line-height:1.2;padding:0 2px}
+.route{list-style:none;margin:0;padding:0;display:flex;justify-content:space-between;position:relative}
+.route::before{content:"";position:absolute;left:14px;right:14px;top:13px;border-top:2px dashed var(--ln)}
+.route li{position:relative;flex:0 0 28px;width:28px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.route li:first-child,.route li:first-child a{align-items:flex-start;text-align:left}
+.route li:last-child,.route li:last-child a{align-items:flex-end;text-align:right}
+.route a{display:flex;flex-direction:column;align-items:center;gap:6px;width:max-content;max-width:clamp(80px,10.5vw,150px);text-decoration:none;font-size:11.5px;color:var(--mu);line-height:1.2}
 .route i{display:grid;place-items:center;width:28px;height:28px;border:2px solid var(--ln);background:var(--pn);font:700 12px var(--f-mono);font-style:normal;color:var(--mu);
   transition:transform var(--t-fast) var(--ease),border-color var(--t-fast)}
 .route a:hover i{transform:translateY(-3px);border-color:var(--ink);color:var(--ink)}
@@ -78,7 +80,9 @@ main:focus{outline:none} /* only focused by the skip link */
 .route li[aria-current="step"] a{color:var(--ink);font-weight:700}
 .route li.also i{border-color:var(--ink);color:var(--ink);box-shadow:inset 0 -5px 0 var(--y)}
 .route li.also a{color:var(--ink)}
-.route .here{position:absolute;top:-22px;white-space:nowrap;font:700 10px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+.route .here{position:absolute;top:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;font:700 10px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+.route li:first-child .here{left:0;transform:none}
+.route li:last-child .here{left:auto;right:0;transform:none}
 .loc{display:inline-block;white-space:nowrap;padding:2px 6px;border:1px solid var(--ln);background:var(--pn);font:700 11px/1.3 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
 
 /* The kit button, for the header only until the component kit (R3) replaces the page buttons. */
@@ -113,7 +117,6 @@ main:focus{outline:none} /* only focused by the skip link */
 }
 @media (max-width:1100px){
   .c-8-4,.c-6-6,.c-4-4-4{grid-template-columns:1fr}
-  .phead{grid-template-columns:1fr}
   .foot .wrap{grid-template-columns:1fr 1fr}
 }
 @media (max-width:760px){
@@ -123,8 +126,6 @@ main:focus{outline:none} /* only focused by the skip link */
   .route li[aria-current="step"] a span{display:block;position:absolute;top:34px;left:50%;width:150px;margin-left:-75px;text-align:center}
   .route li:first-child[aria-current="step"] a span{left:0;margin-left:0;text-align:left}
   .route li:last-child[aria-current="step"] a span{left:auto;right:0;margin-left:0;text-align:right}
-  .route li:first-child .here{left:0}
-  .route li:last-child .here{right:0}
   .phead{padding-bottom:40px}
   .tape{flex-wrap:wrap}
   .foot .wrap{grid-template-columns:1fr}
