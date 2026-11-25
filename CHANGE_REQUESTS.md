@@ -92,10 +92,11 @@ Rather than silently modifying C10, we propose:
 3. **Monospace:** codes and axes use the **system monospace font** (`ui-monospace, 'Cascadia Mono', Consolas, monospace`). Nothing is downloaded for it.
 4. **New tokens:** the set listed in `dashboard/DESIGN.md` Section 2, which holds the values for both themes:
    - Surfaces, text and lines: `--bg`, `--pn`, `--pn2`, `--ink`, `--pl`, `--mu`, `--ln`, `--ln2`, `--bin`, `--dot`
-   - Accent and depth: `--y`, `--on-y`, `--ysoft`, `--shadow`
+   - Solid emphasis (selected tab, pressed segment or chip, ABC "A" tile): `--solid`, `--on-solid`, `--solid-edge`
+   - Accent and depth: `--y`, `--on-y`, `--ysoft`, `--mark`, `--shadow`
    - Risk fills: `--hi`, `--me`, `--lo`; risk text: `--hi-t`, `--me-t`, `--lo-t` (the old orange failed AA as text)
    - Feature groups: `--c-base`, `--c-g1`, `--c-g2`, `--c-g3`, `--c-g4`
-   - Charts: `--hatch`, `--grid`, `--mx-c`, `--mx-on`
+   - Charts and pictograms: `--bar`, `--hatch`, `--grid`, `--mx-c`, `--mx-on`, `--asphalt`
    - Other: `--r`, `--ease`, `--ease-pop`, `--t-fast`, `--t-mid`, `--t-slow`, `--page`, `--hdr-h`
 
 ### Sizes Measured (Task R0, bytes)
@@ -104,8 +105,8 @@ Rather than silently modifying C10, we propose:
 |---|---|---|
 | Product pages, CSS, JS and `config.js`, before R0 | 242,155 | 72,613 |
 | The same, after R0 (`data-test` hooks added) | 244,758 | 73,229 |
-| `design-kit.html` | 113,351 | 30,889 |
-| Product after R0 plus `design-kit.html` | 358,109 | 104,118 |
+| `design-kit.html` | 114,086 | 31,039 |
+| Product after R0 plus `design-kit.html` | 358,844 | 104,268 |
 
 ### Open Points
 - The product files were **already above 150 KB** before this task.
