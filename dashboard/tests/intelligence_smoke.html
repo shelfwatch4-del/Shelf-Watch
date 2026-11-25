@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Intelligence smoke test | Shelfwatch</title>
+<style>body{font:14px system-ui}.pass{color:#1F8F5F}.fail{color:#D93A2F;font-weight:700}iframe{height:900px;border:1px solid #ccc;display:block;margin:8px 0}</style>
+</head>
+<body>
+<h1 id="verdict">Running...</h1>
+<ul id="out"></ul>
+<iframe id="f1100" width="1100" src="../intelligence.html"></iframe>
+<iframe id="f390" width="390" src="../intelligence.html"></iframe>
+<script>
+  // Drives intelligence.html in mock mode at 1100 px and 390 px: the "Products by class" card layout.
+  var out = document.getElementById("out"), fails = 0;
+  function check(name, ok, detail) {
+    var li = document.createElement("li");
+    li.className = ok ? "pass" : "fail";
+    li.textContent = (ok ? "PASS " : "FAIL ") + name + (ok ? "" : " :: " + detail);
+    out.appendChild(li);
+    if (!ok) fails++;
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function until(fn, label) {
+    for (var i = 0; i < 100; i++) { try { if (fn()) return true; } catch (e) {} await wait(50); }
+    check("waited for " + label, false, "timeout"); return false;
+  }
+  function loaded(id) { return new Promise(function (r) { var f = document.getElementById(id); if (f.contentDocument && f.contentDocument.readyState === "complete" && f.contentDocument.querySelector("#page-content")) r(f); else f.addEventListener("load", function () { r(f); }); }); }
+  function rect(e) { return e.getBoundingClientRect(); }
+  function near(a, b) { return Math.abs(a - b) < 0.5; }
+
+  async function run(id, width, cols) {
+    var f = await loaded(id), w = f.contentWindow, d = w.document;
+    var ok = await until(function () { return d.querySelectorAll(".cls-group").length === 4; }, "class groups at " + width);
+    if (!ok) return;
+    await wait(200);
+    var tag = " at " + width + "px";
+    var groups = [].slice.call(d.querySelectorAll(".cls-group"));
+    var card = d.querySelector(".cls-grid").closest(".panel");
+    check("four groups" + tag, groups.length === 4, groups.length);
+
+    // Every bar track has the same width and left edge as the others in its column.
+    groups.forEach(function (g) {
+      var t = [].slice.call(g.querySelectorAll(".cls-track")).map(rect);
+      var same = t.every(function (r) { return near(r.width, t[0].width) && near(r.left, t[0].left); });
+      check("tracks share width and left edge in " + g.querySelector("h3").textContent + tag, same, JSON.stringify(t.map(function (r) { return [r.left, r.width]; })));
+    });
+    // Row i of every column sits at the same top, with the same track width and left offset within its column.
+    var maxRows = Math.max.apply(null, groups.map(function (g) { return g.querySelectorAll(".cls-row").length; }));
+    var rowsOk = true, detail = "";
+    for (var i = 0; i < maxRows && cols === 4; i++) {
+      var rs = groups.map(function (g) { return g.querySelectorAll(".cls-row")[i]; }).filter(Boolean);
+      var tr = rs.map(function (r) { return rect(r.querySelector(".cls-track")); });
+      var rr = rs.map(rect);
+      var rel = tr.map(function (t, k) { return t.left - rr[k].left; });
+      if (!tr.every(function (t) { return near(t.width, tr[0].width); }) || !rr.every(function (r) { return near(r.top, rr[0].top) && near(r.height, rr[0].height); }) || !rel.every(function (x) { return near(x, rel[0]); })) { rowsOk = false; detail = "row " + i; }
+    }
+    if (cols === 4) check("row " + "tracks match across the four columns (width, top, height, offset)" + tag, rowsOk, detail);
+    var colsSeen = {}; groups.forEach(function (g) { colsSeen[Math.round(rect(g).left)] = 1; });
+    check(cols + " column(s)" + tag, Object.keys(colsSeen).length === cols, Object.keys(colsSeen).length);
+    var heights = [].slice.call(d.querySelectorAll(".cls-row")).map(function (r) { return Math.round(rect(r).height); });
+    check("all rows the same height" + tag, heights.every(function (h) { return h === heights[0]; }), heights.join(","));
+    check("no horizontal overflow in the card" + tag, card.scrollWidth <= card.clientWidth + 1, card.scrollWidth + " > " + card.clientWidth);
+    check("no horizontal scroll on the page" + tag, d.documentElement.scrollWidth <= w.innerWidth + 1, d.documentElement.scrollWidth + " > " + w.innerWidth);
+    var note = d.querySelector(".cls-note");
+    check("scale note sits under the grid" + tag, note && /all 30 products/.test(note.textContent) && rect(note).top >= rect(d.querySelector(".cls-grid")).bottom - 1, note && note.textContent);
+    // Bars are scaled to all products: the widest bar fills count/30 of its track.
+    var row = d.querySelector(".cls-row"), cnt = Number(row.querySelector(".cls-count").textContent);
+    var ratio = rect(row.querySelector(".cls-fill")).width / rect(row.querySelector(".cls-track")).width;
+    check("bar scaled to the total" + tag, Math.abs(ratio - cnt / 30) < 0.02, ratio + " vs " + cnt / 30);
+  }
+
+  (async function () {
+    try {
+      await run("f1100", 1100, 4);
+      await run("f390", 390, 1);
+    } catch (e) {
+      check("no exceptions", false, e && e.stack || e);
+    }
+    document.getElementById("verdict").textContent = fails ? fails + " FAILED" : "ALL PASSED";
+    document.title = fails ? "FAILED" : "PASSED";
+  })();
+</script>
+</body>
+</html>

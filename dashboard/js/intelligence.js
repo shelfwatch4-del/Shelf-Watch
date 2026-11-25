@@ -123,8 +123,8 @@
     });
     return el("section", { class: "panel", "aria-labelledby": "dist-h" }, [
       el("h2", { id: "dist-h", text: "Products by class" }),
-      el("p", { class: "note", text: "Counts across all " + fmt(total) + " products, before any filter." }),
-      el("div", { class: "cls-grid" }, groups)
+      el("div", { class: "cls-grid" }, groups),
+      el("p", { class: "note cls-note", text: "Counts across all " + fmt(total) + " products, before any filter. A full bar is all " + fmt(total) + " products." })
     ]);
   }
 
