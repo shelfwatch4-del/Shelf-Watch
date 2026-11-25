@@ -30,3 +30,6 @@ backups/
 
 # Redesign screenshots stay on disk (dashboard/DESIGN.md section 14)
 docs/screens/after/
+
+# All redesign screenshots stay on disk
+docs/screens/

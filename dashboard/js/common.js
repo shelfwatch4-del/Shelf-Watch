@@ -385,6 +385,7 @@
     niceTicks: niceTicks,
     roundMax: roundMax,
     setActiveNav: setActiveNav,
+    isPublishedUrl: isPublishedUrl,
     renderState: renderState
   });
 

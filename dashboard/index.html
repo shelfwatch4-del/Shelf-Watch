@@ -19,7 +19,7 @@ document.documentElement.dataset.theme=t})();
 <link rel="stylesheet" href="css/charts.css">
 <link rel="stylesheet" href="css/pages.css">
 </head>
-<body data-page="home">
+<body data-page="home" class="kit">
 <a class="skip" href="#main" data-test="skip-link">Skip to content</a>
 <div id="shell-top"></div>
 <div class="wrap">
@@ -28,52 +28,68 @@ document.documentElement.dataset.theme=t})();
     <div class="phead">
       <div>
         <div class="over"><span class="loc" data-test="step-tag">Step 1 of 7</span><span class="micro">Weekly routine · see what needs attention</span></div>
-        <h1 id="headline">Checking the shelf...</h1>
+        <h1 id="headline" data-test="headline"><span class="sr" id="headline-text" data-test="headline-text">Checking the shelf...</span><span aria-hidden="true" id="headline-drawn">Checking the shelf...</span></h1>
+        <p class="sr" id="headline-live" data-test="headline-live" aria-live="polite" aria-atomic="true"></p>
         <p class="lead subline" id="subline"></p>
       </div>
       <nav id="shell-route" aria-label="Weekly routine"></nav>
     </div>
     <div id="page-content"></div>
 
-    <div class="info">
-      <section class="panel" aria-labelledby="who-h">
-        <h2 id="who-h">Who this is for</h2>
-        <p>The Retail Inventory and Replenishment Manager at a UK online giftware wholesaler. They own the weekly replenishment plan for about 100 fast-moving products: what to order, how much and when.</p>
-        <p>Their weekly routine:</p>
-        <ol>
-          <li>See what needs attention (Home)</li>
-          <li>Understand one product (Predict)</li>
-          <li>Decide the order (Home and Predict)</li>
-          <li>Act: record stock and raise orders (Inventory manager)</li>
-          <li>Test assumptions (Predict, what-if)</li>
-          <li>Set policy (Product intelligence)</li>
-          <li>Trust the numbers (Analysis)</li>
+    <section class="card hm-section" aria-labelledby="how-h" data-test="how-it-works">
+      <div class="card-tape"><span class="loc">Process</span><h3 id="how-h">How it works</h3></div>
+      <div class="card-body">
+        <ol class="hm-belt">
+          <li><span class="no">01</span><b>Sales</b><p>Past sales are grouped by week for the top 100 products.</p></li>
+          <li><span class="no">02</span><b>Features</b><p>Each week is described by its recent sales and the calendar, so the model can see the pattern.</p></li>
+          <li><span class="no">03</span><b>Model</b><p>A model forecasts next week's sales, with a low-to-high range.</p></li>
+          <li><span class="no">04</span><b>Risk rule</b><p>Stock is entered or simulated and compared with the demand expected before the next delivery plus a safety margin. Each product gets a risk class and an action: order now, order soon, review to stop, or hold.</p></li>
         </ol>
+      </div>
+    </section>
+
+    <div class="hm-two hm-section">
+      <section class="card" aria-labelledby="who-h" data-test="persona">
+        <div class="card-tape"><span class="loc">Persona</span><h3 id="who-h">Who this is for</h3></div>
+        <div class="card-body hm-persona">
+          <dl>
+            <div><dt>Role</dt><dd>The Retail Inventory and Replenishment Manager at a UK online giftware wholesaler.</dd></div>
+            <div><dt>Owns</dt><dd>The weekly replenishment plan for about 100 fast-moving products: what to order, how much and when.</dd></div>
+            <div><dt>Weekly routine</dt><dd>
+              <ol>
+                <li>See what needs attention (Home)</li>
+                <li>Understand one product (Predict)</li>
+                <li>Decide the order (Predict)</li>
+                <li>Act: record stock and raise orders (Inventory manager)</li>
+                <li>Test assumptions (Predict, what-if)</li>
+                <li>Set policy (Product intelligence)</li>
+                <li>Trust the numbers (Analysis)</li>
+              </ol>
+            </dd></div>
+          </dl>
+        </div>
       </section>
-      <section class="panel" aria-labelledby="use-h">
-        <h2 id="use-h">Where it is used</h2>
-        <p>Retailers, e-commerce sellers and wholesalers use demand forecasts with safety stock and reorder points to balance two costs: running out, which loses sales, and holding too much, which ties up cash and causes waste.</p>
-        <p>The same weekly routine applies to grocery, pharmacy, spare parts and warehouse operations. Here it is applied to a UK online giftware business, where bulk wholesale orders and the Christmas build-up are the main patterns to handle.</p>
-      </section>
-      <section class="panel" aria-labelledby="how-h">
-        <h2 id="how-h">How it works</h2>
-        <ol>
-          <li>Past sales are grouped by week for the top 100 products.</li>
-          <li>A model forecasts next week's sales, with a low-to-high range.</li>
-          <li>Stock is entered or simulated, and compared with the demand expected before the next delivery plus a safety margin.</li>
-          <li>Each product gets a risk class and an action: order now, order soon, review to stop, or hold.</li>
-        </ol>
-      </section>
-      <section class="panel" aria-labelledby="links-h">
-        <h2 id="links-h">Live API and Kaggle</h2>
-        <ul id="home-links">
-          <li data-key="docs">API documentation</li>
-          <li data-key="model_url">Model on Kaggle</li>
-          <li data-key="notebook_url">Training notebook on Kaggle</li>
-          <li data-key="dataset_url">Dataset on Kaggle</li>
-        </ul>
-        <p class="note" id="home-links-note" role="status"></p>
-      </section>
+      <div class="hm-persona">
+        <section class="card" aria-labelledby="use-h">
+          <div class="card-tape"><span class="loc">Context</span><h3 id="use-h">Where it is used</h3></div>
+          <div class="card-body">
+            <p>Retailers, e-commerce sellers and wholesalers use demand forecasts with safety stock and reorder points to balance two costs: running out, which loses sales, and holding too much, which ties up cash and causes waste.</p>
+            <p>The same weekly routine applies to grocery, pharmacy, spare parts and warehouse operations. Here it is applied to a UK online giftware business, where bulk wholesale orders and the Christmas build-up are the main patterns to handle.</p>
+          </div>
+        </section>
+        <section class="card" aria-labelledby="links-h">
+          <div class="card-tape"><span class="loc">Links</span><h3 id="links-h">Live API and Kaggle</h3></div>
+          <div class="card-body">
+            <ul class="hm-links" id="home-links" data-test="home-links">
+              <li data-key="docs">API documentation</li>
+              <li data-key="model_url">Model on Kaggle</li>
+              <li data-key="notebook_url">Training notebook on Kaggle</li>
+              <li data-key="dataset_url">Dataset on Kaggle</li>
+            </ul>
+            <p class="note" id="home-links-note" data-test="home-links-note" role="status"></p>
+          </div>
+        </section>
+      </div>
     </div>
   </main>
 </div>
@@ -82,7 +98,11 @@ document.documentElement.dataset.theme=t})();
 <script src="js/icons.js"></script>
 <script src="js/motion.js"></script>
 <script src="js/api.js"></script>
+<script src="js/labels.js"></script>
 <script src="js/common.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/pictograms.js"></script>
 <script src="js/home.js"></script>
 </body>
 </html>

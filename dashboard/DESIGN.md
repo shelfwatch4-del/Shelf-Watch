@@ -385,7 +385,7 @@ dashboard/
 - Every DOM string from the API goes through `textContent` (the kit's `H()`/`S()` helpers do this). No `innerHTML` with data.
 - **Opting in**: the kit rules in `components.css` and `charts.css` apply only on a page with `<body class="kit">`; the rules carried over from v1 apply only without it. Both gates use `:where()`, which adds no specificity, so a rule for the same class in `pages.css` wins over the kit: check for those when a page opts in. The v1 set goes when the last page has moved.
 - `data-test="…"` hooks on everything a smoke test touches, so tests do not depend on class names.
-- **Budget** (CR-005): a hard cap of **400 KB uncompressed and 120 KB gzip**, counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. If the cap is reached, raise it through a change request; do not cut features.
+- **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. If the cap is reached, raise it through a change request; do not cut features.
 
 ---
 

@@ -11,5 +11,5 @@ description: "Frontend rules relevant when editing or creating files in dashboar
 - Support light and dark themes using CSS custom properties (variables).
 - Ensure full keyboard accessibility across interactive controls.
 - Respect `prefers-reduced-motion`.
-- Keep total dashboard HTML, CSS, JS and config at most 400 KB uncompressed and 120 KB gzip, excluding fonts, `mock/`, `design-kit.html`, `tests/` and `prototype/` (CR-005).
+- Keep total dashboard HTML, CSS, JS and config at most 500 KB uncompressed and 150 KB gzip (raised in Task R5, CR-005), excluding fonts, `mock/`, `design-kit.html`, `tests/` and `prototype/` (CR-005).
 

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home smoke test | Shelfwatch</title>
+<style>body{font:14px system-ui}.pass{color:#1F8F5F}.fail{color:#D93A2F;font-weight:700}iframe{height:800px;border:1px solid #888}#wide{width:1440px}#narrow{width:390px}</style>
+</head>
+<body>
+<h1 data-test="verdict">Running...</h1>
+<ul data-test="out"></ul>
+<iframe id="wide" data-test="frame" src="../index.html"></iframe>
+<iframe id="narrow" data-test="frame-narrow" src="../index.html"></iframe>
+<script>
+  // Drives index.html in mock mode: bins, risk classes, headline, Kaggle rule, keyboard, tooltip position, filters, sort.
+  function T(name) { return '[data-test="' + name + '"]'; }
+  var out = document.querySelector(T("out")), fails = 0, pageErrors = [];
+  function check(name, ok, detail) {
+    var li = document.createElement("li");
+    li.className = ok ? "pass" : "fail";
+    li.dataset.test = "result"; li.dataset.result = ok ? "pass" : "fail";
+    li.textContent = (ok ? "PASS " : "FAIL ") + name + (ok ? (detail ? " [" + detail + "]" : "") : " :: " + detail);
+    out.appendChild(li);
+    if (!ok) fails++;
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function until(fn, label) {
+    for (var i = 0; i < 120; i++) { try { if (fn()) return true; } catch (e) {} await wait(50); }
+    check("waited for " + label, false, "timeout"); return false;
+  }
+  function loaded(frame) {
+    return new Promise(function (resolve) {
+      if (frame.contentDocument && frame.contentDocument.readyState === "complete" && frame.contentWindow.Shelf) resolve();
+      else frame.addEventListener("load", resolve);
+    });
+  }
+  var PARAMS = { lead_time_weeks: 1, service_level: 0.95, initial_stock_weeks: 3 };
+  function item(id, risk, action, extra) {
+    return Object.assign({ product_id: id, description: "Test " + id, risk_level: risk, action: action, on_hand: 100, on_hand_source: "simulated",
+      forecast_weekly: 50, forecast_lead_time: 60, reorder_point: 80, days_to_reorder: 3, recommended_order_qty: 120, revenue_at_risk: 500 }, extra || {});
+  }
+
+  async function run() {
+    try {
+      var wide = document.querySelector(T("frame")), narrow = document.querySelector(T("frame-narrow"));
+      await Promise.all([loaded(wide), loaded(narrow)]);
+      var w = wide.contentWindow, d = w.document;
+      w.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.message)) pageErrors.push(e.message); });
+      var $ = function (s, r) { return (r || d).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
+
+      await until(function () { return $$(T("bin")).length > 0 && $$(T("pick-row")).length > 0; }, "bins and pick list");
+      var data = (await w.ShelfApi.getRisk(PARAMS)).data, items = data.items;
+
+      // bins = products, class = risk_level from the API
+      var bins = $$(T("bin"));
+      check("one bin per product", bins.length === items.length && items.length > 0, bins.length + " bins, " + items.length + " products");
+      await until(function () { return $(".bin.HIGH") || $(".bin.MEDIUM") || $(".bin.LOW"); }, "painted bins");
+      var byId = {}; bins.forEach(function (b) { byId[b.dataset.id] = b; });
+      var wrong = items.filter(function (it) { return !byId[it.product_id] || byId[it.product_id].className.split(" ").indexOf(it.risk_level) < 0; });
+      check("each bin's class equals the API risk_level", !wrong.length, wrong.map(function (x) { return x.product_id; }).join());
+      var td = w.getComputedStyle($(".bin .fill")).transitionDuration;
+      check("bins still animate (fill height transition)", td === "0.7s" || td === ".7s", td);
+
+      // stat strip, live regions
+      var stats = $$(T("stat"));
+      check("stat strip: High, Medium, Low, revenue at risk, lead time", stats.length === 5 && /High risk/.test(stats[0].textContent) && /Lead time in use/.test(stats[4].textContent), stats.length + " tiles");
+      check("stat strip: high count matches the summary", $(T("stat-value"), stats[0]).textContent === String(data.summary.n_high), $(T("stat-value"), stats[0]).textContent);
+      check("aria-live kept on headline and pick-list summary", $(T("headline-live")).getAttribute("aria-live") === "polite" && $(T("pick-summary")).getAttribute("aria-live") === "polite");
+      check("pick list: one group per action, HOLD collapsed", $$(T("group")).length === 4 && !$(T("group") + '[data-action="HOLD"]').open && $(T("group") + '[data-action="ORDER_NOW"]').open);
+
+      // pick list: order inside groups, header alignment
+      var now = $$(T("pick-row"), $(T("group") + '[data-action="ORDER_NOW"]'));
+      var revs = now.map(function (tr) { return Number($(".cellbar span:last-child", tr).textContent.replace(/[^0-9.]/g, "")); });
+      check("pick list: revenue at risk descending inside Order now", revs.length > 0 && revs.every(function (v, i) { return !i || revs[i - 1] >= v; }), revs.join());
+      var table = $("table.docket"), ths = $$("th", table), tds = $$("tbody tr:first-child td", table);
+      var misaligned = [2, 4].filter(function (i) { return Math.abs(ths[i].getBoundingClientRect().right - tds[i].getBoundingClientRect().right) > 1.5 || w.getComputedStyle(ths[i]).textAlign !== "right" || w.getComputedStyle(tds[i]).textAlign !== "right"; });
+      check("pick list: right-aligned columns have right-aligned headers", !misaligned.length && ths[2].textContent === "Order quantity", misaligned.join());
+
+      // keyboard reach
+      $$(T("group")).forEach(function (g) { g.open = true; });
+      var rows = $$(T("pick-row"));
+      var unreachable = rows.filter(function (tr) { tr.focus(); return d.activeElement !== tr; });
+      check("keyboard: every pick-list row takes focus", rows.length > 0 && !unreachable.length, unreachable.length + " of " + rows.length);
+      check("keyboard: every row has a Forecast link", rows.every(function (tr) { var a = $("a.go", tr); return a && /predict\.html\?product=/.test(a.getAttribute("href")); }));
+      var blocked = $$(T("bin")).filter(function (b) { b.focus(); return d.activeElement !== b || b.tabIndex < 0 || b.tagName !== "BUTTON"; });
+      check("keyboard: every bin is a button that takes focus", !blocked.length, blocked.length + " blocked");
+
+      // Kaggle panel
+      var links = $$(T("home-links") + " a").filter(function (a) { return /kaggle/.test(a.href); });
+      check("Kaggle panel: placeholder addresses are plain text", links.length === 0 && /Kaggle links appear once published/.test($(T("home-links-note")).textContent), links.length + " links");
+      check("Kaggle rule: placeholder is not published, a real page is", !w.Shelf.isPublishedUrl("https://www.kaggle.com/models/example/shelf") && w.Shelf.isPublishedUrl("https://www.kaggle.com/models/team/shelf"));
+
+      // headline: singular and zero; the risk class is never recomputed
+      var sendN = async function (list, summary) {
+        w.ShelfApi.getRisk = function () { return Promise.resolve({ ok: true, data: { items: list, summary: summary } }); };
+        var input = $("#ctl-lead"); input.value = input.value === "2" ? "3" : "2"; input.dispatchEvent(new w.Event("input", { bubbles: true }));
+        await wait(300);
+      };
+      var sum = function (h, m, l, rev) { return { n_high: h, n_medium: m, n_low: l, total_revenue_at_risk: rev }; };
+      await sendN([item("A1", "HIGH", "ORDER_NOW", { on_hand: 9999 }), item("B2", "MEDIUM", "ORDER_SOON"), item("C3", "WEIRD", "HOLD")], sum(1, 1, 0, 1000));
+      check("headline, singular: 1 of 3 products runs out", $(T("headline-text")).textContent === "In this simulation, 1 of 3 products runs out before the next delivery.", $(T("headline-text")).textContent);
+      await until(function () { return $(T("bin") + '[data-id="A1"]').classList.contains("HIGH"); }, "stubbed bins");
+      check("bin class comes from the API even when the numbers look safe", $(T("bin") + '[data-id="A1"]').classList.contains("HIGH") && $(T("bin") + '[data-id="B2"]').classList.contains("MEDIUM"));
+      var weird = $(T("bin") + '[data-id="C3"]');
+      var probe = d.createElement("i"); probe.style.color = "var(--mu)"; d.body.appendChild(probe);
+      var neutral = w.getComputedStyle(probe).color, wf = w.getComputedStyle($(".fill", weird)).backgroundColor; probe.remove();
+      check("unknown risk class: neutral bin, no guessed class", weird.className === "bin" && wf === neutral, weird.className + " " + wf + " vs " + neutral);
+      await sendN([item("A1", "HIGH", "ORDER_NOW")], sum(1, 0, 0, 500));
+      check("headline, singular product: 1 of 1 product runs out", $(T("headline-text")).textContent === "In this simulation, 1 of 1 product runs out before the next delivery.", $(T("headline-text")).textContent);
+      await sendN([item("A1", "LOW", "HOLD"), item("B2", "LOW", "HOLD")], sum(0, 0, 2, 0));
+      check("headline, zero: no product runs out", $(T("headline-text")).textContent === "In this simulation, no product runs out before the next delivery.", $(T("headline-text")).textContent);
+      check("headline announced after a change", /no product runs out/.test($(T("headline-live")).textContent));
+
+      // filter and sort (stubbed set with three classes)
+      await sendN([item("A1", "LOW", "HOLD"), item("B2", "HIGH", "ORDER_NOW"), item("C3", "MEDIUM", "ORDER_SOON")], sum(1, 1, 1, 900));
+      await until(function () { return $(T("bin") + '[data-id="C3"]').classList.contains("MEDIUM"); }, "three-class bins");
+      var ids = function () { return $$(T("bin")).map(function (b) { return b.dataset.id; }).join(); };
+      var units = ids();
+      $$(T("segmented") + " button").filter(function (b) { return b.textContent === "Risk"; })[0].click();
+      await wait(50);
+      check("sort by Risk puts High, Medium, Low in that order", ids() === "B2,C3,A1" && units !== ids(), units + " -> " + ids());
+      $$(T("segmented") + " button").filter(function (b) { return b.textContent === "Units"; })[0].click();
+      await wait(50);
+      check("sort by Units restores the order", ids() === units, ids());
+      $$(T("chip")).filter(function (c) { return /High/.test(c.textContent); })[0].click();
+      var dim = function (sel) { return $$(sel).filter(function (n) { return n.classList.contains("dim"); }).length; };
+      check("High chip dims the other bins and rows (cross-highlight)", dim(T("bin")) === 2 && !$(T("bin") + '[data-id="B2"]').classList.contains("dim") && dim(T("pick-row")) === 2, dim(T("bin")) + " bins, " + dim(T("pick-row")) + " rows");
+      $$(T("chip")).filter(function (c) { return /High/.test(c.textContent); })[0].click();
+      check("releasing the chip clears the dimming", dim(T("bin")) === 0 && dim(T("pick-row")) === 0);
+
+      // bin factory: unknown or missing class
+      var lone = w.Shelf.pict.shelfBin("Z9"); d.body.appendChild(lone);
+      lone.paint({ risk: undefined, fill: 50, need: 30, reorder: 40, title: "x" });
+      var c1 = lone.className; lone.paint({ risk: "high", fill: 50, need: 30, reorder: 40, title: "x" });
+      check("shelfBin: a missing or unknown class stays neutral", c1 === "bin" && lone.className === "bin", c1 + " | " + lone.className);
+      lone.remove();
+
+      check("no horizontal scroll at 1440", d.documentElement.scrollWidth <= d.documentElement.clientWidth, d.documentElement.scrollWidth + " > " + d.documentElement.clientWidth);
+
+      // 390 px frame: the label card stays inside the viewport for the first and last bin of a row
+      var n = narrow.contentWindow, nd = n.document, N = function (s) { return Array.prototype.slice.call(nd.querySelectorAll(s)); };
+      await until(function () { return N(T("bin")).length > 0 && nd.querySelector(".bin.HIGH, .bin.MEDIUM, .bin.LOW"); }, "narrow bins");
+      var nb = N(T("bin"));
+      var top0 = nb[0].offsetTop, firstRow = nb.filter(function (b) { return b.offsetTop === top0; });
+      var lastTop = nb[nb.length - 1].offsetTop, lastRow = nb.filter(function (b) { return b.offsetTop === lastTop; });
+      var cases = [["first bin, first row", firstRow[0]], ["last bin, first row", firstRow[firstRow.length - 1]], ["first bin, last row", lastRow[0]], ["last bin, last row", lastRow[lastRow.length - 1]]];
+      var vw = nd.documentElement.clientWidth;
+      for (var i = 0; i < cases.length; i++) {
+        var b = cases[i][1];
+        b.scrollIntoView({ block: "center" });
+        b.focus();
+        await wait(250);
+        var tip = b.querySelector(".tip"), r = tip.getBoundingClientRect(), shown = n.getComputedStyle(tip).display !== "none";
+        check("390 px tooltip inside the viewport: " + cases[i][0], shown && r.width > 0 && r.left >= 0 && r.right <= vw && r.top >= 0 && r.bottom <= n.innerHeight,
+          "tip left " + r.left.toFixed(1) + " right " + r.right.toFixed(1) + " top " + r.top.toFixed(1) + " bottom " + r.bottom.toFixed(1) + " of " + vw + "x" + n.innerHeight + (shown ? "" : " NOT SHOWN"));
+        b.blur();
+      }
+      check("no horizontal scroll at 390", nd.documentElement.scrollWidth <= nd.documentElement.clientWidth, nd.documentElement.scrollWidth + " > " + nd.documentElement.clientWidth);
+
+      // source rules
+      var src = await (await fetch("../js/home.js")).text();
+      check("home.js: no innerHTML, outerHTML, insertAdjacentHTML, document.write, eval or inline handlers", src.length > 5000 && !/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bon[a-z]+=/.test(src), src.length + " bytes");
+      check("the icons Home asks for exist", Array.prototype.every.call(d.querySelectorAll("use"), function (u) { return d.querySelector(u.getAttribute("href")); }));
+      check("no script errors", !pageErrors.length, pageErrors.join("; "));
+    } catch (e) {
+      check("no exceptions", false, e && e.stack || e);
+    }
+    document.querySelector(T("verdict")).textContent = fails ? fails + " FAILED" : "ALL PASSED";
+    document.title = fails ? "FAILED" : "PASSED";
+  }
+  run();
+</script>
+</body>
+</html>

@@ -151,10 +151,26 @@
 .belt .stn-v{font:600 11px var(--f-mono);fill:var(--mu)}
 .belt .parcel{fill:var(--y);stroke:var(--on-y);stroke-width:1.8}
 .belt .mover{animation:ride 7s var(--ease) 2 both}
+/* Shelf bin (from design-kit.html). Fill colour is the risk class the API returned; a bin without a known class is neutral. */
+.bin{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;font-size:11px;color:var(--mu);text-align:center}
+.bin:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.bin:hover .tank{outline:2px solid var(--ink)}
+.bin .tank{position:relative;width:100%;height:150px;background:var(--bin);border:2px solid var(--pl);border-bottom:6px solid var(--pl)}
+.bin.HIGH{--c:var(--hi)} .bin.MEDIUM{--c:var(--me)} .bin.LOW{--c:var(--lo)}
+.bin .fill{position:absolute;inset:auto 0 0 0;height:var(--h,0%);background:var(--c,var(--mu));transition:height .7s var(--ease) var(--d,0s)}
+.bin .rp,.bin .lt{position:absolute;left:-4px;right:-4px;transition:bottom .7s var(--ease) var(--d,0s)}
+.bin .rp{bottom:var(--rp,0%);height:6px;background:var(--y);border:1px solid var(--ink)}
+.bin .lt{bottom:var(--lt,0%);border-top:2px dashed var(--hi)}
+.bin .ico{display:none;width:12px;height:12px;flex:none;fill:var(--c);stroke:none}
+.bin.HIGH .i-HIGH,.bin.MEDIUM .i-MEDIUM,.bin.LOW .i-LOW{display:inline-block}
+.bin .lbl{display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:nowrap;white-space:nowrap}
+.bin .mine{font-size:10px;line-height:1.1;border:1px solid var(--mu);border-radius:2px;padding:0 2px;color:var(--ink)}
 button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));position:relative;transition:transform var(--t-mid) var(--ease)}
-.bin .tip{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);padding:6px 9px;background:var(--y);color:var(--on-y);font:600 12px/1.35 var(--f-body);text-align:left;width:max-content;max-width:180px;display:none;pointer-events:none;z-index:5}
+/* --dx is set by js/home.js so the card stays inside the screen; .below opens it under the bin when there is no room above. */
+.bin .tip{position:absolute;left:50%;bottom:100%;transform:translateX(calc(-50% + var(--dx,0px)));padding:6px 9px;background:var(--y);color:var(--on-y);font:600 12px/1.35 var(--f-body);text-align:left;width:max-content;max-width:180px;display:none;pointer-events:none;z-index:5}
+.bin .tip.below{bottom:auto;top:100%}
 .bin .tip span{display:block}
-.bin:hover .tip,.bin:focus-visible .tip{display:block}
+.bin:hover .tip:not([hidden]),.bin:focus-visible .tip:not([hidden]){display:block}
 .balance .t-strong{font:800 20px var(--f-display);fill:var(--ink)}
 .balance .post,.balance .beam{fill:none;stroke:var(--ink);stroke-width:3.5}
 .balance .cord{fill:none;stroke:var(--mu)}
