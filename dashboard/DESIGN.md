@@ -219,7 +219,7 @@ Each pictogram answers one question in one glance. All are built from data with 
 | 8.3 | **Bin gauge** | Where is stock against the rule? | on_hand, forecast_lead_time, reorder_point; direct labels; the stamp next to it | Predict, Inventory drawer |
 | 8.4 | **Lead-time road** | Will it last until the delivery? | days of cover vs lead time in days; green stock bar, hatched red gap, a truck that drives to the delivery day | Predict |
 | 8.5 | **ABC × XYZ matrix** | Which policy group is this product in? | counts per cell; cell tint by count; generic policy hint per cell labelled "common practice"; click = filter | Intelligence (hero), Home (small, optional) |
-| 8.6 | **Balance scale** | Does the model over- or under-forecast? | over and under units; the heavier side goes down (max 10°); the sentence "Under-forecasting leads to stockouts." | Analysis 4 |
+| 8.6 | **Balance scale** | Does the model over- or under-forecast? | over and under units (solid and hatched steel, not risk colours); the heavier side goes down (max 10°); the sentence "Under-forecasting leads to stockouts." | Analysis 4 |
 | 8.7 | **Cleaning funnel** | How much data survived each step? | rows per step; square-root widths so the last step stays visible (say so); the cut per step in red | Analysis 1 |
 | 8.8 | **Conveyor** | How is an output made? | the four stations with the real values from the last prediction; the parcel rides **twice**, then stops; Replay button | Analysis 7, Predict "How this forecast was made" |
 | 8.9 | **Barcode** | (identity) | stock code; decorative only | Every code cell |

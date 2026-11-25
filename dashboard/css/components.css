@@ -228,7 +228,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .pairs{display:grid;gap:8px}
 .pair{display:grid;grid-template-columns:1fr 90px 44px;gap:10px;align-items:center;font-size:13.5px}
 .pair i{height:6px;background:var(--bin);display:block;position:relative}
-.pair i b{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--c-g1)}
+.pair i b{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--bar)}
 
 .toasts{position:fixed;right:20px;bottom:20px;display:grid;gap:10px;z-index:90}
 .toast{display:flex;gap:10px;align-items:center;min-width:280px;padding:12px 16px;background:var(--solid);color:var(--on-solid);border-left:6px solid var(--lo);box-shadow:4px 4px 0 var(--y);font-weight:600;font-size:14px;animation:toast .38s var(--ease-pop)}

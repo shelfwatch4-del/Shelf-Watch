@@ -380,7 +380,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .pairs{display:grid;gap:8px}
 .pair{display:grid;grid-template-columns:1fr 90px 44px;gap:10px;align-items:center;font-size:13.5px}
 .pair i{height:6px;background:var(--bin);display:block;position:relative}
-.pair i b{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--c-g1)}
+.pair i b{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--bar)}
 
 .toasts{position:fixed;right:20px;bottom:20px;display:grid;gap:10px;z-index:90}
 .toast{display:flex;gap:10px;align-items:center;min-width:280px;padding:12px 16px;background:var(--solid);color:var(--on-solid);border-left:6px solid var(--lo);box-shadow:4px 4px 0 var(--y);font-weight:600;font-size:14px;animation:toast .38s var(--ease-pop)}
@@ -531,7 +531,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .balance .beam{transition:transform 1s var(--ease-pop);transform-origin:180px 40px}
 .balance .pan-g{transition:transform 1s var(--ease-pop)}
 .balance .pan{fill:var(--bin);stroke:var(--ink);stroke-width:2}
-.balance .over{fill:var(--bar)} .balance .under{fill:var(--hi)}
+.balance .over{fill:var(--bar)} .balance .under{stroke:var(--bar);stroke-width:1.5}
 
 .state{display:grid;justify-items:center;text-align:center;gap:10px;padding:34px 20px;border:1.5px dashed var(--ln);background:var(--pn)}
 .state svg.big{width:64px;height:64px;color:var(--mu);stroke-width:1.5}
@@ -1317,11 +1317,11 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
 /* ---------- pictogram: balance scale (heavier side goes down, labels stay level) ---------- */
 (function(){var over=31200,under=28900,ang=Math.max(-10,Math.min(10,(under-over)/(over+under)*80)),W=360,Hh=210,cx=180,cy=40,L=115;
   var svg=S('svg',{viewBox:'0 0 '+W+' '+Hh,class:'balance',role:'img','aria-label':'Over-forecast 31,200 units, under-forecast 28,900 units. The model over-forecasts slightly more than it under-forecasts.'});
-  svg.append(S('line',{x1:cx,y1:cy,x2:cx,y2:150,class:'post'}));svg.append(S('path',{d:'M'+(cx-40)+' 152h80',stroke:'var(--ink)','stroke-width':4}));
+  var url=hatchDefs(svg);svg.append(S('line',{x1:cx,y1:cy,x2:cx,y2:150,class:'post'}));svg.append(S('path',{d:'M'+(cx-40)+' 152h80',stroke:'var(--ink)','stroke-width':4}));
   var beam=S('line',{x1:cx-L,y1:cy,x2:cx+L,y2:cy,stroke:'var(--ink)','stroke-width':4,class:'beam'});svg.append(beam);
   var pans=[[-1,'over'],[1,'under']].map(function(p){var g=S('g',{class:'pan-g'});var px=cx+p[0]*L;
     g.append(S('line',{x1:px,y1:cy,x2:px-24,y2:cy+42,stroke:'var(--mu)'}));g.append(S('line',{x1:px,y1:cy,x2:px+24,y2:cy+42,stroke:'var(--mu)'}));
-    g.append(S('path',{d:'M'+(px-32)+' '+(cy+42)+'h64l-8 12h-48z',class:'pan'}));g.append(S('rect',{x:px-13,y:cy+27,width:26,height:15,class:p[1]}));svg.append(g);return g});
+    g.append(S('path',{d:'M'+(px-32)+' '+(cy+42)+'h64l-8 12h-48z',class:'pan'}));g.append(S('rect',{x:px-13,y:cy+27,width:26,height:15,class:p[1],fill:p[1]==='under'?url('hatch'):'none'}));svg.append(g);return g});
   svg.append(S('circle',{cx:cx,cy:cy,r:6,fill:'var(--y)',stroke:'#16212B','stroke-width':2}));
   [[cx-L,over,'units over'],[cx+L,under,'units under']].forEach(function(p){svg.append(S('text',{x:p[0],y:178,'text-anchor':'middle',class:'t-strong'},num(p[1])));svg.append(S('text',{x:p[0],y:196,'text-anchor':'middle'},p[2]))});
   $('#balance').append(svg);

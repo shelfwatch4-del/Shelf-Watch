@@ -47,6 +47,31 @@
       check("nav label is Analysis", $$(T("nav-link")).some(function (a) { return a.textContent === "Analysis" && a.getAttribute("aria-current") === "page"; }));
 
       await until(function () { return $$(T("card"), pane("lineage")).length === 4; }, "lineage");
+      // Colours as the browser computes them, for a list of tokens, in the theme that is on.
+      var tokens = function (names) {
+        return names.map(function (t) {
+          var p = d.createElement("i"); p.style.color = "var(" + t + ")"; d.body.appendChild(p);
+          var c = w.getComputedStyle(p).color; p.remove(); return c;
+        });
+      };
+      var RESERVED = ["--hi", "--me", "--lo", "--hi-t", "--me-t", "--lo-t", "--c-base", "--c-g1", "--c-g2", "--c-g3", "--c-g4"];
+      var bothThemes = function (fn) {
+        var was = d.documentElement.dataset.theme;
+        var ok = ["light", "dark"].every(function (t) { d.documentElement.dataset.theme = t; return fn(); });
+        d.documentElement.dataset.theme = was;
+        return ok;
+      };
+      var lum = function (c) { var v = c.match(/[\d.]+/g).slice(0, 3).map(function (x) { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+      var ratio = function (a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      var segs = $$(T("tl-seg"), pane("lineage"));
+      check("timeline: train, validation and test, no group or risk colour in either theme", segs.map(function (s) { return s.dataset.kind; }).join() === "train,val,test" && bothThemes(function () {
+        var bad = tokens(RESERVED);
+        return segs.every(function (s) { var c = w.getComputedStyle(s); return bad.indexOf(c.backgroundColor) < 0 && bad.indexOf(c.borderTopColor) < 0 && !bad.some(function (b) { return c.backgroundImage.indexOf(b) >= 0; }); });
+      }));
+      check("timeline: every segment edge is at least 3:1 against the panel, text at least 4.5:1, both themes", bothThemes(function () {
+        var panel = tokens(["--pn"])[0];
+        return segs.every(function (s) { var c = w.getComputedStyle(s); return ratio(c.borderTopColor, panel) >= 3 && ratio(c.color, c.backgroundColor) >= 4.5; });
+      }));
       check("lineage: 2 datasets, funnel bars, overlap badge", $$(T("dataset-card"), pane("lineage")).length === 2 && $$(BARS, pane("lineage")).length >= 3 && /Passed/.test(pane("lineage").textContent));
       check("every lineage card ends with the mock-mode source line", $$(T("card"), pane("lineage")).every(function (c) { return /^Sample data \(mock mode\)$/.test($(T("source-note"), c).textContent); }));
 
@@ -116,6 +141,15 @@
       check("explain: calendar note uses readable labels", /context only/.test(ex.textContent) && /Trading days expected in the week/.test(ex.textContent) && !/trading_days_expected as|uk_bank_holiday_count as|is_christmas_week as/.test(ex.textContent));
       check("explain: no waterfall label is cut off", (function () { var sv = ex.querySelector(T("chart") + '[data-chart="waterfall"]'), vb = sv.viewBox.baseVal; return $$(T("chart-label"), sv).length > 3 && $$(T("chart-label"), sv).every(function (t) { var b = t.getBBox(); return b.x >= 0 && b.x + b.width <= vb.width; }); })());
       check("explain: waterfall fills the panel (tall chart)", ex.querySelectorAll(T("chart") + '[data-chart="waterfall"]').length === 1);
+      var wf = $$(T("wf-bar"), ex), kinds = wf.map(function (b) { return b.dataset.kind; });
+      check("explain: waterfall uses no group or risk colour in either theme", wf.length === 11 && bothThemes(function () {
+        var bad = tokens(RESERVED);
+        return wf.every(function (b) { var c = w.getComputedStyle(b); return bad.indexOf(c.fill) < 0 && bad.indexOf(c.stroke) < 0; });
+      }), kinds.join());
+      check("explain: base is solid, output yellow, raises --bar, lowers hatched", bothThemes(function () {
+        var want = tokens(["--solid", "--y", "--bar"]), fill = function (k) { return wf.filter(function (b) { return b.dataset.kind === k; }).map(function (b) { return w.getComputedStyle(b).fill; }); };
+        return fill("base").join() === want[0] && fill("out").join() === want[1] && fill("up").every(function (f) { return f === want[2]; }) && fill("down").every(function (f) { return /wf-hatch/.test(f); }) && kinds.indexOf("up") > 0 && kinds.indexOf("down") > 0;
+      }), kinds.join());
       check("explain: waterfall, history, interval", $$(T("chart"), ex).length === 2 && /Base value/.test(ex.textContent) && /p10/.test(ex.textContent));
       $(T("ex-week")).value = "2011-10-17"; $(T("ex-week")).dispatchEvent(new w.Event("change"));
       await until(function () { return /No interval is stored/.test(ex.textContent); }, "no-interval state");

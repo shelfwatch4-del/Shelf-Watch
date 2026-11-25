@@ -172,7 +172,7 @@
       split.rule ? el("p", { class: "note", text: "Rule: " + split.rule }) : null,
       el("ol", { class: "tl" }, parts.map(function (k) {
         var p = split[k];
-        return el("li", { class: "tl-seg tl-" + k, style: "flex-grow:" + Number(p.n_weeks) }, [
+        return el("li", { class: "tl-seg tl-" + k, "data-test": "tl-seg", "data-kind": k, style: "flex-grow:" + Number(p.n_weeks) }, [
           el("strong", { text: names[k] }),
           el("span", { text: num(p.n_weeks) + " weeks" }),
           el("small", { text: shortDate(p.first_week) + " to " + shortDate(p.last_week) })
@@ -789,9 +789,9 @@
     var TOP = 8, shown = feats.slice(0, TOP), rest = feats.slice(TOP), steps = [];
     shown.forEach(function (f) { steps.push({ label: LB.feature(f.name) || f.name, internal: f.name, c: f.contribution, group: f.group }); });
     if (rest.length) steps.push({ label: plural(rest.length, "other feature", "other features"), c: rest.reduce(function (a, f) { return a + f.contribution; }, 0) });
-    var cum = d.base_value, bars = [{ label: "Base value", from: 0, to: d.base_value, kind: "total", text: fmt(d.base_value, 1) }];
+    var cum = d.base_value, bars = [{ label: "Base value", from: 0, to: d.base_value, kind: "base", text: fmt(d.base_value, 1) }];
     steps.forEach(function (s) { var from = cum; cum += s.c; bars.push({ label: s.label, from: from, to: cum, kind: s.c >= 0 ? "up" : "down", text: signed(s.c, 1), sub: s.group, internal: s.internal }); });
-    bars.push({ label: "Model output", from: 0, to: d.model_output, kind: "total", text: fmt(d.model_output, 1) });
+    bars.push({ label: "Model output", from: 0, to: d.model_output, kind: "out", text: fmt(d.model_output, 1) });
     // The axis does not start at zero: the steps are small next to the base value, so the scale is cut to the range they cover.
     var lo = Infinity, hi = -Infinity;
     bars.forEach(function (b, i) { if (i > 0 && i < bars.length - 1) { lo = Math.min(lo, b.from, b.to); hi = Math.max(hi, b.from, b.to); } });
@@ -802,13 +802,15 @@
     var WRAP = 30, CH = 7.6;
     bars.forEach(function (b) { b.lines = wrapLabel(b.label, WRAP); });
     var longest = bars.reduce(function (m, b) { return b.lines.reduce(function (mm, l) { return Math.max(mm, l.length); }, m); }, 0);
-    var W = 720, L = Math.ceil(longest * CH) + 20, R = 80, rowH = 38, T = 8, H = T + bars.length * rowH + 28, x = lin(lo, hi, L, W - R), g = svg("g", {});
+    var W = 720, L = Math.ceil(longest * CH) + 20, R = 80, rowH = 38, T = 8, H = T + bars.length * rowH + 28, x = lin(lo, hi, L, W - R);
+    var g = svg("g", {}, [svg("defs", {}, [svg("pattern", { id: "wf-hatch", width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" },
+      [svg("line", { class: "wf-hatch", x1: 0, y1: 0, x2: 0, y2: 6 })])])]);
     bars.forEach(function (b, i) {
       var cy = T + i * rowH, x1 = x(Math.min(b.from, b.to)), x2 = x(Math.max(b.from, b.to));
       var lab = svg("text", { class: "tick lab", "data-test": "chart-label", x: L - 8, y: cy + (b.lines.length > 1 ? 15 : 21), "text-anchor": "end" }, [svg("title", { text: b.label + (b.internal ? " [" + b.internal + "]" : "") + (b.sub ? " (" + b.sub + ")" : "") })]);
       b.lines.forEach(function (ln, k) { lab.appendChild(svg("tspan", { x: L - 8, dy: k ? 15 : 0, text: ln })); });
       g.appendChild(lab);
-      g.appendChild(svg("rect", { class: "wf-" + b.kind, x: x1, y: cy + 5, width: Math.max(2, x2 - x1), height: 20 }));
+      g.appendChild(svg("rect", { class: "wf-" + b.kind, "data-test": "wf-bar", "data-kind": b.kind, fill: b.kind === "down" ? "url(#wf-hatch)" : null, x: x1, y: cy + 5, width: Math.max(2, x2 - x1), height: 20 }));
       g.appendChild(svg("text", { class: "tick val", x: x2 + 6, y: cy + 21, text: b.text }));
       if (i > 0 && i < bars.length - 1) g.appendChild(svg("line", { class: "wf-link", x1: x(b.from), x2: x(b.from), y1: cy - 1, y2: cy + 5 }));
     });
