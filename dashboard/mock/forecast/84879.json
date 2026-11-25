@@ -1,0 +1,265 @@
+{
+ "product_id": "84879",
+ "description": "ASSORTED COLOUR BIRD ORNAMENT",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 789
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 638
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 40
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 480
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 442
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 139
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 344
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 937
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 160
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 588
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 328
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 213
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 642
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 968
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 391
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 585
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 753
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 815
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 612
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 264
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 594
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 1201
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 595
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 565
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 384
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 292
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 446
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 270
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 292
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 460
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 372
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 519
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 478
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 1400
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 835
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 556
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 850
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 216
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 488
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 908
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 701
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 799
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 589
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 420
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 829
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 778
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 968
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 1028
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 1326
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 1037
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 953
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 420.0,
+   "predicted": 723.3
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 829.0,
+   "predicted": 644.4
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 778.0,
+   "predicted": 728.0
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 968.0,
+   "predicted": 757.2
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 1028.0,
+   "predicted": 828.1
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 1326.0,
+   "predicted": 838.0
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 1037.0,
+   "predicted": 973.3
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 953.0,
+   "predicted": 911.3
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 759.39,
+  "forecast_p10": 328.06,
+  "forecast_p90": 1065.24
+ }
+}

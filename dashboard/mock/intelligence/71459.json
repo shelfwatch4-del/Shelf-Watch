@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "71459",
+  "description": "HANGING JAM JAR T-LIGHT HOLDER",
+  "adi": 1.0,
+  "cv2": 0.4143,
+  "pattern_class": "smooth",
+  "abc_class": "B",
+  "xyz_class": "Y",
+  "lifecycle_stage": "mature",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0105,
+  "export_share": 0.0747,
+  "top3_customer_share": 0.2489,
+  "known_customer_coverage": 0.8822,
+  "revenue_share": 0.0056
+ },
+ "companions": [
+  {
+   "companion_id": "84755",
+   "companion_description": "COLOUR GLASS T-LIGHT HOLDER HANGING",
+   "n_invoices": 74,
+   "confidence": 0.2357,
+   "lift": 4.473
+  },
+  {
+   "companion_id": "84970S",
+   "companion_description": "HANGING HEART ZINC T-LIGHT HOLDER",
+   "n_invoices": 37,
+   "confidence": 0.1178,
+   "lift": 2.7369
+  },
+  {
+   "companion_id": "84978",
+   "companion_description": "HANGING HEART JAR T-LIGHT HOLDER",
+   "n_invoices": 43,
+   "confidence": 0.1369,
+   "lift": 2.688
+  }
+ ]
+}

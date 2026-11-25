@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "20725",
+  "description": "LUNCH BAG RED RETROSPOT",
+  "adi": 1.0,
+  "cv2": 0.2391,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "X",
+  "lifecycle_stage": "mature",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0291,
+  "export_share": 0.2384,
+  "top3_customer_share": 0.1505,
+  "known_customer_coverage": 0.8264,
+  "revenue_share": 0.0172
+ },
+ "companions": [
+  {
+   "companion_id": "22384",
+   "companion_description": "LUNCH BAG PINK POLKADOT",
+   "n_invoices": 430,
+   "confidence": 0.4015,
+   "lift": 4.5165
+  },
+  {
+   "companion_id": "20726",
+   "companion_description": "LUNCH BAG WOODLAND",
+   "n_invoices": 356,
+   "confidence": 0.3324,
+   "lift": 4.1937
+  },
+  {
+   "companion_id": "20727",
+   "companion_description": "LUNCH BAG  BLACK SKULL.",
+   "n_invoices": 409,
+   "confidence": 0.3819,
+   "lift": 3.9599
+  }
+ ]
+}

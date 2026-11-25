@@ -1,0 +1,146 @@
+[
+ {
+  "model_name": "naive",
+  "split": "val",
+  "MAE": 171.5592,
+  "RMSE": 250.9236,
+  "WAPE": 0.6504,
+  "bias": -2.788
+ },
+ {
+  "model_name": "naive",
+  "split": "test",
+  "MAE": 170.8512,
+  "RMSE": 256.7089,
+  "WAPE": 0.5789,
+  "bias": 0.3412
+ },
+ {
+  "model_name": "moving_avg_4",
+  "split": "val",
+  "MAE": 143.6668,
+  "RMSE": 205.9297,
+  "WAPE": 0.5446,
+  "bias": -4.6566
+ },
+ {
+  "model_name": "moving_avg_4",
+  "split": "test",
+  "MAE": 141.7169,
+  "RMSE": 209.2925,
+  "WAPE": 0.4801,
+  "bias": -5.9375
+ },
+ {
+  "model_name": "ridge_raw",
+  "split": "val",
+  "MAE": 138.5188,
+  "RMSE": 192.3448,
+  "WAPE": 0.5251,
+  "bias": 3.6944
+ },
+ {
+  "model_name": "ridge_raw",
+  "split": "test",
+  "MAE": 144.0818,
+  "RMSE": 212.8197,
+  "WAPE": 0.4882,
+  "bias": 7.4483
+ },
+ {
+  "model_name": "random_forest_raw",
+  "split": "val",
+  "MAE": 138.5727,
+  "RMSE": 194.3699,
+  "WAPE": 0.5253,
+  "bias": 3.4597
+ },
+ {
+  "model_name": "random_forest_raw",
+  "split": "test",
+  "MAE": 144.9359,
+  "RMSE": 223.5911,
+  "WAPE": 0.491,
+  "bias": -1.5963
+ },
+ {
+  "model_name": "lightgbm_raw",
+  "split": "val",
+  "MAE": 139.404,
+  "RMSE": 198.0197,
+  "WAPE": 0.5285,
+  "bias": 3.9064
+ },
+ {
+  "model_name": "lightgbm_raw",
+  "split": "test",
+  "MAE": 144.7066,
+  "RMSE": 219.0309,
+  "WAPE": 0.4903,
+  "bias": 2.1177
+ },
+ {
+  "model_name": "ridge_scale_aware",
+  "split": "val",
+  "MAE": 206.4079,
+  "RMSE": 283.1056,
+  "WAPE": 0.7825,
+  "bias": 33.455
+ },
+ {
+  "model_name": "ridge_scale_aware",
+  "split": "test",
+  "MAE": 245.7545,
+  "RMSE": 364.7458,
+  "WAPE": 0.8326,
+  "bias": 24.4348
+ },
+ {
+  "model_name": "random_forest_scale_aware",
+  "split": "val",
+  "MAE": 139.9331,
+  "RMSE": 197.1283,
+  "WAPE": 0.5305,
+  "bias": 6.1945
+ },
+ {
+  "model_name": "random_forest_scale_aware",
+  "split": "test",
+  "MAE": 144.1846,
+  "RMSE": 210.6931,
+  "WAPE": 0.4885,
+  "bias": 5.5638
+ },
+ {
+  "model_name": "lightgbm_scale_aware",
+  "split": "val",
+  "MAE": 146.1657,
+  "RMSE": 207.0524,
+  "WAPE": 0.5541,
+  "bias": 7.2061
+ },
+ {
+  "model_name": "lightgbm_scale_aware",
+  "split": "test",
+  "MAE": 147.8456,
+  "RMSE": 218.135,
+  "WAPE": 0.5009,
+  "bias": 4.4466
+ },
+ {
+  "model_name": "ensemble",
+  "split": "val",
+  "MAE": 138.1764,
+  "RMSE": 193.0357,
+  "WAPE": 0.5238,
+  "bias": 2.0242
+ },
+ {
+  "model_name": "ensemble",
+  "split": "test",
+  "MAE": 141.3968,
+  "RMSE": 208.3836,
+  "WAPE": 0.4791,
+  "bias": 4.7711
+ }
+]

@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "22492",
+  "description": "MINI PAINT SET VINTAGE ",
+  "adi": 1.0,
+  "cv2": 0.3719,
+  "pattern_class": "smooth",
+  "abc_class": "B",
+  "xyz_class": "Y",
+  "lifecycle_stage": "growing",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0064,
+  "export_share": 0.4558,
+  "top3_customer_share": 0.3751,
+  "known_customer_coverage": 0.8836,
+  "revenue_share": 0.0068
+ },
+ "companions": [
+  {
+   "companion_id": "22489",
+   "companion_description": "PACK OF 12 TRADITIONAL CRAYONS",
+   "n_invoices": 31,
+   "confidence": 0.1366,
+   "lift": 5.7125
+  },
+  {
+   "companion_id": "84077",
+   "companion_description": "WORLD WAR 2 GLIDERS ASSTD DESIGNS",
+   "n_invoices": 37,
+   "confidence": 0.163,
+   "lift": 4.4873
+  },
+  {
+   "companion_id": "21915",
+   "companion_description": "RED  HARMONICA IN BOX ",
+   "n_invoices": 44,
+   "confidence": 0.1938,
+   "lift": 4.2937
+  }
+ ]
+}

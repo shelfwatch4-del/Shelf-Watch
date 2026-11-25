@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "84946",
+  "description": "ANTIQUE SILVER T-LIGHT GLASS",
+  "adi": 1.0,
+  "cv2": 0.328,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "Y",
+  "lifecycle_stage": "mature",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0114,
+  "export_share": 0.0063,
+  "top3_customer_share": 0.2503,
+  "known_customer_coverage": 0.7105,
+  "revenue_share": 0.0105
+ },
+ "companions": [
+  {
+   "companion_id": "84947",
+   "companion_description": "ANTIQUE SILVER TEA GLASS ENGRAVED",
+   "n_invoices": 65,
+   "confidence": 0.1633,
+   "lift": 9.2585
+  },
+  {
+   "companion_id": "21326",
+   "companion_description": "AGED GLASS SILVER T-LIGHT HOLDER",
+   "n_invoices": 40,
+   "confidence": 0.1005,
+   "lift": 5.0943
+  },
+  {
+   "companion_id": "84945",
+   "companion_description": "MULTI COLOUR SILVER T-LIGHT HOLDER",
+   "n_invoices": 33,
+   "confidence": 0.0829,
+   "lift": 3.8004
+  }
+ ]
+}

@@ -1,0 +1,265 @@
+{
+ "product_id": "21213",
+ "description": "PACK OF 72 SKULL CAKE CASES",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 238
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 275
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 705
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 127
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 132
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 223
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 184
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 243
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 38
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 179
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 184
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 316
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 128
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 340
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 208
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 444
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 184
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 363
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 543
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 152
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 362
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 176
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 82
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 146
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 255
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 178
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 503
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 236
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 101
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 537
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 206
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 160
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 231
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 241
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 88
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 612
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 231
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 219
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 800
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 745
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 420
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 242
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 274
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 176
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 384
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 505
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 227
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 117
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 163
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 64
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 210
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 176.0,
+   "predicted": 406.8
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 384.0,
+   "predicted": 362.5
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 505.0,
+   "predicted": 345.1
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 227.0,
+   "predicted": 389.8
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 117.0,
+   "predicted": 359.3
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 163.0,
+   "predicted": 322.9
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 64.0,
+   "predicted": 309.1
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 210.0,
+   "predicted": 268.4
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 217.08,
+  "forecast_p10": 39.08,
+  "forecast_p90": 511.11
+ }
+}

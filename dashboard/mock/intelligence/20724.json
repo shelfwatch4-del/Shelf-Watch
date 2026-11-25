@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "20724",
+  "description": "RED RETROSPOT CHARLOTTE BAG",
+  "adi": 1.0,
+  "cv2": 0.2235,
+  "pattern_class": "smooth",
+  "abc_class": "B",
+  "xyz_class": "X",
+  "lifecycle_stage": "mature",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0061,
+  "export_share": 0.2607,
+  "top3_customer_share": 0.2481,
+  "known_customer_coverage": 0.715,
+  "revenue_share": 0.0078
+ },
+ "companions": [
+  {
+   "companion_id": "22356",
+   "companion_description": "CHARLOTTE BAG PINK POLKADOT",
+   "n_invoices": 283,
+   "confidence": 0.4772,
+   "lift": 9.7218
+  },
+  {
+   "companion_id": "20723",
+   "companion_description": "STRAWBERRY CHARLOTTE BAG",
+   "n_invoices": 278,
+   "confidence": 0.4688,
+   "lift": 9.3946
+  },
+  {
+   "companion_id": "20719",
+   "companion_description": "WOODLAND CHARLOTTE BAG",
+   "n_invoices": 268,
+   "confidence": 0.4519,
+   "lift": 8.5779
+  }
+ ]
+}

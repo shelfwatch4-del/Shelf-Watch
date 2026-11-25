@@ -1,0 +1,242 @@
+/* Smoke tests for js/api.js in mock mode. Defines window.runApiSmoke(report) -> Promise<boolean>.
+   report(name, passed, detail) is called once per check. */
+(function () {
+  "use strict";
+
+  window.runApiSmoke = async function (report) {
+    var A = window.ShelfApi;
+    var allPassed = true;
+
+    async function check(name, fn) {
+      try {
+        var problem = await fn();
+        var passed = !problem;
+        if (!passed) allPassed = false;
+        report(name, passed, problem || "");
+      } catch (e) {
+        allPassed = false;
+        report(name, false, "threw: " + (e && e.message ? e.message : e));
+      }
+    }
+    function need(r, test, msg) { return !r.ok ? "not ok: " + r.error : (test(r.data) ? "" : msg); }
+    function fails(r, status, text) {
+      if (r.ok) return "expected a failure but it succeeded";
+      if (r.status !== status) return "expected status " + status + ", got " + r.status;
+      return text && r.error !== text ? 'expected "' + text + '", got "' + r.error + '"' : "";
+    }
+    function keys(o, list) { return list.filter(function (k) { return !(k in o); }); }
+
+    var riskKeys = ["product_id", "description", "forecast_weekly", "forecast_p10", "forecast_p90", "forecast_lead_time", "on_hand",
+      "on_hand_source", "safety_stock", "reorder_point", "days_of_cover", "stockout_probability", "on_order",
+      "recommended_order_qty", "days_to_reorder", "revenue_at_risk", "risk_level", "action"];
+    var summaryKeys = ["n_high", "n_medium", "n_low", "n_order_now", "n_order_soon", "n_review_stop", "n_hold", "share_at_risk", "avg_days_of_cover", "total_revenue_at_risk"];
+
+    var pid = "85123A";
+
+    await check("getHealth", async function () {
+      return need(await A.getHealth(), function (d) { return d.status === "ok" && d.database.connected === true; }, "unexpected health body");
+    });
+    await check("getDisclaimer", async function () {
+      return need(await A.getDisclaimer(), function (d) { return typeof d.text === "string" && /simulated/i.test(d.text); }, "no disclaimer text");
+    });
+    await check("getModelInfo", async function () {
+      return need(await A.getModelInfo(), function (d) {
+        return !keys(d, ["model_name", "target_mode", "feature_groups", "trained_on", "test_start", "headline_metrics", "ablation",
+          "interval_coverage", "policy_backtest", "library_versions", "kaggle"]).length && !!d.kaggle.model_url;
+      }, "missing model-info fields");
+    });
+    await check("getProducts (30, ordered by total_units)", async function () {
+      return need(await A.getProducts(), function (d) {
+        for (var i = 1; i < d.length; i++) if (d[i].total_units > d[i - 1].total_units) return false;
+        return d.length === 30 && !keys(d[0], ["product_id", "description", "total_units", "pattern_class"]).length;
+      }, "wrong count, order or fields");
+    });
+    await check("getForecast (52 weeks, one null)", async function () {
+      return need(await A.getForecast(pid), function (d) {
+        var nulls = d.history.filter(function (h) { return h.units === null; });
+        return d.history.length === 52 && nulls.length === 1 && nulls[0].week_start === "2010-12-27" &&
+          d.test_predictions.length === 8 && d.next_week_forecast.forecast_p10 <= d.next_week_forecast.forecast_p90;
+      }, "history or forecast shape is wrong");
+    });
+    await check("getForecast unknown product gives 404", async function () {
+      return fails(await A.getForecast("NOPE"), 404, "Product not found");
+    });
+    await check("predict", async function () {
+      return need(await A.predict({ product_id: pid, lead_time_weeks: 1, service_level: 0.95, on_hand: null }), function (d) {
+        return !keys(d, ["product_id", "week_start", "forecast_weekly", "forecast_p10", "forecast_p90", "risk_level", "action", "on_hand",
+          "on_hand_source", "reorder_point", "days_of_cover", "stockout_probability", "recommended_order_qty", "days_to_reorder", "revenue_at_risk"]).length;
+      }, "missing predict fields");
+    });
+    await check("predictCustom", async function () {
+      return need(await A.predictCustom({ recent_units: [30, 42, 38, 51, 47, 40, 55, 60], recent_prices: null, recent_orders: null, recent_customers: null, target_week: "2011-12-05" }),
+        function (d) { return d.forecast_p10 <= d.forecast_weekly && d.forecast_weekly <= d.forecast_p90 && Array.isArray(d.features_used) && typeof d.notes === "string"; },
+        "bad custom forecast");
+    });
+    await check("predictCustom with 3 numbers gives 422", async function () {
+      return fails(await A.predictCustom({ recent_units: [1, 2, 3] }), 422, "Those values are out of range");
+    });
+    await check("getRisk (30 items, summary adds up)", async function () {
+      return need(await A.getRisk({ lead_time_weeks: 1, service_level: 0.95, initial_stock_weeks: 3 }), function (d) {
+        var s = d.summary;
+        return d.items.length === 30 && !keys(d.items[0], riskKeys).length && !keys(s, summaryKeys).length &&
+          s.n_high + s.n_medium + s.n_low === 30 && s.n_order_now + s.n_order_soon + s.n_review_stop + s.n_hold === 30;
+      }, "risk items or summary are wrong");
+    });
+    await check("getRisk out of range gives 422", async function () {
+      return fails(await A.getRisk({ lead_time_weeks: 9 }), 422, "Those values are out of range");
+    });
+    await check("getRisk debounce: the older call is aborted, the newer one answers", async function () {
+      var first = A.getRisk({ lead_time_weeks: 2, service_level: 0.9, initial_stock_weeks: 2 });
+      var second = A.getRisk({ lead_time_weeks: 3, service_level: 0.9, initial_stock_weeks: 2 });
+      var a = await first, b = await second;
+      if (!a.aborted) return "first call was not aborted";
+      if (!b.ok || b.data.params.lead_time_weeks !== 3) return "second call did not return its own answer";
+      return "";
+    });
+    await check("getRisk cache: same parameters answer from memory", async function () {
+      var p = { lead_time_weeks: 3, service_level: 0.9, initial_stock_weeks: 2 };
+      var a = await A.getRisk(p), b = await A.getRisk(p);
+      return a.ok && a === b ? "" : "second call was not the cached result";
+    });
+    await check("simulate", async function () {
+      return need(await A.simulate({ lead_time_weeks: 2, delay_weeks: 1, service_level: 0.95, initial_stock_weeks: 3 }), function (d) {
+        return d.params.lead_time_weeks === 3 && d.params.delay_weeks === 1 && !keys(d.summary, summaryKeys).length &&
+          !keys(d.baseline_summary, summaryKeys).length && Array.isArray(d.changed);
+      }, "bad simulate body");
+    });
+    await check("getSensitivity (4 x 3 grid)", async function () {
+      return need(await A.getSensitivity({ lead_times: [1, 2, 3, 4], service_levels: [0.9, 0.95, 0.99] }), function (d) {
+        return d.length === 12 && d.every(function (r) { return r.n_high + r.n_medium + r.n_low === 30; });
+      }, "bad sensitivity grid");
+    });
+    await check("getMetrics", async function () {
+      return need(await A.getMetrics(), function (d) { return d.length > 0 && !keys(d[0], ["model_name", "split", "MAE", "RMSE", "WAPE", "bias"]).length; }, "bad metrics rows");
+    });
+    await check("getErrorAnalysis", async function () {
+      return need(await A.getErrorAnalysis(), function (d) { return !keys(d, ["segments", "weeks", "products", "note"]).length && d.weeks.length > 0; }, "bad error analysis");
+    });
+    await check("getIntelligence (30 rows)", async function () {
+      return need(await A.getIntelligence(), function (d) {
+        return d.length === 30 && !keys(d[0], ["product_id", "description", "adi", "cv2", "pattern_class", "abc_class", "xyz_class", "lifecycle_stage",
+          "weeks_since_last_sale", "return_rate", "export_share", "top3_customer_share", "known_customer_coverage", "revenue_share"]).length;
+      }, "bad intelligence rows");
+    });
+    await check("getIntelligenceFor", async function () {
+      return need(await A.getIntelligenceFor(pid), function (d) {
+        return d.profile.product_id === pid && Array.isArray(d.companions) && d.companions.length <= 3;
+      }, "bad profile");
+    });
+    await check("getInventory (2 records)", async function () {
+      return need(await A.getInventory(), function (d) { return d.length === 2 && !keys(d[0], ["product_id", "on_hand", "lead_time_weeks", "service_level", "updated_at"]).length; }, "expected 2 records");
+    });
+    await check("getOrders (3 orders) and filter", async function () {
+      var all = await A.getOrders({});
+      var one = await A.getOrders({ status: "Pending" });
+      return need(all, function (d) { return d.length === 3; }, "expected 3 orders") ||
+        need(one, function (d) { return d.length === 1 && d[0].status === "Pending"; }, "status filter is wrong");
+    });
+    await check("getLogs (newest first)", async function () {
+      return need(await A.getLogs(5, 0), function (d) {
+        return d.length === 5 && d[0].id > d[1].id && !keys(d[0], ["id", "request_id", "method", "path", "status", "duration_ms", "created_at"]).length;
+      }, "bad log rows");
+    });
+
+    await check("getLineage", async function () {
+      return need(await A.getLineage(), function (d) {
+        return d.datasets.length === 2 && d.funnel.length > 0 && !keys(d.split, ["train", "val", "test"]).length && typeof d.overlap_check.ok === "boolean" && !!d.source;
+      }, "bad lineage");
+    });
+    await check("getFeatureAnalysis", async function () {
+      return need(await A.getFeatureAnalysis(), function (d) {
+        return d.importance.length > 0 && !keys(d.importance[0], ["feature", "group", "gain_importance"]).length && d.ablation.length > 0 && !!d.sources.ablation;
+      }, "bad feature analysis");
+    });
+    await check("getTuning (one best trial per candidate)", async function () {
+      return need(await A.getTuning(), function (d) {
+        return d.candidates.length > 0 && d.candidates.every(function (c) { return d.trials.filter(function (t) { return t.candidate === c.candidate && t.is_best; }).length === 1 && !!d.best_params[c.candidate]; });
+      }, "bad tuning");
+    });
+    await check("getEvaluation", async function () {
+      return need(await A.getEvaluation(), function (d) {
+        return !keys(d, ["metrics", "by_week", "by_segment", "by_pattern", "over_under", "coverage"]).length && d.coverage.every(function (c) { return c.target_coverage === 0.8; });
+      }, "bad evaluation");
+    });
+    await check("getBacktest summary and replay", async function () {
+      var a = await A.getBacktest(), b = await A.getBacktest(pid);
+      return need(a, function (d) { return d.summary.length > 0 && d.replay.length === 0; }, "bad summary") ||
+        need(b, function (d) { return d.product_id === pid && d.replay.length > 0 && !keys(d.replay[0], ["policy", "lead_time_weeks", "week_start", "order_qty", "unmet", "on_hand_end"]).length; }, "bad replay");
+    });
+    await check("getBacktest unknown product gives 404", async function () { return fails(await A.getBacktest("NOPE"), 404, "Product not found"); });
+    await check("getExplain: base + contributions = model output", async function () {
+      return need(await A.getExplain(pid), function (d) {
+        var sum = d.features.reduce(function (a, f) { return a + f.contribution; }, d.base_value);
+        return d.history_used.length === 12 && Math.abs(sum - d.model_output) < 0.05 && d.interval.p10 <= d.interval.p90 && d.target_week === "2011-12-05";
+      }, "explain identity or shape is wrong");
+    });
+    await check("getExplain for a test week and bad weeks", async function () {
+      var t = await A.getExplain(pid, "2011-10-17");
+      if (!t.ok || t.data.interval.p10 !== null) return "test week should explain without an interval";
+      return fails(await A.getExplain(pid, "2011-10-18"), 422) || fails(await A.getExplain(pid, "2012-01-02"), 422) || fails(await A.getExplain("NOPE"), 404, "Product not found");
+    });
+
+    // Writes. Order matters because the mock keeps state in memory.
+    await check("putInventory creates (201) then replaces (200)", async function () {
+      var body = { on_hand: 75, lead_time_weeks: 2, service_level: 0.95 };
+      var a = await A.putInventory("22423", body), b = await A.putInventory("22423", { on_hand: 90, lead_time_weeks: 2, service_level: 0.95 });
+      if (a.status !== 201 || b.status !== 200) return "statuses were " + a.status + " and " + b.status;
+      return need(await A.getInventory(), function (d) { return d.length === 3 && d.find(function (r) { return r.product_id === "22423"; }).on_hand === 90; }, "record not stored");
+    });
+    await check("putInventory out of range gives 422", async function () {
+      return fails(await A.putInventory("22423", { on_hand: -1, lead_time_weeks: 2, service_level: 0.95 }), 422, "Those values are out of range");
+    });
+    await check("a write clears the risk cache", async function () {
+      var p = { lead_time_weeks: 1, service_level: 0.95, initial_stock_weeks: 3 };
+      var before = await A.getRisk(p);
+      await A.putInventory("22423", { on_hand: 5, lead_time_weeks: 1, service_level: 0.95 });
+      var after = await A.getRisk(p);
+      if (before === after) return "cached result survived a write";
+      var row = after.data.items.find(function (i) { return i.product_id === "22423"; });
+      return row && row.on_hand === 5 && row.on_hand_source === "db" ? "" : "new stock level is not in the risk result";
+    });
+    await check("deleteInventory (204)", async function () {
+      var r = await A.deleteInventory("22423");
+      return r.ok && r.status === 204 ? "" : "expected 204, got " + r.status + " " + r.error;
+    });
+    await check("createOrder, patchOrder, deleteOrder", async function () {
+      var c = await A.createOrder({ product_id: pid, quantity: 120, supplier_note: "Smoke test" });
+      if (c.status !== 201 || c.data.status !== "Pending") return "create did not return 201 Pending";
+      var id = c.data.id;
+      var ap = await A.patchOrder(id, { status: "Approved" });
+      if (!ap.ok || ap.data.status !== "Approved") return "approve failed: " + ap.error;
+      var bad = await A.deleteOrder(id);
+      var msg = fails(bad, 409);
+      if (msg) return "deleting an Approved order: " + msg;
+      var cn = await A.patchOrder(id, { status: "Cancelled" });
+      if (!cn.ok) return "cancel failed: " + cn.error;
+      var del = await A.deleteOrder(id);
+      return del.ok && del.status === 204 ? "" : "delete failed: " + del.error;
+    });
+    await check("patchOrder bad transition gives 409 with the server message", async function () {
+      var r = await A.patchOrder(2, { status: "Received" }); // order 2 is Pending
+      return fails(r, 409) || (/Pending/.test(r.error) ? "" : "message did not come from the server: " + r.error);
+    });
+    await check("receiving an order adds stock", async function () {
+      var inv = await A.getInventory();
+      var before = inv.data.find(function (r) { return r.product_id === "85099B"; });
+      var made = await A.createOrder({ product_id: "85099B", quantity: 100 });
+      await A.patchOrder(made.data.id, { status: "Approved" });
+      var rec = await A.patchOrder(made.data.id, { status: "Received" });
+      var after = (await A.getInventory()).data.find(function (r) { return r.product_id === "85099B"; });
+      if (!rec.ok) return "receive failed: " + rec.error;
+      return after && after.on_hand === (before ? before.on_hand : 0) + 100 ? "" : "stock did not increase by 100";
+    });
+    await check("missing API key on a write gives 401", async function () {
+      var cfg = window.SHELFWATCH, kept = cfg.apiKey;
+      cfg.apiKey = "";
+      try { return fails(await A.createOrder({ product_id: pid, quantity: 1 }), 401, "Missing or wrong API key"); }
+      finally { cfg.apiKey = kept; }
+    });
+
+    return allPassed;
+  };
+})();

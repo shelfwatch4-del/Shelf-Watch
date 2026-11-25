@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "21212",
+  "description": "PACK OF 72 RETROSPOT CAKE CASES",
+  "adi": 1.0,
+  "cv2": 0.1966,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "X",
+  "lifecycle_stage": "growing",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0122,
+  "export_share": 0.2954,
+  "top3_customer_share": 0.3149,
+  "known_customer_coverage": 0.777,
+  "revenue_share": 0.0107
+ },
+ "companions": [
+  {
+   "companion_id": "22417",
+   "companion_description": "PACK OF 60 SPACEBOY CAKE CASES",
+   "n_invoices": 185,
+   "confidence": 0.2224,
+   "lift": 5.652
+  },
+  {
+   "companion_id": "21213",
+   "companion_description": "PACK OF 72 SKULL CAKE CASES",
+   "n_invoices": 218,
+   "confidence": 0.262,
+   "lift": 5.5611
+  },
+  {
+   "companion_id": "84991",
+   "companion_description": "60 TEATIME FAIRY CAKE CASES",
+   "n_invoices": 272,
+   "confidence": 0.3269,
+   "lift": 5.4279
+  }
+ ]
+}

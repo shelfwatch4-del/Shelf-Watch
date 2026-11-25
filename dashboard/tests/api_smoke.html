@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>API smoke test | Shelfwatch</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  .pass { color: var(--low); font-weight: 600; }
+  .fail { color: var(--high); font-weight: 600; }
+  td:nth-child(3) { white-space: normal; color: var(--muted); text-align: left; }
+  th:nth-child(3) { text-align: left; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="page-head">
+    <h1 id="verdict">Running...</h1>
+    <p class="lead">Calls every function in js/api.js against dashboard/mock. Open this page through a web server, not as a file.</p>
+  </div>
+  <div class="panel scroll">
+    <table>
+      <thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+  // Force mock mode for this page whatever config.js says.
+  window.SHELFWATCH = { apiBase: "mock", apiKey: "test-key" };
+</script>
+<script src="../js/api.js"></script>
+<script src="api_smoke.js"></script>
+<script>
+  (function () {
+    var rows = document.getElementById("rows");
+    var verdict = document.getElementById("verdict");
+    function cell(text, cls) {
+      var td = document.createElement("td");
+      td.textContent = text;
+      if (cls) td.className = cls;
+      return td;
+    }
+    var n = 0, bad = 0;
+    window.runApiSmoke(function (name, passed, detail) {
+      n++; if (!passed) bad++;
+      var tr = document.createElement("tr");
+      tr.appendChild(cell(name));
+      tr.appendChild(cell(passed ? "PASS" : "FAIL", passed ? "pass" : "fail"));
+      tr.appendChild(cell(detail));
+      rows.appendChild(tr);
+    }).then(function () {
+      verdict.textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
+      verdict.className = bad ? "fail" : "pass";
+    });
+  })();
+</script>
+</body>
+</html>

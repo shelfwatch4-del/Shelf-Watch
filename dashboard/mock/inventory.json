@@ -1,0 +1,16 @@
+[
+ {
+  "product_id": "85099B",
+  "on_hand": 800.0,
+  "lead_time_weeks": 2,
+  "service_level": 0.95,
+  "updated_at": "2011-12-01T09:15:00"
+ },
+ {
+  "product_id": "22197",
+  "on_hand": 150.0,
+  "lead_time_weeks": 1,
+  "service_level": 0.9,
+  "updated_at": "2011-12-01T09:20:00"
+ }
+]

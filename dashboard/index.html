@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home | Shelfwatch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&amp;family=Public+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="home">
+<div class="wrap">
+  <div id="shell-top"></div>
+  <main id="main">
+    <div class="page-head">
+      <h1 id="headline" class="headline">Checking the shelf...</h1>
+      <p class="lead subline" id="subline"></p>
+      <p class="step">Weekly routine, steps 1 and 3: see what needs attention, then decide the order.</p>
+    </div>
+    <div id="page-content"></div>
+
+    <div class="info">
+      <section class="panel" aria-labelledby="who-h">
+        <h2 id="who-h">Who this is for</h2>
+        <p>The Retail Inventory and Replenishment Manager at a UK online giftware wholesaler. They own the weekly replenishment plan for about 100 fast-moving products: what to order, how much and when.</p>
+        <p>Their weekly routine:</p>
+        <ol>
+          <li>See what needs attention (Home)</li>
+          <li>Understand one product (Predict)</li>
+          <li>Decide the order (Home and Predict)</li>
+          <li>Act: record stock and raise orders (Inventory manager)</li>
+          <li>Test assumptions (Predict, what-if)</li>
+          <li>Set policy (Product intelligence)</li>
+          <li>Trust the numbers (Analysis)</li>
+        </ol>
+      </section>
+      <section class="panel" aria-labelledby="use-h">
+        <h2 id="use-h">Where it is used</h2>
+        <p>Retailers, e-commerce sellers and wholesalers use demand forecasts with safety stock and reorder points to balance two costs: running out, which loses sales, and holding too much, which ties up cash and causes waste.</p>
+        <p>The same weekly routine applies to grocery, pharmacy, spare parts and warehouse operations. Here it is applied to a UK online giftware business, where bulk wholesale orders and the Christmas build-up are the main patterns to handle.</p>
+      </section>
+      <section class="panel" aria-labelledby="how-h">
+        <h2 id="how-h">How it works</h2>
+        <ol>
+          <li>Past sales are grouped by week for the top 100 products.</li>
+          <li>A model forecasts next week's sales, with a low-to-high range.</li>
+          <li>Stock is entered or simulated, and compared with the demand expected before the next delivery plus a safety margin.</li>
+          <li>Each product gets a risk class and an action: order now, order soon, review to stop, or hold.</li>
+        </ol>
+      </section>
+      <section class="panel" aria-labelledby="links-h">
+        <h2 id="links-h">Live API and Kaggle</h2>
+        <ul id="home-links">
+          <li data-key="docs">API documentation</li>
+          <li data-key="model_url">Model on Kaggle</li>
+          <li data-key="notebook_url">Training notebook on Kaggle</li>
+          <li data-key="dataset_url">Dataset on Kaggle</li>
+        </ul>
+        <p class="note" id="home-links-note" role="status"></p>
+      </section>
+    </div>
+  </main>
+  <div id="shell-foot"></div>
+</div>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/common.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>

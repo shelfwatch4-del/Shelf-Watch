@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelf.el smoke test | Shelfwatch</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>.pass { color: var(--low); font-weight: 600; } .fail { color: var(--high); font-weight: 600; }</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="page-head"><h1 id="verdict">Running...</h1>
+    <p class="lead">Checks Shelf.el child handling in js/common.js. Open through a web server.</p></div>
+  <div class="panel"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+<script>window.SHELFWATCH = { apiBase: "mock", apiKey: "" };</script>
+<script src="../js/common.js"></script>
+<script>
+(function () {
+  var el = Shelf.el, rows = document.getElementById("rows"), bad = 0, n = 0;
+  function check(name, fn) {
+    var problem; try { problem = fn(); } catch (e) { problem = "threw: " + e.message; }
+    n++; if (problem) bad++;
+    var tr = document.createElement("tr");
+    tr.innerHTML = "<td></td><td class='" + (problem ? "fail" : "pass") + "'></td>";
+    tr.children[0].textContent = name;
+    tr.children[1].textContent = problem ? "FAIL: " + problem : "PASS";
+    rows.appendChild(tr);
+  }
+  function want(actual, expected) { return actual === expected ? "" : "expected " + JSON.stringify(expected) + ", got " + JSON.stringify(actual); }
+
+  check("single element child", function () { return want(el("div", {}, el("b", { text: "x" })).innerHTML, "<b>x</b>"); });
+  check("string child", function () { return want(el("p", {}, "hello").textContent, "hello"); });
+  check("number child, including 0", function () { return want(el("p", {}, [0, 7]).textContent, "07"); });
+  check("flat array of elements", function () { return want(el("div", {}, [el("i"), el("i")]).children.length, 2); });
+  check("array nested inside an array", function () {
+    var d = el("div", {}, [el("a"), [el("b"), el("b")], el("a")]);
+    return want(d.children.length, 4) || want(d.textContent, "");
+  });
+  check("deeply nested arrays", function () { return want(el("div", {}, [[[el("i")], [[el("i")]]]]).children.length, 2); });
+  check("mixed strings, numbers and elements", function () { return want(el("p", {}, ["a", [1, el("b", { text: "c" })], "d"]).textContent, "a1cd"); });
+  check("null, undefined and false are skipped", function () { return want(el("p", {}, [null, "a", undefined, false, ["b", null]]).textContent, "ab"); });
+  check("never prints [object ...]", function () {
+    return /\[object/.test(el("div", {}, [el("i"), [el("i")]]).textContent) ? "found [object" : "";
+  });
+  check("Shelf.replace flattens an array argument (profile panel path)", function () {
+    var host = el("section"), old = el("p", { text: "old" });
+    host.appendChild(old);
+    Shelf.replace(host, el("div"), [el("p"), el("ul"), el("dl")], el("div"));
+    var tags = host.children.length;
+    return want(tags, 5) || (/\[object/.test(host.textContent) ? "found [object" : "");
+  });
+  check("Shelf.replace removes the old content", function () {
+    var host = el("section", {}, "old"); Shelf.replace(host, [el("i")]); return want(host.textContent, "") || want(host.children.length, 1);
+  });
+  check("Shelf.replace with no content empties the parent", function () {
+    var host = el("section", {}, "old"); Shelf.replace(host); return want(host.childNodes.length, 0);
+  });
+  check("no children argument", function () { return want(el("div").childNodes.length, 0); });
+
+  document.getElementById("verdict").textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
+  document.getElementById("verdict").className = bad ? "fail" : "pass";
+})();
+</script>
+</body>
+</html>

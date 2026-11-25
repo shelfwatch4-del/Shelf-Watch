@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "47566",
+  "description": "PARTY BUNTING",
+  "adi": 1.0,
+  "cv2": 0.4196,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "Y",
+  "lifecycle_stage": "declining",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0161,
+  "export_share": 0.07,
+  "top3_customer_share": 0.132,
+  "known_customer_coverage": 0.8203,
+  "revenue_share": 0.0497
+ },
+ "companions": [
+  {
+   "companion_id": "79321",
+   "companion_description": "CHILLI LIGHTS",
+   "n_invoices": 96,
+   "confidence": 0.0827,
+   "lift": 2.0185
+  },
+  {
+   "companion_id": "84692",
+   "companion_description": "BOX OF 24 COCKTAIL PARASOLS",
+   "n_invoices": 78,
+   "confidence": 0.0672,
+   "lift": 1.9492
+  },
+  {
+   "companion_id": "22090",
+   "companion_description": "PAPER BUNTING RETROSPOT",
+   "n_invoices": 128,
+   "confidence": 0.1102,
+   "lift": 1.8519
+  }
+ ]
+}

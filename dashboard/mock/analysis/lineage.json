@@ -1,0 +1,88 @@
+{
+ "datasets": [
+  {
+   "name": "Online Retail (UCI)",
+   "role": "primary",
+   "rows_raw": 541909,
+   "date_min": "2010-12-01",
+   "date_max": "2011-12-09"
+  },
+  {
+   "name": "Online Retail II (UCI), prior year",
+   "role": "supporting",
+   "rows_raw": 525461,
+   "date_min": "2009-12-01",
+   "date_max": "2010-12-09"
+  }
+ ],
+ "funnel": [
+  {
+   "step": "Raw invoice lines",
+   "rows_remaining": 541909,
+   "note": "as loaded"
+  },
+  {
+   "step": "Remove missing product codes",
+   "rows_remaining": 540455,
+   "note": "non-product rows dropped"
+  },
+  {
+   "step": "Remove non-product stock codes",
+   "rows_remaining": 537000,
+   "note": "postage, fees, samples"
+  },
+  {
+   "step": "Keep top 30 products",
+   "rows_remaining": 98000,
+   "note": "by training-period units"
+  },
+  {
+   "step": "Aggregate to product-weeks",
+   "rows_remaining": 1560,
+   "note": "Monday-start weeks"
+  }
+ ],
+ "split": {
+  "rule": "chronological, no shuffling: train < val < test",
+  "first_week": "2010-12-06",
+  "last_week": "2011-12-05",
+  "n_weeks": 52,
+  "closed_weeks": [
+   "2010-12-27"
+  ],
+  "train": {
+   "first_week": "2010-12-06",
+   "last_week": "2011-08-01",
+   "n_weeks": 34
+  },
+  "val": {
+   "first_week": "2011-08-08",
+   "last_week": "2011-10-03",
+   "n_weeks": 9
+  },
+  "test": {
+   "first_week": "2011-10-10",
+   "last_week": "2011-11-28",
+   "n_weeks": 8
+  },
+  "train_end": "2011-08-01",
+  "source": "MySQL tables: weekly_demand, closed_weeks, predictions"
+ },
+ "overlap_check": {
+  "raw_overlap_from": "2010-12-01",
+  "raw_overlap_to": "2010-12-09",
+  "raw_overlap_days": 9,
+  "prior_year_weeks": 53,
+  "demand_weeks": 52,
+  "shared_weeks": 0,
+  "ok": true,
+  "note": "ok = no week_start appears in both prior_year_weekly and weekly_demand"
+ },
+ "source": "MySQL tables: data_sources, pipeline_log, weekly_demand, predictions, prior_year_weekly",
+ "sources": {
+  "datasets": "MySQL tables: data_sources",
+  "funnel": "MySQL tables: pipeline_log",
+  "split": "MySQL tables: weekly_demand, closed_weeks, predictions",
+  "overlap_check": "MySQL tables: data_sources, weekly_demand, prior_year_weekly"
+ }
+}

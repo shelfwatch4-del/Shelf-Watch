@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "22423",
+  "description": "REGENCY CAKESTAND 3 TIER",
+  "adi": 1.0,
+  "cv2": 0.2606,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "Y",
+  "lifecycle_stage": "mature",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0638,
+  "export_share": 0.1931,
+  "top3_customer_share": 0.1831,
+  "known_customer_coverage": 0.8561,
+  "revenue_share": 0.0795
+ },
+ "companions": [
+  {
+   "companion_id": "22699",
+   "companion_description": "ROSES REGENCY TEACUP AND SAUCER ",
+   "n_invoices": 334,
+   "confidence": 0.2676,
+   "lift": 3.6722
+  },
+  {
+   "companion_id": "84692",
+   "companion_description": "BOX OF 24 COCKTAIL PARASOLS",
+   "n_invoices": 95,
+   "confidence": 0.0761,
+   "lift": 2.2086
+  },
+  {
+   "companion_id": "22417",
+   "companion_description": "PACK OF 60 SPACEBOY CAKE CASES",
+   "n_invoices": 82,
+   "confidence": 0.0657,
+   "lift": 1.6702
+  }
+ ]
+}

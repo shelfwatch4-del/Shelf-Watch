@@ -1,0 +1,550 @@
+{
+ "model_name": "ensemble",
+ "available_models": [
+  "ensemble"
+ ],
+ "groups": [
+  {
+   "group": "base",
+   "features": [
+    "roll_mean_4",
+    "month",
+    "roll_mean_8",
+    "week_of_year",
+    "prod_past_mean",
+    "prev_customers",
+    "prod_past_std",
+    "prev_avg_price",
+    "prev_orders",
+    "lag_2",
+    "lag_1",
+    "roll_std_8",
+    "lag_3",
+    "lag_4",
+    "roll_std_4"
+   ],
+   "gain_importance": 1.0,
+   "mean_abs_contribution": 227.3773
+  }
+ ],
+ "importance": [
+  {
+   "feature": "roll_mean_4",
+   "group": "base",
+   "gain_importance": 0.2619,
+   "mean_abs_contribution": 59.5545
+  },
+  {
+   "feature": "month",
+   "group": "base",
+   "gain_importance": 0.1294,
+   "mean_abs_contribution": 29.4258
+  },
+  {
+   "feature": "roll_mean_8",
+   "group": "base",
+   "gain_importance": 0.1101,
+   "mean_abs_contribution": 25.0376
+  },
+  {
+   "feature": "week_of_year",
+   "group": "base",
+   "gain_importance": 0.105,
+   "mean_abs_contribution": 23.8817
+  },
+  {
+   "feature": "prod_past_mean",
+   "group": "base",
+   "gain_importance": 0.0904,
+   "mean_abs_contribution": 20.5534
+  },
+  {
+   "feature": "prev_customers",
+   "group": "base",
+   "gain_importance": 0.0662,
+   "mean_abs_contribution": 15.06
+  },
+  {
+   "feature": "prod_past_std",
+   "group": "base",
+   "gain_importance": 0.061,
+   "mean_abs_contribution": 13.8624
+  },
+  {
+   "feature": "prev_avg_price",
+   "group": "base",
+   "gain_importance": 0.046,
+   "mean_abs_contribution": 10.4501
+  },
+  {
+   "feature": "prev_orders",
+   "group": "base",
+   "gain_importance": 0.0459,
+   "mean_abs_contribution": 10.4413
+  },
+  {
+   "feature": "lag_2",
+   "group": "base",
+   "gain_importance": 0.0313,
+   "mean_abs_contribution": 7.1074
+  },
+  {
+   "feature": "lag_1",
+   "group": "base",
+   "gain_importance": 0.0239,
+   "mean_abs_contribution": 5.4433
+  },
+  {
+   "feature": "roll_std_8",
+   "group": "base",
+   "gain_importance": 0.0201,
+   "mean_abs_contribution": 4.5706
+  },
+  {
+   "feature": "lag_3",
+   "group": "base",
+   "gain_importance": 0.0047,
+   "mean_abs_contribution": 1.0582
+  },
+  {
+   "feature": "lag_4",
+   "group": "base",
+   "gain_importance": 0.0034,
+   "mean_abs_contribution": 0.7762
+  },
+  {
+   "feature": "roll_std_4",
+   "group": "base",
+   "gain_importance": 0.0007,
+   "mean_abs_contribution": 0.1548
+  }
+ ],
+ "ablation": [
+  {
+   "feature_groups": "base (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.535737,
+   "val_bias": 2.2483,
+   "note": "Base 15 features"
+  },
+  {
+   "feature_groups": "base+g1 (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.535721,
+   "val_bias": 2.2164,
+   "note": "+ Derived behavior (order size, trend ratio, price index, cv_4, zero streak)"
+  },
+  {
+   "feature_groups": "base+g2 (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.535544,
+   "val_bias": 2.734,
+   "note": "+ Calendar UK (bank holidays, trading days)"
+  },
+  {
+   "feature_groups": "base+g3 (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.531819,
+   "val_bias": 2.7517,
+   "note": "+ Prior year II (5w yoy mean, seasonal index, available flag)"
+  },
+  {
+   "feature_groups": "base+g4 (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.536023,
+   "val_bias": 2.0638,
+   "note": "+ Transaction signals (return rate, export share, guest share)"
+  },
+  {
+   "feature_groups": "base+g1+g3 (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.532362,
+   "val_bias": 2.792,
+   "note": "+ Derived behavior & Prior year II"
+  },
+  {
+   "feature_groups": "all_groups (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.53278,
+   "val_bias": 3.1792,
+   "note": "All groups (base + g1 + g2 + g3 + g4)"
+  },
+  {
+   "feature_groups": "base_no_calendar (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.533482,
+   "val_bias": 1.2714,
+   "note": "Base without week_of_year and month"
+  },
+  {
+   "feature_groups": "base+g3_no_calendar (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.530099,
+   "val_bias": 2.2888,
+   "note": "Base + g3 without week_of_year and month"
+  },
+  {
+   "feature_groups": "base+g1+g3_no_calendar (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.530674,
+   "val_bias": 2.1566,
+   "note": "Base + g1 + g3 without week_of_year and month"
+  },
+  {
+   "feature_groups": "all_groups_no_calendar (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.531325,
+   "val_bias": 2.7047,
+   "note": "All groups without week_of_year and month"
+  },
+  {
+   "feature_groups": "base_plus_christmas (raw)",
+   "model_name": "random_forest",
+   "val_wape": 0.535729,
+   "val_bias": 2.2468,
+   "note": "Base plus weeks_to_christmas (tested for time index risk)"
+  },
+  {
+   "feature_groups": "base (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.545565,
+   "val_bias": 2.5944,
+   "note": "Base 15 features"
+  },
+  {
+   "feature_groups": "base+g1 (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.542426,
+   "val_bias": 0.6182,
+   "note": "+ Derived behavior (order size, trend ratio, price index, cv_4, zero streak)"
+  },
+  {
+   "feature_groups": "base+g2 (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.544425,
+   "val_bias": 3.5997,
+   "note": "+ Calendar UK (bank holidays, trading days)"
+  },
+  {
+   "feature_groups": "base+g3 (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.538139,
+   "val_bias": 3.0239,
+   "note": "+ Prior year II (5w yoy mean, seasonal index, available flag)"
+  },
+  {
+   "feature_groups": "base+g4 (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.544007,
+   "val_bias": 1.4449,
+   "note": "+ Transaction signals (return rate, export share, guest share)"
+  },
+  {
+   "feature_groups": "base+g1+g3 (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.536638,
+   "val_bias": 1.5549,
+   "note": "+ Derived behavior & Prior year II"
+  },
+  {
+   "feature_groups": "all_groups (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.532538,
+   "val_bias": 1.9254,
+   "note": "All groups (base + g1 + g2 + g3 + g4)"
+  },
+  {
+   "feature_groups": "base_no_calendar (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.536901,
+   "val_bias": -0.9099,
+   "note": "Base without week_of_year and month"
+  },
+  {
+   "feature_groups": "base+g3_no_calendar (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.530718,
+   "val_bias": -0.1393,
+   "note": "Base + g3 without week_of_year and month"
+  },
+  {
+   "feature_groups": "base+g1+g3_no_calendar (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.530582,
+   "val_bias": -0.5425,
+   "note": "Base + g1 + g3 without week_of_year and month"
+  },
+  {
+   "feature_groups": "all_groups_no_calendar (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.528564,
+   "val_bias": 2.3229,
+   "note": "All groups without week_of_year and month"
+  },
+  {
+   "feature_groups": "base_plus_christmas (raw)",
+   "model_name": "lightgbm",
+   "val_wape": 0.547176,
+   "val_bias": 2.6303,
+   "note": "Base plus weeks_to_christmas (tested for time index risk)"
+  },
+  {
+   "feature_groups": "base (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.641637,
+   "val_bias": 34.8721,
+   "note": "Base 15 features"
+  },
+  {
+   "feature_groups": "base+g1 (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.609654,
+   "val_bias": 26.8965,
+   "note": "+ Derived behavior (order size, trend ratio, price index, cv_4, zero streak)"
+  },
+  {
+   "feature_groups": "base+g2 (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.626654,
+   "val_bias": 35.0778,
+   "note": "+ Calendar UK (bank holidays, trading days)"
+  },
+  {
+   "feature_groups": "base+g3 (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.631843,
+   "val_bias": 36.8944,
+   "note": "+ Prior year II (5w yoy mean, seasonal index, available flag)"
+  },
+  {
+   "feature_groups": "base+g4 (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.611078,
+   "val_bias": 29.075,
+   "note": "+ Transaction signals (return rate, export share, guest share)"
+  },
+  {
+   "feature_groups": "base+g1+g3 (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.608503,
+   "val_bias": 28.4484,
+   "note": "+ Derived behavior & Prior year II"
+  },
+  {
+   "feature_groups": "all_groups (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.608025,
+   "val_bias": 30.9419,
+   "note": "All groups (base + g1 + g2 + g3 + g4)"
+  },
+  {
+   "feature_groups": "base_no_calendar (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.56552,
+   "val_bias": 16.9119,
+   "note": "Base without week_of_year and month"
+  },
+  {
+   "feature_groups": "base+g3_no_calendar (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.563582,
+   "val_bias": 16.7352,
+   "note": "Base + g3 without week_of_year and month"
+  },
+  {
+   "feature_groups": "base+g1+g3_no_calendar (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.578938,
+   "val_bias": 17.2656,
+   "note": "Base + g1 + g3 without week_of_year and month"
+  },
+  {
+   "feature_groups": "all_groups_no_calendar (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.579707,
+   "val_bias": 21.3726,
+   "note": "All groups without week_of_year and month"
+  },
+  {
+   "feature_groups": "base_plus_christmas (scale_aware)",
+   "model_name": "lightgbm",
+   "val_wape": 0.641298,
+   "val_bias": 34.6867,
+   "note": "Base plus weeks_to_christmas (tested for time index risk)"
+  },
+  {
+   "feature_groups": "base (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.538733,
+   "val_bias": 5.3193,
+   "note": "Base 15 features"
+  },
+  {
+   "feature_groups": "base+g1 (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.539269,
+   "val_bias": 6.3775,
+   "note": "+ Derived behavior (order size, trend ratio, price index, cv_4, zero streak)"
+  },
+  {
+   "feature_groups": "base+g2 (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.549908,
+   "val_bias": 16.3396,
+   "note": "+ Calendar UK (bank holidays, trading days)"
+  },
+  {
+   "feature_groups": "base+g3 (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.533977,
+   "val_bias": 6.6761,
+   "note": "+ Prior year II (5w yoy mean, seasonal index, available flag)"
+  },
+  {
+   "feature_groups": "base+g4 (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.537578,
+   "val_bias": 4.971,
+   "note": "+ Transaction signals (return rate, export share, guest share)"
+  },
+  {
+   "feature_groups": "base+g1+g3 (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.534384,
+   "val_bias": 7.6968,
+   "note": "+ Derived behavior & Prior year II"
+  },
+  {
+   "feature_groups": "all_groups (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.54399,
+   "val_bias": 18.3419,
+   "note": "All groups (base + g1 + g2 + g3 + g4)"
+  },
+  {
+   "feature_groups": "base_no_calendar (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.532921,
+   "val_bias": 1.5205,
+   "note": "Base without week_of_year and month"
+  },
+  {
+   "feature_groups": "base+g3_no_calendar (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.52797,
+   "val_bias": 2.9087,
+   "note": "Base + g3 without week_of_year and month"
+  },
+  {
+   "feature_groups": "base+g1+g3_no_calendar (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.52681,
+   "val_bias": 2.5362,
+   "note": "Base + g1 + g3 without week_of_year and month"
+  },
+  {
+   "feature_groups": "all_groups_no_calendar (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.527324,
+   "val_bias": 7.8973,
+   "note": "All groups without week_of_year and month"
+  },
+  {
+   "feature_groups": "base_plus_christmas (raw)",
+   "model_name": "ridge",
+   "val_wape": 0.539967,
+   "val_bias": 6.1053,
+   "note": "Base plus weeks_to_christmas (tested for time index risk)"
+  },
+  {
+   "feature_groups": "base (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 1.123066,
+   "val_bias": 177.2317,
+   "note": "Base 15 features"
+  },
+  {
+   "feature_groups": "base+g1 (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 0.844315,
+   "val_bias": 92.7689,
+   "note": "+ Derived behavior (order size, trend ratio, price index, cv_4, zero streak)"
+  },
+  {
+   "feature_groups": "base+g2 (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 1.245569,
+   "val_bias": 217.2739,
+   "note": "+ Calendar UK (bank holidays, trading days)"
+  },
+  {
+   "feature_groups": "base+g3 (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 1.121474,
+   "val_bias": 181.5508,
+   "note": "+ Prior year II (5w yoy mean, seasonal index, available flag)"
+  },
+  {
+   "feature_groups": "base+g4 (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 1.125381,
+   "val_bias": 175.2658,
+   "note": "+ Transaction signals (return rate, export share, guest share)"
+  },
+  {
+   "feature_groups": "base+g1+g3 (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 0.846821,
+   "val_bias": 96.9161,
+   "note": "+ Derived behavior & Prior year II"
+  },
+  {
+   "feature_groups": "all_groups (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 0.949022,
+   "val_bias": 137.7079,
+   "note": "All groups (base + g1 + g2 + g3 + g4)"
+  },
+  {
+   "feature_groups": "base_no_calendar (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 0.796445,
+   "val_bias": 35.9819,
+   "note": "Base without week_of_year and month"
+  },
+  {
+   "feature_groups": "base+g3_no_calendar (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 0.784211,
+   "val_bias": 33.455,
+   "note": "Base + g3 without week_of_year and month"
+  },
+  {
+   "feature_groups": "base+g1+g3_no_calendar (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 0.724696,
+   "val_bias": 23.8118,
+   "note": "Base + g1 + g3 without week_of_year and month"
+  },
+  {
+   "feature_groups": "all_groups_no_calendar (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 0.747431,
+   "val_bias": 46.8511,
+   "note": "All groups without week_of_year and month"
+  },
+  {
+   "feature_groups": "base_plus_christmas (scale_aware)",
+   "model_name": "ridge",
+   "val_wape": 1.144993,
+   "val_bias": 184.9904,
+   "note": "Base plus weeks_to_christmas (tested for time index risk)"
+  }
+ ],
+ "source": "MySQL tables: feature_importance, ablation",
+ "sources": {
+  "groups": "MySQL tables: feature_importance",
+  "importance": "MySQL tables: feature_importance",
+  "ablation": "MySQL tables: ablation"
+ }
+}

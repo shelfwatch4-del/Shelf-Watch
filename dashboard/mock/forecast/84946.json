@@ -1,0 +1,265 @@
+{
+ "product_id": "84946",
+ "description": "ANTIQUE SILVER T-LIGHT GLASS",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 857
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 646
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 85
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 328
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 97
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 237
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 129
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 160
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 425
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 225
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 160
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 243
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 91
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 396
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 367
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 161
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 196
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 240
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 259
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 161
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 380
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 242
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 411
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 595
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 269
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 576
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 294
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 156
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 372
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 463
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 96
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 507
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 159
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 589
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 163
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 540
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 264
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 184
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 271
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 115
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 501
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 378
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 342
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 499
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 424
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 228
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 865
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 1079
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 815
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 577
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 489
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 499.0,
+   "predicted": 365.1
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 424.0,
+   "predicted": 374.3
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 228.0,
+   "predicted": 410.1
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 865.0,
+   "predicted": 403.2
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 1079.0,
+   "predicted": 519.2
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 815.0,
+   "predicted": 612.1
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 577.0,
+   "predicted": 649.0
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 489.0,
+   "predicted": 623.7
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 530.53,
+  "forecast_p10": 225.94,
+  "forecast_p90": 598.26
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "15036",
+  "description": "ASSORTED COLOURS SILK FAN",
+  "adi": 1.0,
+  "cv2": 1.0385,
+  "pattern_class": "erratic",
+  "abc_class": "A",
+  "xyz_class": "Z",
+  "lifecycle_stage": "declining",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0398,
+  "export_share": 0.118,
+  "top3_customer_share": 0.2609,
+  "known_customer_coverage": 0.6351,
+  "revenue_share": 0.0097
+ },
+ "companions": [
+  {
+   "companion_id": "47566",
+   "companion_description": "PARTY BUNTING",
+   "n_invoices": 42,
+   "confidence": 0.1736,
+   "lift": 1.2881
+  },
+  {
+   "companion_id": "20725",
+   "companion_description": "LUNCH BAG RED RETROSPOT",
+   "n_invoices": 33,
+   "confidence": 0.1364,
+   "lift": 1.0971
+  },
+  {
+   "companion_id": "22423",
+   "companion_description": "REGENCY CAKESTAND 3 TIER",
+   "n_invoices": 36,
+   "confidence": 0.1488,
+   "lift": 1.0271
+  }
+ ]
+}

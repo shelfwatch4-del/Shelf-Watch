@@ -1,0 +1,265 @@
+{
+ "product_id": "20725",
+ "description": "LUNCH BAG RED RETROSPOT",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 283
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 187
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 44
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 462
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 642
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 128
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 171
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 417
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 255
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 291
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 369
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 175
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 148
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 278
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 379
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 587
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 247
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 305
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 368
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 164
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 289
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 885
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 445
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 684
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 184
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 585
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 448
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 238
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 303
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 440
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 231
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 596
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 385
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 603
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 725
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 433
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 341
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 202
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 524
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 329
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 492
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 318
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 322
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 443
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 276
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 314
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 323
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 556
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 650
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 276
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 331
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 443.0,
+   "predicted": 377.8
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 276.0,
+   "predicted": 417.0
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 314.0,
+   "predicted": 354.6
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 323.0,
+   "predicted": 383.6
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 556.0,
+   "predicted": 350.9
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 650.0,
+   "predicted": 431.8
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 276.0,
+   "predicted": 476.2
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 331.0,
+   "predicted": 430.0
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 371.97,
+  "forecast_p10": 119.45,
+  "forecast_p90": 612.66
+ }
+}

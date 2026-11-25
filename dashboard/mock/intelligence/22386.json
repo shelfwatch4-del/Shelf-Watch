@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "22386",
+  "description": "JUMBO BAG PINK POLKADOT",
+  "adi": 1.0,
+  "cv2": 0.4222,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "Y",
+  "lifecycle_stage": "growing",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0026,
+  "export_share": 0.0952,
+  "top3_customer_share": 0.3423,
+  "known_customer_coverage": 0.7042,
+  "revenue_share": 0.0226
+ },
+ "companions": [
+  {
+   "companion_id": "20712",
+   "companion_description": "JUMBO BAG WOODLAND ANIMALS",
+   "n_invoices": 292,
+   "confidence": 0.3368,
+   "lift": 5.4044
+  },
+  {
+   "companion_id": "21928",
+   "companion_description": "JUMBO BAG SCANDINAVIAN BLUE PAISLEY",
+   "n_invoices": 265,
+   "confidence": 0.3057,
+   "lift": 5.1341
+  },
+  {
+   "companion_id": "22385",
+   "companion_description": "JUMBO BAG SPACEBOY DESIGN",
+   "n_invoices": 227,
+   "confidence": 0.2618,
+   "lift": 5.1044
+  }
+ ]
+}

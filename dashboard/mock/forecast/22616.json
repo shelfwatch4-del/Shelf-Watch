@@ -1,0 +1,265 @@
+{
+ "product_id": "22616",
+ "description": "PACK OF 12 LONDON TISSUES ",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 319
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 223
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 607
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 110
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 101
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 85
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 169
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 584
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 611
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 990
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 118
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 122
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 1036
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 640
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 134
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 1048
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 610
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 402
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 93
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 216
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 128
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 130
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 736
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 84
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 80
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 46
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 1104
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 280
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 537
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 75
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 78
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 936
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 172
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 1187
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 138
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 149
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 413
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 485
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 76
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 200
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 291
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 577
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 525
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 65
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 546
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 293
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 702
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 254
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 967
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 101
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 636
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 65.0,
+   "predicted": 406.3
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 546.0,
+   "predicted": 372.7
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 293.0,
+   "predicted": 412.4
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 702.0,
+   "predicted": 431.7
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 254.0,
+   "predicted": 461.5
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 967.0,
+   "predicted": 474.1
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 101.0,
+   "predicted": 542.2
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 636.0,
+   "predicted": 488.4
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 408.62,
+  "forecast_p10": 133.71,
+  "forecast_p90": 703.42
+ }
+}

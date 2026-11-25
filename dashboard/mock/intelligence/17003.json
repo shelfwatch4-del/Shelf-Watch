@@ -1,0 +1,19 @@
+{
+ "profile": {
+  "product_id": "17003",
+  "description": "BROCADE RING PURSE ",
+  "adi": 1.075,
+  "cv2": 0.6885,
+  "pattern_class": "erratic",
+  "abc_class": "C",
+  "xyz_class": "Y",
+  "lifecycle_stage": "growing",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0002,
+  "export_share": 0.0122,
+  "top3_customer_share": 0.5794,
+  "known_customer_coverage": 0.8589,
+  "revenue_share": 0.0023
+ },
+ "companions": []
+}

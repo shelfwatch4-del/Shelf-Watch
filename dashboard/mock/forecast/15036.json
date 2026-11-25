@@ -1,0 +1,265 @@
+{
+ "product_id": "15036",
+ "description": "ASSORTED COLOURS SILK FAN",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 21
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 35
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 30
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 18
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 159
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 39
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 112
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 1073
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 68
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 642
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 128
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 91
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 369
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 1102
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 99
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 1013
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 147
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 744
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 174
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 673
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 852
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 1498
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 1403
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 397
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 193
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 1370
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 1165
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 169
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 167
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 1098
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 352
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 510
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 518
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 703
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 268
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 60
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 60
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 181
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 215
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 64
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 93
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 30
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 601
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 224
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 194
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 101
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 83
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 107
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 104
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 237
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 143
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 224.0,
+   "predicted": 337.4
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 194.0,
+   "predicted": 364.0
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 101.0,
+   "predicted": 361.4
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 83.0,
+   "predicted": 337.5
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 107.0,
+   "predicted": 312.5
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 104.0,
+   "predicted": 292.7
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 237.0,
+   "predicted": 284.8
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 143.0,
+   "predicted": 317.9
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 268.96,
+  "forecast_p10": 29.56,
+  "forecast_p90": 833.18
+ }
+}

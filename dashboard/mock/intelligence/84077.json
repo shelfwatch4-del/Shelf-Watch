@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "84077",
+  "description": "WORLD WAR 2 GLIDERS ASSTD DESIGNS",
+  "adi": 1.0238,
+  "cv2": 0.3171,
+  "pattern_class": "smooth",
+  "abc_class": "B",
+  "xyz_class": "Y",
+  "lifecycle_stage": "mature",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0399,
+  "export_share": 0.1517,
+  "top3_customer_share": 0.3872,
+  "known_customer_coverage": 0.8786,
+  "revenue_share": 0.0048
+ },
+ "companions": [
+  {
+   "companion_id": "21915",
+   "companion_description": "RED  HARMONICA IN BOX ",
+   "n_invoices": 70,
+   "confidence": 0.2236,
+   "lift": 4.954
+  },
+  {
+   "companion_id": "22492",
+   "companion_description": "MINI PAINT SET VINTAGE ",
+   "n_invoices": 37,
+   "confidence": 0.1182,
+   "lift": 4.4873
+  },
+  {
+   "companion_id": "22489",
+   "companion_description": "PACK OF 12 TRADITIONAL CRAYONS",
+   "n_invoices": 32,
+   "confidence": 0.1022,
+   "lift": 4.2766
+  }
+ ]
+}

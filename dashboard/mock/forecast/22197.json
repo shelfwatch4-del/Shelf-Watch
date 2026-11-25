@@ -1,0 +1,265 @@
+{
+ "product_id": "22197",
+ "description": "SMALL POPCORN HOLDER",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 1012
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 981
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 252
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 687
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 344
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 261
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 351
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 107
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 239
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 920
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 1312
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 370
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 779
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 583
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 237
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 885
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 564
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 664
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 232
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 310
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 372
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 381
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 1300
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 742
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 533
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 410
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 437
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 345
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 430
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 636
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 157
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 621
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 436
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 758
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 1495
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 518
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 706
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 956
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 516
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 570
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 682
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 1155
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 835
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 884
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 1144
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 1263
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 1156
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 2340
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 2495
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 2435
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 2755
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 884.0,
+   "predicted": 728.8
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 1144.0,
+   "predicted": 756.0
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 1263.0,
+   "predicted": 835.7
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 1156.0,
+   "predicted": 903.2
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 2340.0,
+   "predicted": 977.3
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 2495.0,
+   "predicted": 1125.5
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 2435.0,
+   "predicted": 1355.5
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 2755.0,
+   "predicted": 1417.6
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 1198.98,
+  "forecast_p10": 294.33,
+  "forecast_p90": 1476.94
+ }
+}

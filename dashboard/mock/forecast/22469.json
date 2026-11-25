@@ -1,0 +1,265 @@
+{
+ "product_id": "22469",
+ "description": "HEART OF WICKER SMALL",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 869
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 404
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 204
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 366
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 698
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 405
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 555
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 368
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 206
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 239
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 454
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 220
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 588
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 8
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 0
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 68
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 12
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 0
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 30
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 0
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 0
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 0
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 783
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 947
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 421
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 366
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 261
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 154
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 236
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 336
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 317
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 302
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 125
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 199
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 149
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 78
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 117
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 130
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 237
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 359
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 1055
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 226
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 255
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 100
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 336
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 383
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 892
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 305
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 361
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 213
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 689
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 100.0,
+   "predicted": 381.2
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 336.0,
+   "predicted": 337.3
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 383.0,
+   "predicted": 320.8
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 892.0,
+   "predicted": 352.5
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 305.0,
+   "predicted": 456.8
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 361.0,
+   "predicted": 448.0
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 213.0,
+   "predicted": 443.2
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 689.0,
+   "predicted": 432.7
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 381.61,
+  "forecast_p10": 161.25,
+  "forecast_p90": 463.53
+ }
+}

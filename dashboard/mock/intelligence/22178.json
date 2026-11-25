@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "22178",
+  "description": "VICTORIAN GLASS HANGING T-LIGHT",
+  "adi": 1.0,
+  "cv2": 0.2612,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "Y",
+  "lifecycle_stage": "mature",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0223,
+  "export_share": 0.0239,
+  "top3_customer_share": 0.216,
+  "known_customer_coverage": 0.789,
+  "revenue_share": 0.0152
+ },
+ "companions": [
+  {
+   "companion_id": "84947",
+   "companion_description": "ANTIQUE SILVER TEA GLASS ENGRAVED",
+   "n_invoices": 40,
+   "confidence": 0.066,
+   "lift": 3.742
+  },
+  {
+   "companion_id": "84946",
+   "companion_description": "ANTIQUE SILVER T-LIGHT GLASS",
+   "n_invoices": 102,
+   "confidence": 0.1683,
+   "lift": 3.6442
+  },
+  {
+   "companion_id": "84755",
+   "companion_description": "COLOUR GLASS T-LIGHT HOLDER HANGING",
+   "n_invoices": 102,
+   "confidence": 0.1683,
+   "lift": 3.1947
+  }
+ ]
+}

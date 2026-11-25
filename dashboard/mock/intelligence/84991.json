@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "84991",
+  "description": "60 TEATIME FAIRY CAKE CASES",
+  "adi": 1.0,
+  "cv2": 0.3804,
+  "pattern_class": "smooth",
+  "abc_class": "B",
+  "xyz_class": "Y",
+  "lifecycle_stage": "growing",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0071,
+  "export_share": 0.2246,
+  "top3_customer_share": 0.276,
+  "known_customer_coverage": 0.7935,
+  "revenue_share": 0.0051
+ },
+ "companions": [
+  {
+   "companion_id": "84992",
+   "companion_description": "72 SWEETHEART FAIRY CAKE CASES",
+   "n_invoices": 157,
+   "confidence": 0.3025,
+   "lift": 7.1027
+  },
+  {
+   "companion_id": "21975",
+   "companion_description": "PACK OF 60 DINOSAUR CAKE CASES",
+   "n_invoices": 163,
+   "confidence": 0.3141,
+   "lift": 6.8169
+  },
+  {
+   "companion_id": "22417",
+   "companion_description": "PACK OF 60 SPACEBOY CAKE CASES",
+   "n_invoices": 134,
+   "confidence": 0.2582,
+   "lift": 6.5629
+  }
+ ]
+}

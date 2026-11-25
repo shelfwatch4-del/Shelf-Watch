@@ -1,0 +1,12 @@
+{
+ "status": "ok",
+ "database": {
+  "connected": true,
+  "tables": {
+   "inventory_levels": 2,
+   "purchase_orders": 3,
+   "prediction_log": 0,
+   "api_logs": 8
+  }
+ }
+}

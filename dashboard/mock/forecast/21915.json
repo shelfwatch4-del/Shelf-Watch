@@ -1,0 +1,265 @@
+{
+ "product_id": "21915",
+ "description": "RED  HARMONICA IN BOX ",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 243
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 314
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 13
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 285
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 72
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 116
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 84
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 556
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 25
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 39
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 125
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 604
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 319
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 192
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 120
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 742
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 107
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 96
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 125
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 364
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 152
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 160
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 312
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 85
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 305
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 84
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 434
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 338
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 126
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 85
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 175
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 231
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 186
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 381
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 637
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 336
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 366
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 1021
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 262
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 307
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 545
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 312
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 771
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 252
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 830
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 351
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 1032
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 661
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 351
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 22
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 480
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 252.0,
+   "predicted": 436.4
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 830.0,
+   "predicted": 410.0
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 351.0,
+   "predicted": 464.7
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 1032.0,
+   "predicted": 432.0
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 661.0,
+   "predicted": 514.5
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 351.0,
+   "predicted": 494.8
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 22.0,
+   "predicted": 463.0
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 480.0,
+   "predicted": 405.3
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 309.2,
+  "forecast_p10": 35.54,
+  "forecast_p90": 556.02
+ }
+}

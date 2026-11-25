@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "21931",
+  "description": "JUMBO STORAGE BAG SUKI",
+  "adi": 1.0,
+  "cv2": 0.1893,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "X",
+  "lifecycle_stage": "mature",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0029,
+  "export_share": 0.0505,
+  "top3_customer_share": 0.2567,
+  "known_customer_coverage": 0.6301,
+  "revenue_share": 0.0158
+ },
+ "companions": [
+  {
+   "companion_id": "20712",
+   "companion_description": "JUMBO BAG WOODLAND ANIMALS",
+   "n_invoices": 281,
+   "confidence": 0.3598,
+   "lift": 5.7735
+  },
+  {
+   "companion_id": "22385",
+   "companion_description": "JUMBO BAG SPACEBOY DESIGN",
+   "n_invoices": 222,
+   "confidence": 0.2843,
+   "lift": 5.5416
+  },
+  {
+   "companion_id": "22411",
+   "companion_description": "JUMBO SHOPPER VINTAGE RED PAISLEY",
+   "n_invoices": 359,
+   "confidence": 0.4597,
+   "lift": 5.0847
+  }
+ ]
+}

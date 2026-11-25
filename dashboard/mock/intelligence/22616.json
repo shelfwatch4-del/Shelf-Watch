@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "22616",
+  "description": "PACK OF 12 LONDON TISSUES ",
+  "adi": 1.0,
+  "cv2": 0.7524,
+  "pattern_class": "erratic",
+  "abc_class": "C",
+  "xyz_class": "Y",
+  "lifecycle_stage": "declining",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0007,
+  "export_share": 0.0411,
+  "top3_customer_share": 0.5733,
+  "known_customer_coverage": 0.7379,
+  "revenue_share": 0.0035
+ },
+ "companions": [
+  {
+   "companion_id": "22659",
+   "companion_description": "LUNCH BOX I LOVE LONDON",
+   "n_invoices": 98,
+   "confidence": 0.3889,
+   "lift": 7.4634
+  },
+  {
+   "companion_id": "22988",
+   "companion_description": "SOLDIERS EGG CUP ",
+   "n_invoices": 36,
+   "confidence": 0.1429,
+   "lift": 5.6991
+  },
+  {
+   "companion_id": "22993",
+   "companion_description": "SET OF 4 PANTRY JELLY MOULDS",
+   "n_invoices": 36,
+   "confidence": 0.1429,
+   "lift": 1.9355
+  }
+ ]
+}

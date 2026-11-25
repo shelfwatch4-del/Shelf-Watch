@@ -1,0 +1,265 @@
+{
+ "product_id": "85123A",
+ "description": "WHITE HANGING HEART T-LIGHT HOLDER",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 1122
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 1509
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 198
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 973
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 1349
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 662
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 546
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 588
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 517
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 365
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 401
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 380
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 454
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 464
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 365
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 582
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 374
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 474
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 972
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 375
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 1144
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 892
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 794
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 898
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 629
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 390
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 391
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 236
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 258
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 264
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 1166
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 729
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 780
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 441
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 477
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 297
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 775
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 396
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 449
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 663
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 710
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 408
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 165
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 683
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 234
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 447
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 1195
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 594
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 1326
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 904
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 731
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 683.0,
+   "predicted": 577.9
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 234.0,
+   "predicted": 628.5
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 447.0,
+   "predicted": 586.4
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 1195.0,
+   "predicted": 604.1
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 594.0,
+   "predicted": 766.2
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 1326.0,
+   "predicted": 797.6
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 904.0,
+   "predicted": 878.1
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 731.0,
+   "predicted": 922.5
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 696.49,
+  "forecast_p10": 297.94,
+  "forecast_p90": 728.65
+ }
+}

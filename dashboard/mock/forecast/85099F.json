@@ -1,0 +1,265 @@
+{
+ "product_id": "85099F",
+ "description": "JUMBO BAG STRAWBERRY",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 162
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 229
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 11
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 703
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 349
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 269
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 93
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 381
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 70
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 248
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 276
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 285
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 401
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 592
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 676
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 742
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 266
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 166
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 6
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 100
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 0
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 428
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 142
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 423
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 407
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 433
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 234
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 605
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 351
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 513
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 29
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 140
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 434
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 547
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 320
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 328
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 872
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 278
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 189
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 302
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 579
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 206
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 1052
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 171
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 433
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 30
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 203
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 311
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 196
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 52
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 436
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 171.0,
+   "predicted": 417.2
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 433.0,
+   "predicted": 408.8
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 30.0,
+   "predicted": 403.5
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 203.0,
+   "predicted": 338.2
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 311.0,
+   "predicted": 303.2
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 196.0,
+   "predicted": 337.2
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 52.0,
+   "predicted": 306.4
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 436.0,
+   "predicted": 244.4
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 277.34,
+  "forecast_p10": 63.1,
+  "forecast_p90": 485.28
+ }
+}

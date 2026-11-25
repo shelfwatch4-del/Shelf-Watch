@@ -1,0 +1,265 @@
+{
+ "product_id": "22629",
+ "description": "SPACEBOY LUNCH BOX ",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 263
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 284
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 147
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 77
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 556
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 626
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 137
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 460
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 69
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 352
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 353
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 389
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 190
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 228
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 207
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 654
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 205
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 137
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 81
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 84
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 125
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 556
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 216
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 187
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 476
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 125
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 225
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 134
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 170
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 41
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 68
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 277
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 114
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 233
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 571
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 399
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 598
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 135
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 119
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 133
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 419
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 196
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 304
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 127
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 265
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 284
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 213
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 510
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 308
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 345
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 162
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 127.0,
+   "predicted": 306.3
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 265.0,
+   "predicted": 280.6
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 284.0,
+   "predicted": 245.7
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 213.0,
+   "predicted": 278.6
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 510.0,
+   "predicted": 274.5
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 308.0,
+   "predicted": 350.7
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 345.0,
+   "predicted": 344.9
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 162.0,
+   "predicted": 351.1
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 280.21,
+  "forecast_p10": 81.37,
+  "forecast_p90": 517.96
+ }
+}

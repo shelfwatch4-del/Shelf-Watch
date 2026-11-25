@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "22151",
+  "description": "PLACE SETTING WHITE HEART",
+  "adi": 1.0,
+  "cv2": 0.6482,
+  "pattern_class": "erratic",
+  "abc_class": "B",
+  "xyz_class": "Y",
+  "lifecycle_stage": "declining",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0681,
+  "export_share": 0.1037,
+  "top3_customer_share": 0.4133,
+  "known_customer_coverage": 0.8385,
+  "revenue_share": 0.0038
+ },
+ "companions": [
+  {
+   "companion_id": "84978",
+   "companion_description": "HANGING HEART JAR T-LIGHT HOLDER",
+   "n_invoices": 32,
+   "confidence": 0.1675,
+   "lift": 3.2886
+  },
+  {
+   "companion_id": "22469",
+   "companion_description": "HEART OF WICKER SMALL",
+   "n_invoices": 38,
+   "confidence": 0.199,
+   "lift": 2.4846
+  },
+  {
+   "companion_id": "22457",
+   "companion_description": "NATURAL SLATE HEART CHALKBOARD ",
+   "n_invoices": 33,
+   "confidence": 0.1728,
+   "lift": 2.0256
+  }
+ ]
+}

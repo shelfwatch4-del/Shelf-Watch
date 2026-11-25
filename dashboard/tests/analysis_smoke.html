@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Analysis smoke test | Shelfwatch</title>
+<style>body{font:14px system-ui}.pass{color:#1F8F5F}.fail{color:#D93A2F;font-weight:700}iframe{width:1100px;height:700px}</style>
+</head>
+<body>
+<h1 id="verdict">Running...</h1>
+<ul id="out"></ul>
+<iframe id="f" src="../analysis.html"></iframe>
+<script>
+  // Drives analysis.html in mock mode: opens each of the 8 sections and checks what it shows.
+  var out = document.getElementById("out"), fails = 0;
+  function check(name, ok, detail) {
+    var li = document.createElement("li");
+    li.className = ok ? "pass" : "fail";
+    li.textContent = (ok ? "PASS " : "FAIL ") + name + (ok ? "" : " :: " + detail);
+    out.appendChild(li);
+    if (!ok) fails++;
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function until(fn, label) {
+    for (var i = 0; i < 100; i++) { try { if (fn()) return true; } catch (e) {} await wait(50); }
+    check("waited for " + label, false, "timeout"); return false;
+  }
+
+  document.getElementById("f").addEventListener("load", async function () {
+    try {
+      var w = this.contentWindow, d = w.document;
+      var $ = function (s, r) { return (r || d).querySelector(s); };
+      var $$ = function (s, r) { return [].slice.call((r || d).querySelectorAll(s)); };
+      var IDS = ["lineage", "features", "tuning", "evaluation", "backtest", "explain", "output", "log"];
+      var pane = function (id) { return $("#pane-" + id); };
+      var open = async function (id, ready) {
+        $$(".arail-btn")[IDS.indexOf(id)].click();
+        await until(function () { return ready(pane(id)); }, id);
+      };
+
+      check("8 sections in the list", $$(".arail-btn").length === 8);
+      await until(function () { return $$(".nav a").length > 0; }, "nav");
+      check("nav label is Analysis", $$(".nav a").some(function (a) { return a.textContent === "Analysis" && a.getAttribute("aria-current") === "page"; }));
+
+      await until(function () { return $$("section.acard", pane("lineage")).length === 4; }, "lineage");
+      check("lineage: 2 datasets, funnel bars, overlap badge", $$(".dcard", pane("lineage")).length === 2 && $$(".abar", pane("lineage")).length >= 3 && /Passed/.test(pane("lineage").textContent));
+      check("every lineage card ends with the mock-mode source line", $$("section.acard", pane("lineage")).every(function (c) { return /^Sample data \(mock mode\)$/.test($(".note.src", c).textContent); }));
+
+      await open("features", function (p) { return $$("section.acard", p).length === 3; });
+      check("features: bars, legend, ablation table", $$(".abar", pane("features")).length > 5 && !!$(".legend", pane("features")) && $$("tbody tr", pane("features")).length >= 10);
+      var ft = pane("features");
+      await until(function () { return /served feature set/.test(ft.textContent); }, "served-set check");
+      check("features: method caption and scaling note", /gain_importance/.test(ft.textContent) && /share one scale/.test(ft.textContent) && /30%/.test(ft.querySelector(".abar-ends").textContent));
+      var chips = $$(".chip", ft).map(function (c) { return c.textContent; });
+      check("features: chip counts come from the served set (13 base + 3 g3)", chips.length === 2 && /base.*13 features in the served set/.test(chips[0]) && /g3.*3 features in the served set/.test(chips[1]), chips.join(" | "));
+      check("ablation: opens on ridge (raw)", ft.querySelector("#abl-run").value === "ridge (raw)" && /ridge \(raw\) run/.test(ft.textContent));
+      check("features: served-group mark, never '1 features'", /used by the served model/.test(ft.textContent) && !/\b1 features\b/.test(ft.textContent));
+      check("features: reports importance rows outside the served set", /month|week_of_year/.test(ft.querySelector(".notes") ? ft.querySelector(".notes").textContent : ""));
+      check("ablation: run selector and labelled runs", ft.querySelector("#abl-run").options.length === 5 && /\(raw\)/.test(ft.querySelector("#abl-run").textContent));
+      check("ablation: no -0.00, flat rows labelled, served tag", !/-0\.00/.test(ft.textContent) && /no meaningful change/.test(ft.textContent) && /served (groups|model)/.test(ft.textContent));
+      check("ablation: bias in units, headline from data", /Bias \(units\)/.test(ft.textContent) && /Best gain: /.test(ft.textContent));
+      ft.querySelector("#abl-run").value = "lightgbm (raw)"; ft.querySelector("#abl-run").dispatchEvent(new w.Event("change"));
+      check("ablation: second run switches table", /lightgbm \(raw\) run/.test(ft.textContent) && /54\.56%/.test(ft.textContent));
+
+      await open("tuning", function (p) { return $(".chart", p); });
+      check("tuning: best trial marked with text", /Best trial #\d+/.test(pane("tuning").textContent) && $$("circle.best", pane("tuning")).length === 6);
+      check("tuning: axis note and served-model sentence", /axis starts at [\d.]+%, the lowest value shown/.test(pane("tuning").textContent) && /lowest validation WAPE of the \d+ models compared/.test(pane("tuning").textContent) && /FR-M-7/.test(pane("tuning").textContent));
+
+      await open("evaluation", function (p) { return $$("section.acard", p).length >= 6; });
+      var ev = pane("evaluation");
+      check("evaluation: WAPE as percent, bias signed", /%/.test($("table", ev).textContent) && /[+-]\d/.test($("table", ev).textContent));
+      check("evaluation: Under-forecasting sentence", /Under-forecasting leads to stockouts\./.test(ev.textContent));
+      check("evaluation: coverage against 80% target", /80%/.test(ev.textContent));
+      $$(".tab", ev).filter(function (b) { return b.dataset.split === "val"; })[0].click();
+      check("evaluation (validation): headline says the served model is clearly better", /differ by 2\.08 pts WAPE; the served model is better/.test(ev.textContent));
+      check("evaluation: legend and tags for the two shaded rows", /served model/.test($(".legend", ev).textContent) && /best baseline/.test($(".legend", ev).textContent) && !!$("tr.sel", ev) && !!$("tr.base-row", ev));
+      check("evaluation: bias shown in units, small-sample tag, ABC line", /bias \+96\.8 units/.test(ev.textContent) && /small sample/.test(ev.textContent) && /first 80% of revenue, B = the next 15%, C = the last 5%/.test(ev.textContent));
+      var tracks = $$(".abar-track", ev).filter(function (t) { return !t.closest(".abar-scale"); });
+      var fills = $$(".abar-fill", ev).map(function (f) { return parseFloat(f.style.getPropertyValue("--w")); });
+      check("evaluation: scale ends printed, only the maximum fills a track", $$(".abar-ends", ev).length >= 5 && fills.every(function (v) { return v <= 100; }) && fills.filter(function (v) { return v >= 99.9; }).length <= 5);
+      check("evaluation: volume and ABC columns share one scale", /70%/.test($$(".abar-ends", ev)[1].textContent) && $$(".abar-ends", ev)[1].textContent === $$(".abar-ends", ev)[2].textContent);
+      check("validation switch redraws metrics", /Metrics \(validation\)/.test(ev.textContent));
+      $$(".tab", ev).filter(function (b) { return b.dataset.split === "test"; })[0].click();
+      check("evaluation (test): headline says effectively tied", /differ by 0\.10 pts WAPE: effectively tied/.test(ev.textContent));
+
+      await open("backtest", function (p) { return $("#bt-product", p) && $$("tbody tr", p).length > 4; });
+      await until(function () { return $(".chart", pane("backtest")); }, "replay chart");
+      check("backtest: summary table and replay chart", $$("table", pane("backtest"))[0].rows.length > 4 && !!$(".chart", pane("backtest")));
+      check("backtest: summary line from rows, one date format", /Over these \d+ weeks: \d+ stockout weeks? \(demand above stock\) and [\d,]+ units unmet/.test(pane("backtest").textContent) && !/Sept/.test(pane("backtest").textContent));
+      check("backtest: round y-axis ticks", $$(".chart text.tick", pane("backtest")).map(function (t) { return t.textContent.replace(/,/g, ""); }).filter(function (t) { return /^\d+$/.test(t); }).every(function (t) { return Number(t) % 10 === 0; }));
+      $("#bt-product").value = "22423"; $("#bt-product").dispatchEvent(new w.Event("change"));
+      await until(function () { return /No weekly replay/.test(pane("backtest").textContent); }, "empty replay state");
+
+      await open("explain", function (p) { return $("#ex-week", p) && $(".chart", p) && $("#ex-week").options.length > 0; });
+      var ex = pane("explain");
+      check("explain: defaults to next week", $("#ex-week").value === "2011-12-05");
+      var tbl = ex.querySelector("table");
+      check("explain: lists the 16 served features, yoy at 0, no calendar columns", tbl.rows.length === 17 && /yoy_available/.test(tbl.textContent) && !/is_christmas_week|trading_days_expected|uk_bank_holiday_count/.test(tbl.textContent));
+      check("explain: integers without decimals, group column left", !/\\b\\d+\\.00\\b/.test(tbl.textContent) && tbl.querySelector("th.l") && tbl.querySelector("td.l"));
+      check("explain: 8 other features, calendar context note, interval scale ends", /8 other features/.test(ex.textContent) && /context only/.test(ex.textContent) && /^0.*units$/.test(ex.querySelector(".iv-ends").textContent));
+      check("explain: waterfall fills the panel (tall chart)", ex.querySelectorAll("svg.chart.tall").length === 1);
+      check("explain: waterfall, history, interval", $$(".chart", ex).length === 2 && /Base value/.test(ex.textContent) && /p10/.test(ex.textContent));
+      $("#ex-week").value = "2011-10-17"; $("#ex-week").dispatchEvent(new w.Event("change"));
+      await until(function () { return /No interval is stored/.test(ex.textContent); }, "no-interval state");
+
+      w.sessionStorage.setItem("shelfwatch-last-prediction", "");
+      await open("lineage", function () { return true; });
+      await open("output", function (p) { return /No prediction has been made/.test(p.textContent); });
+      check("output: empty state without a prediction", !!$('a[href="predict.html"]', pane("output")));
+      var r = await w.ShelfApi.predict({ product_id: "85123A", lead_time_weeks: 1, service_level: 0.95, on_hand: null });
+      w.sessionStorage.setItem("shelfwatch-last-prediction", JSON.stringify({ request: { product_id: "85123A", lead_time_weeks: 1, service_level: 0.95, on_hand: null }, result: r.data, description: "TEST", savedAt: "2011-12-01T10:00:00Z" }));
+      await open("lineage", function () { return true; });
+      await open("output", function (p) { return $$(".step-box", p).length === 4; });
+      await until(function () { return /Features built/.test(pane("output").textContent); }, "step 2 details");
+      check("output: four steps with real values", /85123A/.test(pane("output").textContent) && /Reorder point/.test(pane("output").textContent));
+
+      await open("log", function (p) { return $$("table.logs tbody tr", p).length > 0 && /inventory_levels/.test(p.textContent); });
+      var lg = pane("log");
+      check("log: rows, health counts, middleware sentence", /middleware writes one row/.test(lg.textContent) && /api_logs/.test(lg.textContent));
+      var auto = $$("button", lg).filter(function (b) { return /Auto-refresh/.test(b.textContent); })[0];
+      auto.click();
+      check("auto-refresh toggle is pressed", auto.getAttribute("aria-pressed") === "true");
+      await open("lineage", function () { return true; });
+      for (var i = 0; i < IDS.length; i++) {
+        var txt = pane(IDS[i]).textContent;
+        check("source line in mock mode: " + IDS[i], /Sample data \(mock mode\)/.test(txt) && !/MySQL tables/.test(txt) && !/Source:/.test(txt), txt.match(/.{0,30}(MySQL tables|Source:).{0,30}/));
+      }
+      var bad = d.body.textContent.match(/.{0,20}(undefined|NaN|\[object).{0,20}/);
+      check("no placeholder text left behind", !bad, bad && bad[0]);
+    } catch (e) {
+      check("no exceptions", false, e && e.stack || e);
+    }
+    document.getElementById("verdict").textContent = fails ? fails + " FAILED" : "ALL PASSED";
+    document.title = fails ? "FAILED" : "PASSED";
+  });
+</script>
+</body>
+</html>

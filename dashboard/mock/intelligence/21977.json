@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "21977",
+  "description": "PACK OF 60 PINK PAISLEY CAKE CASES",
+  "adi": 1.0,
+  "cv2": 0.4085,
+  "pattern_class": "smooth",
+  "abc_class": "B",
+  "xyz_class": "Y",
+  "lifecycle_stage": "growing",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0041,
+  "export_share": 0.193,
+  "top3_customer_share": 0.4034,
+  "known_customer_coverage": 0.7636,
+  "revenue_share": 0.0071
+ },
+ "companions": [
+  {
+   "companion_id": "84991",
+   "companion_description": "60 TEATIME FAIRY CAKE CASES",
+   "n_invoices": 213,
+   "confidence": 0.393,
+   "lift": 6.5248
+  },
+  {
+   "companion_id": "21975",
+   "companion_description": "PACK OF 60 DINOSAUR CAKE CASES",
+   "n_invoices": 141,
+   "confidence": 0.2601,
+   "lift": 5.6466
+  },
+  {
+   "companion_id": "84992",
+   "companion_description": "72 SWEETHEART FAIRY CAKE CASES",
+   "n_invoices": 123,
+   "confidence": 0.2269,
+   "lift": 5.3284
+  }
+ ]
+}

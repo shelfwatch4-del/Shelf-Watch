@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "22469",
+  "description": "HEART OF WICKER SMALL",
+  "adi": 1.1316,
+  "cv2": 0.5812,
+  "pattern_class": "erratic",
+  "abc_class": "A",
+  "xyz_class": "Y",
+  "lifecycle_stage": "growing",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.003,
+  "export_share": 0.0217,
+  "top3_customer_share": 0.3542,
+  "known_customer_coverage": 0.7829,
+  "revenue_share": 0.013
+ },
+ "companions": [
+  {
+   "companion_id": "22470",
+   "companion_description": "HEART OF WICKER LARGE",
+   "n_invoices": 336,
+   "confidence": 0.487,
+   "lift": 7.2222
+  },
+  {
+   "companion_id": "22151",
+   "companion_description": "PLACE SETTING WHITE HEART",
+   "n_invoices": 38,
+   "confidence": 0.0551,
+   "lift": 2.4846
+  },
+  {
+   "companion_id": "22457",
+   "companion_description": "NATURAL SLATE HEART CHALKBOARD ",
+   "n_invoices": 134,
+   "confidence": 0.1942,
+   "lift": 2.2768
+  }
+ ]
+}

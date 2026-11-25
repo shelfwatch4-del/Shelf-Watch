@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "22961",
+  "description": "JAM MAKING SET PRINTED",
+  "adi": 1.0,
+  "cv2": 0.3551,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "Y",
+  "lifecycle_stage": "mature",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0103,
+  "export_share": 0.2783,
+  "top3_customer_share": 0.1633,
+  "known_customer_coverage": 0.7659,
+  "revenue_share": 0.0117
+ },
+ "companions": [
+  {
+   "companion_id": "22960",
+   "companion_description": "JAM MAKING SET WITH JARS",
+   "n_invoices": 260,
+   "confidence": 0.3709,
+   "lift": 4.6589
+  },
+  {
+   "companion_id": "22969",
+   "companion_description": "HOMEMADE JAM SCENTED CANDLES",
+   "n_invoices": 93,
+   "confidence": 0.1327,
+   "lift": 2.8088
+  },
+  {
+   "companion_id": "22720",
+   "companion_description": "SET OF 3 CAKE TINS PANTRY DESIGN ",
+   "n_invoices": 162,
+   "confidence": 0.2311,
+   "lift": 2.408
+  }
+ ]
+}

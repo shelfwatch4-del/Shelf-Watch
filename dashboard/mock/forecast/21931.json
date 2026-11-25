@@ -1,0 +1,265 @@
+{
+ "product_id": "21931",
+ "description": "JUMBO STORAGE BAG SUKI",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 229
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 174
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 62
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 226
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 391
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 80
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 259
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 147
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 240
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 512
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 174
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 173
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 117
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 268
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 410
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 359
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 243
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 182
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 70
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 129
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 181
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 463
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 196
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 271
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 144
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 230
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 113
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 244
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 437
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 351
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 186
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 287
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 231
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 393
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 307
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 415
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 356
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 312
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 276
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 331
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 288
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 260
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 454
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 263
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 140
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 372
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 245
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 507
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 189
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 212
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 258
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 263.0,
+   "predicted": 285.4
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 140.0,
+   "predicted": 290.1
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 372.0,
+   "predicted": 258.1
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 245.0,
+   "predicted": 286.7
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 507.0,
+   "predicted": 277.5
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 189.0,
+   "predicted": 357.0
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 212.0,
+   "predicted": 336.5
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 258.0,
+   "predicted": 282.4
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 256.99,
+  "forecast_p10": 79.96,
+  "forecast_p90": 446.19
+ }
+}

@@ -1,0 +1,265 @@
+{
+ "product_id": "22423",
+ "description": "REGENCY CAKESTAND 3 TIER",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 851
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 442
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 178
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 251
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 407
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 139
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 231
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 150
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 139
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 400
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 204
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 349
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 190
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 308
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 329
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 334
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 282
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 366
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 186
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 325
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 171
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 366
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 307
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 169
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 263
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 208
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 174
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 143
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 85
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 131
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 292
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 341
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 342
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 180
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 178
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 210
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 242
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 147
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 150
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 219
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 147
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 149
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 409
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 214
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 268
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 135
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 279
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 169
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 235
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 261
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 236
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 214.0,
+   "predicted": 231.0
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 268.0,
+   "predicted": 269.7
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 135.0,
+   "predicted": 236.1
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 279.0,
+   "predicted": 225.3
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 169.0,
+   "predicted": 273.3
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 235.0,
+   "predicted": 249.5
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 261.0,
+   "predicted": 271.8
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 236.0,
+   "predicted": 285.3
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 191.18,
+  "forecast_p10": 108.98,
+  "forecast_p90": 345.31
+ }
+}

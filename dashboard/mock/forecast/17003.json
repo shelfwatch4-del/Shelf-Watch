@@ -1,0 +1,265 @@
+{
+ "product_id": "17003",
+ "description": "BROCADE RING PURSE ",
+ "closed_weeks": [
+  "2010-12-27"
+ ],
+ "history": [
+  {
+   "week_start": "2010-12-06",
+   "units": 263
+  },
+  {
+   "week_start": "2010-12-13",
+   "units": 90
+  },
+  {
+   "week_start": "2010-12-20",
+   "units": 0
+  },
+  {
+   "week_start": "2010-12-27",
+   "units": null
+  },
+  {
+   "week_start": "2011-01-03",
+   "units": 624
+  },
+  {
+   "week_start": "2011-01-10",
+   "units": 8
+  },
+  {
+   "week_start": "2011-01-17",
+   "units": 591
+  },
+  {
+   "week_start": "2011-01-24",
+   "units": 960
+  },
+  {
+   "week_start": "2011-01-31",
+   "units": 146
+  },
+  {
+   "week_start": "2011-02-07",
+   "units": 0
+  },
+  {
+   "week_start": "2011-02-14",
+   "units": 290
+  },
+  {
+   "week_start": "2011-02-21",
+   "units": 0
+  },
+  {
+   "week_start": "2011-02-28",
+   "units": 144
+  },
+  {
+   "week_start": "2011-03-07",
+   "units": 252
+  },
+  {
+   "week_start": "2011-03-14",
+   "units": 1476
+  },
+  {
+   "week_start": "2011-03-21",
+   "units": 48
+  },
+  {
+   "week_start": "2011-03-28",
+   "units": 529
+  },
+  {
+   "week_start": "2011-04-04",
+   "units": 146
+  },
+  {
+   "week_start": "2011-04-11",
+   "units": 73
+  },
+  {
+   "week_start": "2011-04-18",
+   "units": 11
+  },
+  {
+   "week_start": "2011-04-25",
+   "units": 267
+  },
+  {
+   "week_start": "2011-05-02",
+   "units": 78
+  },
+  {
+   "week_start": "2011-05-09",
+   "units": 510
+  },
+  {
+   "week_start": "2011-05-16",
+   "units": 552
+  },
+  {
+   "week_start": "2011-05-23",
+   "units": 553
+  },
+  {
+   "week_start": "2011-05-30",
+   "units": 360
+  },
+  {
+   "week_start": "2011-06-06",
+   "units": 673
+  },
+  {
+   "week_start": "2011-06-13",
+   "units": 597
+  },
+  {
+   "week_start": "2011-06-20",
+   "units": 624
+  },
+  {
+   "week_start": "2011-06-27",
+   "units": 88
+  },
+  {
+   "week_start": "2011-07-04",
+   "units": 318
+  },
+  {
+   "week_start": "2011-07-11",
+   "units": 772
+  },
+  {
+   "week_start": "2011-07-18",
+   "units": 289
+  },
+  {
+   "week_start": "2011-07-25",
+   "units": 149
+  },
+  {
+   "week_start": "2011-08-01",
+   "units": 146
+  },
+  {
+   "week_start": "2011-08-08",
+   "units": 144
+  },
+  {
+   "week_start": "2011-08-15",
+   "units": 78
+  },
+  {
+   "week_start": "2011-08-22",
+   "units": 700
+  },
+  {
+   "week_start": "2011-08-29",
+   "units": 291
+  },
+  {
+   "week_start": "2011-09-05",
+   "units": 180
+  },
+  {
+   "week_start": "2011-09-12",
+   "units": 109
+  },
+  {
+   "week_start": "2011-09-19",
+   "units": 617
+  },
+  {
+   "week_start": "2011-09-26",
+   "units": 691
+  },
+  {
+   "week_start": "2011-10-03",
+   "units": 376
+  },
+  {
+   "week_start": "2011-10-10",
+   "units": 72
+  },
+  {
+   "week_start": "2011-10-17",
+   "units": 204
+  },
+  {
+   "week_start": "2011-10-24",
+   "units": 1204
+  },
+  {
+   "week_start": "2011-10-31",
+   "units": 100
+  },
+  {
+   "week_start": "2011-11-07",
+   "units": 109
+  },
+  {
+   "week_start": "2011-11-14",
+   "units": 315
+  },
+  {
+   "week_start": "2011-11-21",
+   "units": 474
+  },
+  {
+   "week_start": "2011-11-28",
+   "units": 130
+  }
+ ],
+ "test_predictions": [
+  {
+   "week_start": "2011-10-10",
+   "actual": 72.0,
+   "predicted": 406.2
+  },
+  {
+   "week_start": "2011-10-17",
+   "actual": 204.0,
+   "predicted": 391.2
+  },
+  {
+   "week_start": "2011-10-24",
+   "actual": 1204.0,
+   "predicted": 344.9
+  },
+  {
+   "week_start": "2011-10-31",
+   "actual": 100.0,
+   "predicted": 448.7
+  },
+  {
+   "week_start": "2011-11-07",
+   "actual": 109.0,
+   "predicted": 433.0
+  },
+  {
+   "week_start": "2011-11-14",
+   "actual": 315.0,
+   "predicted": 416.8
+  },
+  {
+   "week_start": "2011-11-21",
+   "actual": 474.0,
+   "predicted": 430.3
+  },
+  {
+   "week_start": "2011-11-28",
+   "actual": 130.0,
+   "predicted": 421.4
+  }
+ ],
+ "next_week_forecast": {
+  "week_start": "2011-12-05",
+  "forecast_weekly": 288.47,
+  "forecast_p10": 48.15,
+  "forecast_p90": 688.71
+ }
+}

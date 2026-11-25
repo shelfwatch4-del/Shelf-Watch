@@ -1,0 +1,83 @@
+{
+ "product_id": null,
+ "summary": [
+  {
+   "policy": "naive",
+   "lead_time_weeks": 1,
+   "abc_class": "ALL",
+   "fill_rate": 0.8375,
+   "stockout_weeks": 172,
+   "avg_on_hand": 342.77,
+   "unmet_units": 38372.9
+  },
+  {
+   "policy": "moving_avg_4",
+   "lead_time_weeks": 1,
+   "abc_class": "ALL",
+   "fill_rate": 0.7892,
+   "stockout_weeks": 239,
+   "avg_on_hand": 227.13,
+   "unmet_units": 49776.2
+  },
+  {
+   "policy": "best_model",
+   "lead_time_weeks": 1,
+   "abc_class": "ALL",
+   "fill_rate": 0.7998,
+   "stockout_weeks": 209,
+   "avg_on_hand": 221.19,
+   "unmet_units": 47263.1
+  },
+  {
+   "policy": "best_model_safety",
+   "lead_time_weeks": 1,
+   "abc_class": "ALL",
+   "fill_rate": 0.9451,
+   "stockout_weeks": 47,
+   "avg_on_hand": 465.44,
+   "unmet_units": 12957.8
+  },
+  {
+   "policy": "naive",
+   "lead_time_weeks": 2,
+   "abc_class": "ALL",
+   "fill_rate": 0.823,
+   "stockout_weeks": 175,
+   "avg_on_hand": 432.19,
+   "unmet_units": 41786.9
+  },
+  {
+   "policy": "moving_avg_4",
+   "lead_time_weeks": 2,
+   "abc_class": "ALL",
+   "fill_rate": 0.7899,
+   "stockout_weeks": 214,
+   "avg_on_hand": 258.65,
+   "unmet_units": 49602.9
+  },
+  {
+   "policy": "best_model",
+   "lead_time_weeks": 2,
+   "abc_class": "ALL",
+   "fill_rate": 0.8067,
+   "stockout_weeks": 191,
+   "avg_on_hand": 247.07,
+   "unmet_units": 45649.1
+  },
+  {
+   "policy": "best_model_safety",
+   "lead_time_weeks": 2,
+   "abc_class": "ALL",
+   "fill_rate": 0.9348,
+   "stockout_weeks": 54,
+   "avg_on_hand": 521.57,
+   "unmet_units": 15390.5
+  }
+ ],
+ "replay": [],
+ "source": "MySQL tables: policy_backtest, policy_backtest_weekly",
+ "sources": {
+  "summary": "MySQL tables: policy_backtest",
+  "replay": "MySQL tables: policy_backtest_weekly"
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "85123A",
+  "description": "WHITE HANGING HEART T-LIGHT HOLDER",
+  "adi": 1.0,
+  "cv2": 0.2773,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "Y",
+  "lifecycle_stage": "mature",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0988,
+  "export_share": 0.0437,
+  "top3_customer_share": 0.3036,
+  "known_customer_coverage": 0.8708,
+  "revenue_share": 0.0431
+ },
+ "companions": [
+  {
+   "companion_id": "22470",
+   "companion_description": "HEART OF WICKER LARGE",
+   "n_invoices": 227,
+   "confidence": 0.1587,
+   "lift": 2.3543
+  },
+  {
+   "companion_id": "82482",
+   "companion_description": "WOODEN PICTURE FRAME WHITE FINISH",
+   "n_invoices": 256,
+   "confidence": 0.179,
+   "lift": 2.1575
+  },
+  {
+   "companion_id": "75049L",
+   "companion_description": "LARGE CIRCULAR MIRROR MOBILE",
+   "n_invoices": 34,
+   "confidence": 0.0238,
+   "lift": 1.897
+  }
+ ]
+}

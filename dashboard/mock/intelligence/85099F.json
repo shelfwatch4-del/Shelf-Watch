@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "85099F",
+  "description": "JUMBO BAG STRAWBERRY",
+  "adi": 1.0238,
+  "cv2": 0.4378,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "Y",
+  "lifecycle_stage": "growing",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.01,
+  "export_share": 0.0651,
+  "top3_customer_share": 0.377,
+  "known_customer_coverage": 0.7907,
+  "revenue_share": 0.0182
+ },
+ "companions": [
+  {
+   "companion_id": "21928",
+   "companion_description": "JUMBO BAG SCANDINAVIAN BLUE PAISLEY",
+   "n_invoices": 155,
+   "confidence": 0.2947,
+   "lift": 4.9498
+  },
+  {
+   "companion_id": "21929",
+   "companion_description": "JUMBO BAG PINK VINTAGE PAISLEY",
+   "n_invoices": 168,
+   "confidence": 0.3194,
+   "lift": 4.9323
+  },
+  {
+   "companion_id": "85099C",
+   "companion_description": "JUMBO  BAG BAROQUE BLACK WHITE",
+   "n_invoices": 168,
+   "confidence": 0.3194,
+   "lift": 4.6178
+  }
+ ]
+}

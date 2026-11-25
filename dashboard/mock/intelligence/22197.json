@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "22197",
+  "description": "SMALL POPCORN HOLDER",
+  "adi": 1.0,
+  "cv2": 0.2935,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "Y",
+  "lifecycle_stage": "growing",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0044,
+  "export_share": 0.083,
+  "top3_customer_share": 0.4528,
+  "known_customer_coverage": 0.7161,
+  "revenue_share": 0.0141
+ },
+ "companions": [
+  {
+   "companion_id": "21086",
+   "companion_description": "SET/6 RED SPOTTY PAPER CUPS",
+   "n_invoices": 53,
+   "confidence": 0.0708,
+   "lift": 2.147
+  },
+  {
+   "companion_id": "21731",
+   "companion_description": "RED TOADSTOOL LED NIGHT LIGHT",
+   "n_invoices": 73,
+   "confidence": 0.0975,
+   "lift": 2.0996
+  },
+  {
+   "companion_id": "21213",
+   "companion_description": "PACK OF 72 SKULL CAKE CASES",
+   "n_invoices": 74,
+   "confidence": 0.0988,
+   "lift": 2.0969
+  }
+ ]
+}

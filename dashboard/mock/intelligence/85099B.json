@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "85099B",
+  "description": "JUMBO BAG RED RETROSPOT",
+  "adi": 1.0,
+  "cv2": 0.2427,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "X",
+  "lifecycle_stage": "growing",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0162,
+  "export_share": 0.0897,
+  "top3_customer_share": 0.2192,
+  "known_customer_coverage": 0.7447,
+  "revenue_share": 0.0472
+ },
+ "companions": [
+  {
+   "companion_id": "21928",
+   "companion_description": "JUMBO BAG SCANDINAVIAN BLUE PAISLEY",
+   "n_invoices": 347,
+   "confidence": 0.255,
+   "lift": 4.2826
+  },
+  {
+   "companion_id": "22386",
+   "companion_description": "JUMBO BAG PINK POLKADOT",
+   "n_invoices": 581,
+   "confidence": 0.4269,
+   "lift": 4.2428
+  },
+  {
+   "companion_id": "85099C",
+   "companion_description": "JUMBO  BAG BAROQUE BLACK WHITE",
+   "n_invoices": 381,
+   "confidence": 0.2799,
+   "lift": 4.0474
+  }
+ ]
+}

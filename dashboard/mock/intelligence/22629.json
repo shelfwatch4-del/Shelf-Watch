@@ -1,0 +1,41 @@
+{
+ "profile": {
+  "product_id": "22629",
+  "description": "SPACEBOY LUNCH BOX ",
+  "adi": 1.0,
+  "cv2": 0.4336,
+  "pattern_class": "smooth",
+  "abc_class": "A",
+  "xyz_class": "Y",
+  "lifecycle_stage": "growing",
+  "weeks_since_last_sale": 0,
+  "return_rate": 0.0046,
+  "export_share": 0.6003,
+  "top3_customer_share": 0.477,
+  "known_customer_coverage": 0.7884,
+  "revenue_share": 0.0127
+ },
+ "companions": [
+  {
+   "companion_id": "22630",
+   "companion_description": "DOLLY GIRL LUNCH BOX",
+   "n_invoices": 345,
+   "confidence": 0.5877,
+   "lift": 9.7394
+  },
+  {
+   "companion_id": "22659",
+   "companion_description": "LUNCH BOX I LOVE LONDON",
+   "n_invoices": 157,
+   "confidence": 0.2675,
+   "lift": 5.133
+  },
+  {
+   "companion_id": "22326",
+   "companion_description": "ROUND SNACK BOXES SET OF4 WOODLAND ",
+   "n_invoices": 119,
+   "confidence": 0.2027,
+   "lift": 4.0158
+  }
+ ]
+}
