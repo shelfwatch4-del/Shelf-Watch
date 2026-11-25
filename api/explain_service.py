@@ -52,7 +52,13 @@ def _load_bundle(models_dir: str) -> Tuple[Any, Optional[List[str]]]:
     return model, features
 
 
+# Not a model input, so it is absent from FEATURE_GROUPS, but it is a calendar fact and belongs with g2.
+_GROUP_OVERRIDES = {"is_christmas_week": "g2"}
+
+
 def _group_of(feature: str) -> str:
+    if feature in _GROUP_OVERRIDES:
+        return _GROUP_OVERRIDES[feature]
     for g, cols in FEATURE_GROUPS.items():
         if feature in cols:
             return g

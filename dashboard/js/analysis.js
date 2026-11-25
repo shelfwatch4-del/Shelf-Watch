@@ -183,6 +183,11 @@
 
   /* ---------- 2. features ---------- */
 
+  // Written from src/explain.py (generate_feature_importance_csv -> compute_feature_importance), the script that stores these rows.
+  var IMPORTANCE_METHOD = "How to read this: a Ridge regression was refitted on the training weeks, using the 15 core features rather than the served feature list, " +
+    "and blended 80/20 with the 4-week moving average, the same weighting the served ensemble uses. Each bar is that feature's share of the average absolute " +
+    "contribution to the forecast over the held-out test weeks (coefficient times the standardised value, scaled by the blend weights). The bars add up to 100% and share one scale, printed under the chart.";
+
   var MEANINGFUL_PTS = 0.10;   // a WAPE change smaller than this many percentage points is "no meaningful change"
 
   // A group keeps the same colour on every page section: base, g1..g4 are fixed, anything else follows.
@@ -197,10 +202,16 @@
     });
     return { order: order, map: map };
   }
+  // Display labels (js/labels.js) are a view layer: the internal name stays as a tooltip and small grey text.
+  var LB = window.ShelfLabels || { feature: function () { return null; }, groupMeaning: function () { return null; }, group: function () { return null; }, featureNode: function (n) { return document.createTextNode(n); } };
+  function groupText(g) { return LB.groupMeaning(g) || String(g); }
   function groupTag(g) {
-    var name = missing(g) ? "n/a" : String(g);
-    return el("span", { class: "gtag" }, [el("i", { class: "sw-box", style: "background:" + groupColors([name]).map[name] }), name]);
+    var name = missing(g) ? "n/a" : String(g), meaning = LB.groupMeaning(name);
+    return el("span", { class: "gtag", title: meaning ? name : null }, [el("i", { class: "sw-box", style: "background:" + groupColors([name]).map[name] }), meaning || name,
+      meaning ? el("small", { class: "lbl-id", text: name }) : null]);
   }
+  // "base+g3" -> "Recent sales and product history + Same period last year"
+  function comboText(name) { return String(name).split("+").map(function (p) { return LB.groupMeaning(p.trim()) || p.trim(); }).join(" + "); }
 
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
@@ -238,23 +249,30 @@
         out.push(card("Feature groups", chipGroups.length ? el("div", {}, [
           el("ul", { class: "chips" }, chipGroups.map(function (g) {
             var used = servedGroups ? servedGroups.indexOf(g.group) >= 0 : null;
-            return el("li", { class: "chip", style: "--c:" + gc.map[g.group] }, [el("strong", { text: g.group }), el("small", { text: plural(g.count, "feature", "features") + (servedList ? " in the served set" : "") }),
+            return el("li", { class: "chip", style: "--c:" + gc.map[g.group], title: g.group }, [el("strong", { text: groupText(g.group) }), el("small", { class: "lbl-id", text: g.group }), el("small", { text: plural(g.count, "feature", "features") + (servedList ? " in the served set" : "") }),
               used === null ? null : el("small", { class: used ? "tagok" : "", text: used ? "used by the served model" : "not used by the served model" })]);
           })),
-          servedGroups ? el("p", { class: "note", text: "The served model (" + txt(info.model_name) + ") uses these groups: " + servedGroups.join(", ") + "." }) : null
+          servedGroups ? el("p", { class: "note", text: "The served model (" + txt(info.model_name) + ") uses these groups: " + servedGroups.map(function (g) { return groupText(g) + " (" + g + ")"; }).join(", ") + "." }) : null
         ]) : empty("No feature groups are stored."), d, "groups"));
 
         var inSet = served ? function (f) { return served.indexOf(f) >= 0; } : null;
         var outside = inSet ? imp.filter(function (i) { return !inSet(i.feature); }).map(function (i) { return i.feature; }) : [];
         var noRow = served ? served.filter(function (f) { return !imp.some(function (i) { return i.feature === f; }); }) : [];
-        out.push(card("Which features the model leans on" + (d.model_name ? " (" + d.model_name + ")" : ""), imp.length ? el("div", {}, [
-          el("p", { class: "note", text: "Method: the gain_importance column of the importance rows" + (d.model_name ? " for the " + d.model_name + " model" : "") + ". All bars share one scale, printed under the chart." }),
+        var totalImp = imp.reduce(function (t, i) { return t + (Number(i.gain_importance) || 0); }, 0);
+        var offRows = inSet ? imp.filter(function (i) { return !inSet(i.feature); }) : [];
+        var offShare = totalImp > 0 ? offRows.reduce(function (t, i) { return t + (Number(i.gain_importance) || 0); }, 0) / totalImp : 0;
+        out.push(card("Feature importance (stored run)", imp.length ? el("div", { class: "imp" }, [
+          inSet && offRows.length ? el("p", { class: "notes alert", text: plural(offRows.length, "of the " + imp.length + " rows here uses a feature", "of the " + imp.length + " rows here use features") + " that the served model does not use. Together they carry " + pct(offShare, 1) + " of the total importance shown, so this chart describes a stored run, not the served model." }) : null,
+          el("p", { class: "note", text: IMPORTANCE_METHOD }),
           barList(imp.map(function (i) {
-            var g = i.group || "base", off = inSet && !inSet(i.feature);
-            return { label: el("span", {}, [i.feature, el("small", { text: "group: " + g + (off ? " | not in the served feature set" : "") })]), value: i.gain_importance,
-              text: pct(i.gain_importance, 1), opts: { color: gc.map[g], title: i.feature + " (" + g + ")" } };
+            var g = i.group || "base", off = inSet && !inSet(i.feature), label = LB.feature(i.feature);
+            return { label: el("span", { title: groupText(g) }, [
+                el("span", { class: "imp-name" }, [label || i.feature, off ? el("span", { class: "badge amber", text: "not in served set" }) : null]),
+                label ? el("small", { class: "lbl-id", text: i.feature }) : null]),
+              value: i.gain_importance, text: pct(i.gain_importance, 1),
+              opts: { color: gc.map[g], title: (label || i.feature) + " [" + i.feature + "] | " + groupText(g) + " (" + g + ")" + (off ? " | not in the served feature set" : "") } };
           }), function (t) { return pct(t, 0); }),
-          el("p", { class: "legend" }, gc.order.map(function (g) { return el("span", {}, [el("i", { class: "sw-box", style: "background:" + gc.map[g] }), g]); })),
+          el("p", { class: "legend" }, gc.order.map(function (g) { return el("span", {}, [el("i", { class: "sw-box", style: "background:" + gc.map[g] }), groupText(g)]); })),
           served ? el("p", { class: outside.length || noRow.length ? "notes" : "note" }, outside.length || noRow.length
             ? "Not every importance row is in the served feature set (" + served.length + " features). "
               + (outside.length ? plural(outside.length, "importance row is", "importance rows are") + " outside it: " + outside.join(", ") + ". " : "")
@@ -323,7 +341,7 @@
           else if (diff >= MEANINGFUL_PTS) verdict = "no, worse";
           else verdict = "no meaningful change";
           var tag = servedName && r.name === servedName ? el("span", { class: "badge", text: servedAblated ? "served model" : "served groups" }) : null;
-          return { cls: tag ? "sel" : null, cells: [{ node: el("span", {}, [r.name, tag ? " " : null, tag]) }, { t: pct(r.wape, 2), n: 1 }, { t: diff === null ? "n/a" : wapeChange(diff), n: 1 }, { t: signed(r.bias, 1), n: 1 }, { t: verdict, n: 1 }] };
+          return { cls: tag ? "sel" : null, cells: [{ node: el("span", { title: r.name }, [comboText(r.name), el("small", { class: "lbl-id", text: r.name }), tag ? " " : null, tag]) }, { t: pct(r.wape, 2), n: 1 }, { t: diff === null ? "n/a" : wapeChange(diff), n: 1 }, { t: signed(r.bias, 1), n: 1 }, { t: verdict, n: 1 }] };
         }))
       ]);
     }
@@ -682,7 +700,7 @@
       waterfall(d), d.caption ? el("p", { class: "note", text: d.caption }) : null,
       el("h3", { class: "sub", text: "Every feature the served model uses (" + feats.length + ")" }),
       table(["Feature", { t: "Group", l: 1 }, "Value", "Contribution (units)"], feats.slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); }).map(function (f) {
-        return { cells: [{ t: f.name, l: 1 }, { node: groupTag(f.group), l: 1 }, { t: plainValue(f.value), n: 1 }, { t: signed(f.contribution, 2), n: 1 }] };
+        return { cells: [{ node: LB.featureNode(f.name), l: 1 }, { node: groupTag(f.group), l: 1 }, { t: plainValue(f.value), n: 1 }, { t: signed(f.contribution, 2), n: 1 }] };
       }))
     ]) : empty("No feature contributions are available for this product and week."), d, null));
 
@@ -725,10 +743,10 @@
   function waterfall(d) {
     var feats = arr(d.features).filter(function (f) { return !missing(f.contribution); }).slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); });
     var TOP = 8, shown = feats.slice(0, TOP), rest = feats.slice(TOP), steps = [];
-    shown.forEach(function (f) { steps.push({ label: f.name, c: f.contribution, group: f.group }); });
+    shown.forEach(function (f) { steps.push({ label: LB.feature(f.name) || f.name, internal: f.name, c: f.contribution, group: f.group }); });
     if (rest.length) steps.push({ label: plural(rest.length, "other feature", "other features"), c: rest.reduce(function (a, f) { return a + f.contribution; }, 0) });
     var cum = d.base_value, bars = [{ label: "Base value", from: 0, to: d.base_value, kind: "total", text: fmt(d.base_value, 1) }];
-    steps.forEach(function (s) { var from = cum; cum += s.c; bars.push({ label: s.label, from: from, to: cum, kind: s.c >= 0 ? "up" : "down", text: signed(s.c, 1), sub: s.group }); });
+    steps.forEach(function (s) { var from = cum; cum += s.c; bars.push({ label: s.label, from: from, to: cum, kind: s.c >= 0 ? "up" : "down", text: signed(s.c, 1), sub: s.group, internal: s.internal }); });
     bars.push({ label: "Model output", from: 0, to: d.model_output, kind: "total", text: fmt(d.model_output, 1) });
     // The axis does not start at zero: the steps are small next to the base value, so the scale is cut to the range they cover.
     var lo = Infinity, hi = -Infinity;
@@ -736,10 +754,10 @@
     lo = Math.min(lo, d.base_value, d.model_output); hi = Math.max(hi, d.base_value, d.model_output);
     var padW = (hi - lo) * 0.08 || 1; lo -= padW; hi += padW;
     bars[0].from = lo; bars[bars.length - 1].from = lo;
-    var W = 720, L = 190, R = 80, rowH = 34, T = 8, H = T + bars.length * rowH + 28, x = lin(lo, hi, L, W - R), g = svg("g", {});
+    var W = 720, L = 260, R = 80, rowH = 34, T = 8, H = T + bars.length * rowH + 28, x = lin(lo, hi, L, W - R), g = svg("g", {});
     bars.forEach(function (b, i) {
       var cy = T + i * rowH, x1 = x(Math.min(b.from, b.to)), x2 = x(Math.max(b.from, b.to));
-      g.appendChild(svg("text", { class: "tick lab", x: L - 8, y: cy + 21, "text-anchor": "end", text: b.label }, [svg("title", { text: b.label + (b.sub ? " (" + b.sub + ")" : "") })]));
+      g.appendChild(svg("text", { class: "tick lab", x: L - 8, y: cy + 21, "text-anchor": "end", text: b.label }, [svg("title", { text: b.label + (b.internal ? " [" + b.internal + "]" : "") + (b.sub ? " (" + b.sub + ")" : "") })]));
       g.appendChild(svg("rect", { class: "wf-" + b.kind, x: x1, y: cy + 5, width: Math.max(2, x2 - x1), height: 20 }));
       g.appendChild(svg("text", { class: "tick val", x: x2 + 6, y: cy + 21, text: b.text }));
       if (i > 0 && i < bars.length - 1) g.appendChild(svg("line", { class: "wf-link", x1: x(b.from), x2: x(b.from), y1: cy - 1, y2: cy + 5 }));
@@ -807,7 +825,7 @@
       if (!res.ok) { Shelf.replace(featBox, el("p", { class: "note", text: "The feature details could not be loaded: " + (res.error || "unknown error") })); return; }
       var d = res.data, f = arr(d.features), top = f.slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); }).slice(0, 3);
       var groups = []; f.forEach(function (x) { if (x.group && groups.indexOf(x.group) < 0) groups.push(x.group); });
-      Shelf.replace(featBox, [kvList([["Features built", f.length || null], ["Feature groups", groups.join(", ")], ["History used", arr(d.history_used).length ? arr(d.history_used).length + " weeks" : null]]),
+      Shelf.replace(featBox, [kvList([["Features built", f.length || null], ["Feature groups", groups.map(groupText).join(", ")], ["History used", arr(d.history_used).length ? arr(d.history_used).length + " weeks" : null]]),
         top.length ? el("p", { class: "note", text: "Biggest pushes: " + top.map(function (t) { return t.name + " " + signed(t.contribution, 1); }).join(", ") }) : null,
         sourceNote(d, null)]);
       drawModel(d);

@@ -428,3 +428,10 @@ th.l, td.l { text-align: left; }
 .chart.tall .lab { font-size: 14px; }
 .chart .closedbar { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .iv-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+/* display labels: internal name as small grey text */
+.lbl .lbl-id, .gtag .lbl-id, .chip .lbl-id { display: inline; margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.chip .lbl-id { display: block; margin-left: 0; }
+.badge.amber { --c: var(--medium); margin-left: var(--s1); font-size: 12px; }
+.imp .abar-label small.lbl-id { display: block; margin-left: 0; }
+@media (min-width: 761px) { .imp .abar { grid-template-columns: minmax(16em, 24em) minmax(0, 1fr) 5em; } }

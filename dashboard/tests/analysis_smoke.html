@@ -49,12 +49,15 @@
       check("features: bars, legend, ablation table", $$(".abar", pane("features")).length > 5 && !!$(".legend", pane("features")) && $$("tbody tr", pane("features")).length >= 10);
       var ft = pane("features");
       await until(function () { return /served feature set/.test(ft.textContent); }, "served-set check");
-      check("features: method caption and scaling note", /gain_importance/.test(ft.textContent) && /share one scale/.test(ft.textContent) && /30%/.test(ft.querySelector(".abar-ends").textContent));
+      check("features: method caption and scaling note", /Ridge regression was refitted/.test(ft.textContent) && !/gain_importance/.test(ft.textContent) && /share one scale/.test(ft.textContent) && /30%/.test(ft.querySelector(".abar-ends").textContent));
       var chips = $$(".chip", ft).map(function (c) { return c.textContent; });
       check("features: chip counts come from the served set (13 base + 3 g3)", chips.length === 2 && /base.*13 features in the served set/.test(chips[0]) && /g3.*3 features in the served set/.test(chips[1]), chips.join(" | "));
       check("ablation: opens on ridge (raw)", ft.querySelector("#abl-run").value === "ridge (raw)" && /ridge \(raw\) run/.test(ft.textContent));
       check("features: served-group mark, never '1 features'", /used by the served model/.test(ft.textContent) && !/\b1 features\b/.test(ft.textContent));
-      check("features: reports importance rows outside the served set", /month|week_of_year/.test(ft.querySelector(".notes") ? ft.querySelector(".notes").textContent : ""));
+      var ban = ft.querySelector(".notes.alert");
+      check("features: banner counts rows outside the served set and their share", !!ban && /^2 of the 15 rows/.test(ban.textContent) && /23\.4%/.test(ban.textContent), ban && ban.textContent);
+      check("features: amber tag on exactly the 2 rows outside the served set", $$(".abar .badge.amber", ft).length === 2 && /month|week_of_year/.test(ft.querySelector(".notes:not(.alert)").textContent));
+      check("features: chart is retitled", /Feature importance \(stored run\)/.test(ft.textContent));
       check("ablation: run selector and labelled runs", ft.querySelector("#abl-run").options.length === 5 && /\(raw\)/.test(ft.querySelector("#abl-run").textContent));
       check("ablation: no -0.00, flat rows labelled, served tag", !/-0\.00/.test(ft.textContent) && /no meaningful change/.test(ft.textContent) && /served (groups|model)/.test(ft.textContent));
       check("ablation: bias in units, headline from data", /Bias \(units\)/.test(ft.textContent) && /Best gain: /.test(ft.textContent));

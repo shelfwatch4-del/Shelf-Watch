@@ -330,3 +330,16 @@ def test_json_safe(client, pid):
         assert "NaN" not in text and "Infinity" not in text, path
         json.loads(text)
         assert "customer_id" not in text.lower()
+
+
+def test_group_of_puts_is_christmas_week_in_calendar_group():
+    from src.features import FEATURE_GROUPS
+
+    assert explain_service._group_of("is_christmas_week") == "g2"
+    # the calendar group is g2, the same group as the other calendar facts
+    assert explain_service._group_of("uk_bank_holiday_count") == "g2"
+    assert "uk_bank_holiday_count" in FEATURE_GROUPS["g2"]
+    # unchanged behaviour for model features and unknown names
+    assert explain_service._group_of("yoy_mean_5w") == "g3"
+    assert explain_service._group_of("lag_1") == "base"
+    assert explain_service._group_of("not_a_feature") == "base"

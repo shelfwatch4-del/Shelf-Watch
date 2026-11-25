@@ -193,6 +193,7 @@
 
   // Explain a forecast from the C-forecast fixture. MOCK ONLY: never called when apiBase is not "mock".
   // The contributions are a fixed split of (model output - base value), so the SHAP identity holds exactly.
+  var GROUP_OVERRIDES = { is_christmas_week: "g2" };   // mirrors api/explain_service.py _group_of: calendar facts live in g2
   async function mockExplain(pid, targetWeek, signal) {
     var f;
     try { f = await fixture("forecast/" + pid, signal); }
@@ -231,7 +232,7 @@
     var used = 0, features = spec.map(function (r, k) {
       var c = k === spec.length - 1 ? diff - used : diff * r[3];
       used += c;
-      return { name: r[0], group: r[1], value: r[2], contribution: Math.round(c * 10000) / 10000 };
+      return { name: r[0], group: GROUP_OVERRIDES[r[0]] || r[1], value: r[2], contribution: Math.round(c * 10000) / 10000 };
     });
     var sumC = features.reduce(function (a, x) { return a + x.contribution; }, 0);
     return { status: 200, data: {
