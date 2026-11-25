@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Component kit smoke test | Shelfwatch</title>
+<script>
+/* Same theme start as the pages, so the gallery can be looked at in both. */
+(function(){var t;try{t=localStorage.getItem('shelfwatch-theme')}catch(e){}
+if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
+document.documentElement.dataset.theme=t})();
+</script>
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/components.css">
+<link rel="stylesheet" href="../css/charts.css">
+<link rel="stylesheet" href="../css/pages.css">
+<style>.pass{color:var(--lo-t)}.fail{color:var(--hi-t);font-weight:700}.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}.gap{height:3000px}iframe{width:390px;height:700px;border:1px solid var(--ln);display:block;max-width:100%}</style>
+</head>
+<body class="kit">
+<main class="wrap" style="padding-top:24px">
+<h1 data-test="verdict">Running...</h1>
+<ol data-test="results" style="font-size:13px"></ol>
+<h2>Gallery</h2>
+<div class="stack" data-test="gallery"></div>
+<div data-test="stage"></div>
+</main>
+<script>
+// Motion asks matchMedia when it runs, so the answer can be changed during the test.
+var media = { reduce: true };
+window.matchMedia = function (q) { return { matches: /reduced-motion/.test(q) ? media.reduce : /pointer/.test(q) }; };
+// Errors anywhere in the page fail the test.
+var pageErrors = [];
+window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.message)) pageErrors.push(e.message); });
+</script>
+<script src="../config.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/motion.js"></script>
+<script src="../js/labels.js"></script>
+<script src="../js/common.js"></script>
+<script src="../js/ui.js"></script>
+<script>
+(function () {
+  "use strict";
+  // Selector for a data-test hook. The kit is only ever selected through these, never by class, id or tag.
+  function T(name) { return '[data-test="' + name + '"]'; }
+  var U = window.Shelf.ui, bad = 0, n = 0;
+  var results = document.querySelector(T("results")), gallery = document.querySelector(T("gallery")), stage = document.querySelector(T("stage"));
+  var framed = window !== window.parent; // the phone checks load this page again in a 390 px frame
+  function check(name, ok, detail) {
+    n++; if (!ok) bad++;
+    var li = document.createElement("li");
+    li.className = ok ? "pass" : "fail";
+    li.dataset.test = "result"; li.dataset.result = ok ? "pass" : "fail";
+    li.textContent = (ok ? "PASS " : "FAIL ") + name + (ok || detail === undefined ? "" : " (" + detail + ")");
+    results.appendChild(li);
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function until(fn, ms) {
+    for (var t = 0; t < (ms || 4000); t += 50) { try { if (fn()) return true; } catch (e) { /* not ready */ } await sleep(50); }
+    return false;
+  }
+  function all(root, name) { return Array.prototype.slice.call(root.querySelectorAll(T(name))); }
+  function one(root, name) { return root.querySelector(T(name)); }
+  function key(el, k, init) {
+    var e = new KeyboardEvent("keydown", Object.assign({ key: k, bubbles: true, cancelable: true }, init));
+    el.dispatchEvent(e);
+    return e;
+  }
+  function text(el) { return el.textContent.replace(/\s+/g, " ").trim(); }
+  function show(title, nodes) {
+    var h = document.createElement("h3"), row = document.createElement("div");
+    h.textContent = title; h.style.marginBottom = "10px"; row.className = nodes.length > 1 ? "row" : "";
+    nodes.forEach(function (x) { row.appendChild(x); });
+    gallery.append(h, row);
+    return row;
+  }
+
+  // Invented test rows, not kit numbers and not real products.
+  var ROWS = [
+    { product_id: "T100", description: "TEST MUG", pattern_class: "smooth", abc_class: "A", xyz_class: "X", lifecycle_stage: "growing", risk_level: "HIGH", return_rate: 2, units: 1500, share: 12.5 },
+    { product_id: "T20", description: "ALPHA TRAY WITH A LONG NAME THAT WRAPS", pattern_class: "erratic", abc_class: "B", xyz_class: "Y", lifecycle_stage: "new", risk_level: "LOW", return_rate: 8, units: null, share: 3 },
+    { product_id: "T3B", description: "<img src=x onerror=window.hacked=1>", pattern_class: "lumpy", abc_class: "C", xyz_class: "Z", lifecycle_stage: "inactive", risk_level: "MEDIUM", return_rate: null, units: 7, share: 25 }
+  ];
+  var opened = [];
+  function columns() {
+    return [
+      { key: "product_id", label: "Code", group: "Product", type: "code" },
+      { key: "description", label: "Product", group: "Product", type: "name" },
+      { key: "pattern_class", label: "Pattern", group: "Class", type: "class" },
+      { key: "abc_class", label: "ABC", group: "Class", type: "class" },
+      { key: "xyz_class", label: "XYZ", group: "Class", type: "class" },
+      { key: "lifecycle_stage", label: "Lifecycle", group: "Class", type: "class" },
+      { key: "risk_level", label: "Risk", group: "Class", type: "class", sort: function (r) { return ["LOW", "MEDIUM", "HIGH"].indexOf(r.risk_level); } },
+      { key: "units", label: "Units", group: "Behaviour", type: "num" },
+      { key: "return_rate", label: "Return rate", group: "Behaviour", type: "bar", unit: "%", decimals: 1, max: 10, hotAbove: 5 },
+      { key: "share", label: "Revenue share", group: "Value", type: "bar", unit: "%", decimals: 1 },
+      { key: "go", label: "", group: "Value", type: "action", text: "Forecast", href: function (r) { return "#" + r.product_id; } }
+    ];
+  }
+  function makeLedger(extra) {
+    return U.ledger(Object.assign({
+      columns: columns(), rows: ROWS, total: 40, rowKey: "product_id", sortKey: "share", sortDir: "desc", countLabel: "products", caption: "Test products",
+      hint: "Select a row for its profile.",
+      onRow: function (row, tr) {
+        opened.push(row.product_id);
+        block.select(row);
+        U.drawer({ title: row.description, code: row.product_id, returnTo: tr, body: [U.code(row.product_id), U.button({ kind: "primary", text: "Forecast this product", icon: "arrow" })], onClose: function () { block.select(null); } });
+      }
+    }, extra));
+  }
+  var block = makeLedger();
+
+  function codes(root) { return all(root, "row").map(function (tr) { return text(tr.querySelector('[data-test="cell"][data-key="product_id"]')); }).join(); }
+  function head(root, k) { return root.querySelector('[data-test="th"][data-key="' + k + '"]'); }
+  function sortBtn(root, k) { return root.querySelector('[data-test="sort"][data-key="' + k + '"]'); }
+  function sorted(root) { return all(root, "th").filter(function (th) { return th.hasAttribute("aria-sort"); }).map(function (th) { return th.dataset.key + ":" + th.getAttribute("aria-sort"); }).join(); }
+
+  /* ---------- phone: this page again, 390 px wide ---------- */
+
+  if (framed) { gallery.appendChild(block); window.block = block; window.ready = true; return; }
+
+  async function phone() {
+    var f = document.createElement("iframe");
+    f.src = location.href.split("#")[0];
+    stage.appendChild(f);
+    var up = await until(function () { return f.contentWindow.ready; }, 8000);
+    check("phone: the page loads at 390 px", up);
+    if (!up) return;
+    var w = f.contentWindow, d = f.contentDocument, b = w.block, pick = one(b, "sort-select"), dir = one(b, "sort-dir");
+    function visible(el) { return el.getClientRects().length > 0; }
+    check("phone: the header row is hidden and the sort box is shown", !visible(one(b, "th")) && visible(pick) && visible(dir));
+    check("phone: the sort box lists every sortable column, not the action", pick.options.length === 10, pick.options.length);
+    check("phone: it starts on the current sort", pick.value === "share" && text(dir) === "Descending" && codes(b) === "T3B,T100,T20", pick.value + " " + text(dir) + " " + codes(b));
+    pick.value = "product_id"; pick.dispatchEvent(new w.Event("change"));
+    check("phone: choosing a column sorts by it", codes(b) === "T100,T20,T3B" && sorted(b) === "product_id:ascending", codes(b) + " " + sorted(b));
+    dir.click();
+    check("phone: the button turns the direction", codes(b) === "T3B,T20,T100" && text(dir) === "Descending" && sorted(b) === "product_id:descending", codes(b));
+    sortBtn(b, "units").click();
+    check("phone: sorting from a header moves the sort box too", pick.value === "units" && text(dir) === "Descending", pick.value);
+    check("phone: rows are cards with labels and nothing runs past the edge", w.getComputedStyle(one(b, "row")).display === "grid" && one(b, "cell").dataset.label === "Code" && d.documentElement.scrollWidth <= 390, d.documentElement.scrollWidth);
+    check("phone: the sort controls are at least 24 px high", pick.offsetHeight >= 24 && dir.offsetHeight >= 24, pick.offsetHeight + "," + dir.offsetHeight);
+    b.update([], 40);
+    check("phone: the empty state takes the whole width", one(b, "state").offsetWidth > 250, one(b, "state").offsetWidth);
+    f.remove();
+  }
+
+  /* ---------- card, stats, reading aids ---------- */
+
+  function cards() {
+    var c = U.card({ loc: "T1-01", title: "Test card", actions: U.button({ kind: "small", text: "Reset", icon: "refresh" }), body: U.callout({ kind: "fair", text: "Body" }), sourceTables: ["table_a", "table_b"] });
+    show("Card", [c]);
+    check("card: one source stamp, mock wording in mock mode", all(c, "source").length === 1 && text(one(c, "source")) === "Sample data · mock mode", text(one(c, "source")));
+    check("card: it is named by its title", text(document.getElementById(c.getAttribute("aria-labelledby"))) === "Test card");
+    var was = window.SHELFWATCH.apiBase;
+    window.SHELFWATCH.apiBase = "";
+    var live = U.card({ loc: "T1-02", title: "Live", body: "x", sourceTables: ["table_a", "table_b"] });
+    window.SHELFWATCH.apiBase = was;
+    check("card: live mode names the tables", text(one(live, "source")) === "Source · MySQL · table_a, table_b", text(one(live, "source")));
+
+    var kinds = ["insight", "caution", "fair"].map(function (k) { return U.callout({ kind: k, text: ["This is ", k, "."], details: "More about it." }); });
+    show("Callouts", kinds);
+    check("callout: text and a Details disclosure", kinds.every(function (k) { return /^This is \w+\.Details/.test(text(k)) && k.querySelector("details summary"); }), text(kinds[0]));
+    var g = U.guide({ shows: "One bar per thing.", read: "Longer is more.", watch: "Not every bar is used.", spec: [["Model", "Test model"], ["Source", "test.py"]] });
+    show("Reading guide", [g]);
+    check("guide: three steps and the method details", ["What it shows", "How to read it", "Watch out", "Method details", "Test model"].every(function (s) { return text(g).indexOf(s) >= 0; }));
+  }
+
+  var TILES = [
+    { label: "Test error", icon: "target", value: 1234.5, decimals: 1, unit: "%", note: "vs last week", delta: { text: "−0.1 pts", tone: "flat" }, accent: true },
+    { label: "Change", value: -1.19, decimals: 2, unit: "pts", delta: { text: "▲ 2 pts", tone: "good" } },
+    { label: "No data", value: null, unit: "units", note: "nothing yet" },
+    { label: "At risk", value: 5400, prefix: "£", spark: [3, 5, 2, 8] },
+    { label: "Last change", value: "14:05" }
+  ];
+  function values(strip) { return all(strip, "stat-value").map(text).join(" | "); }
+  function drawn(strip) { return all(strip, "stat-drawn").map(text).join(" | "); }
+  var FINAL = "1,234.5% | −1.19 pts | n/a | £5,400 | 14:05", FINAL_DRAWN = "1,234.5 | −1.19 | n/a | 5,400 | 14:05";
+
+  function stats() {
+    media.reduce = true;
+    var strip = U.statStrip(TILES);
+    show("Stat strip", [strip]);
+    check("stat strip: reduced motion shows the final values at once", values(strip) === FINAL && drawn(strip) === FINAL_DRAWN, drawn(strip));
+    check("stat strip: every tile has a label in words", all(strip, "stat").every(function (t, i) { return text(t).indexOf(TILES[i].label) >= 0; }));
+  }
+
+  // Stands in for IntersectionObserver, which does not run under the runner's virtual time.
+  function StandIn(callback) {
+    var items = [];
+    this.observe = function (el) { items.push(el); };
+    this.unobserve = function (el) { items = items.filter(function (i) { return i !== el; }); };
+    setInterval(function () {
+      items.slice().forEach(function (el) {
+        var r = el.getBoundingClientRect(), h = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0), ratio = h > 0 && r.height ? h / r.height : 0;
+        if (ratio >= 0.12) callback([{ target: el, isIntersecting: true, intersectionRatio: ratio, intersectionRect: { height: h } }]);
+      });
+    }, 30);
+  }
+
+  async function countUps() {
+    media.reduce = false;
+    window.IntersectionObserver = StandIn;
+    window.requestAnimationFrame = function (fn) { return setTimeout(fn, 16); };
+    var gap = document.createElement("div");
+    gap.className = "gap";
+    stage.appendChild(gap);
+    var strip = U.statStrip(TILES);
+    check("count-up: the final value is in the HTML before it is revealed", values(strip) === FINAL && drawn(strip) === FINAL_DRAWN, drawn(strip));
+    stage.appendChild(strip);
+    await sleep(300);
+    check("count-up: it waits until it is revealed", drawn(strip) === FINAL_DRAWN, drawn(strip));
+    var seen = [], hooks = [];
+    new MutationObserver(function () { seen.push(parseFloat(one(strip, "stat-drawn").textContent.replace(/,/g, ""))); hooks.push(values(strip)); }).observe(strip, { childList: true, subtree: true, characterData: true });
+    strip.scrollIntoView();
+    var ok = await until(function () { return seen.length > 5 && drawn(strip) === FINAL_DRAWN; });
+    check("count-up: once revealed it starts near 0 and ends on the value", ok && Math.min.apply(null, seen) < 200, seen.slice(0, 3).join() + " ... " + drawn(strip));
+    check("count-up: the hooks read the final value the whole time", hooks.length > 5 && hooks.every(function (h) { return h === FINAL; }), hooks.length);
+    var tile = one(strip, "stat"), r = tile.getBoundingClientRect();
+    tile.dispatchEvent(new PointerEvent("pointermove", { clientX: r.right, clientY: r.bottom, pointerType: "mouse" }));
+    check("stat strip: tiles tilt, 3 degrees at most", await until(function () { return tile.style.getPropertyValue("--ry") === "3.00deg"; }), tile.style.cssText);
+    media.reduce = true;
+    stage.replaceChildren();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- vocabulary ---------- */
+
+  function vocabulary() {
+    var sets = {
+      "Risk": [["HIGH", "High"], ["MEDIUM", "Medium"], ["LOW", "Low"]].map(function (p) { return [U.risk(p[0]), p[1]]; }),
+      "Stamps": [["ORDER_NOW", "Order now"], ["ORDER_SOON", "Order soon"], ["REVIEW_STOP", "Review to stop"], ["HOLD", "Hold"]].map(function (p) { return [U.stamp(p[0]), p[1]]; }),
+      "Small stamps": [["ORDER_NOW", "Order now"], ["HOLD", "Hold"]].map(function (p) { return [U.stamp(p[0], { small: true }), p[1]]; }),
+      "ABC": ["A", "B", "C"].map(function (k) { return [U.cls(k), k]; }),
+      "XYZ": ["X", "Y", "Z"].map(function (k) { return [U.xyz(k), k]; }),
+      "Demand pattern": ["smooth", "erratic", "intermittent", "lumpy"].map(function (k) { return [U.pattern(k), k]; }),
+      "Lifecycle": ["new", "growing", "mature", "declining", "inactive"].map(function (k) { return [U.lifecycle(k), k]; }),
+      "Feature groups": [["base", "Core"], ["g3", "Last year"], ["g1", "Order shape"], ["g2", "Holidays"], ["g4", "Returns"]].map(function (p) { return [U.group(p[0]), p[1]]; }),
+      "Order status": ["Pending", "Approved", "Received", "Cancelled"].map(function (k) { return [U.orderStatus(k), k]; }),
+      "Request status": [[200, "200 OK"], [409, "409 Conflict"], [503, "503 Down"]].map(function (p) { return [U.httpChip(p[0]), p[1]]; }),
+      "Meaningful gain": [["yes", "Yes"], ["flat", "≈ No real change"], ["worse", "Worse"], ["reference", "Reference"]].map(function (p) { return [U.gain(p[0]), p[1]]; }),
+      "Markers": [[U.flag("Served"), "Served"], [U.notServed(), "Not in served set"], [U.code("T85099B"), "T85099B"]]
+    };
+    Object.keys(sets).forEach(function (name) {
+      show(name, sets[name].map(function (p) { return p[0]; }));
+      check("badge: " + name + " have their word", sets[name].every(function (p) { return text(p[0]) === p[1]; }), sets[name].map(function (p) { return text(p[0]); }).join(" | "));
+    });
+    var badges = all(gallery, "badge");
+    check("badge: every badge has a text label", badges.length > 40 && badges.every(function (b) { return text(b).length > 0; }), badges.length);
+    check("badge: drawn glyphs are hidden from screen readers", all(gallery, "badge").every(function (b) { return Array.prototype.every.call(b.querySelectorAll("svg"), function (s) { return s.getAttribute("aria-hidden") === "true"; }); }));
+    check("badge: the group's full meaning is in its title", U.group("g3").title === "Same period last year", U.group("g3").title);
+    check("badge: the thunk is only there when asked for", U.stamp("HOLD", { thunk: true }).className !== U.stamp("HOLD").className);
+    var unknown = [U.risk("SEVERE"), U.stamp("BUY"), U.cls("D"), U.xyz("W"), U.pattern("odd"), U.lifecycle("old"), U.group("g9"), U.orderStatus("Lost"), U.gain("maybe"), U.httpChip("abc")];
+    check("badge: an unknown value stays a plain word", unknown.map(text).join() === "SEVERE,BUY,D,W,odd,old,g9,Lost,maybe,abc", unknown.map(text).join());
+    var empty = [U.risk(null), U.stamp(undefined), U.cls(null), U.xyz(null), U.pattern(null), U.lifecycle(null), U.group(null), U.orderStatus(null), U.code(null), U.gain(null), U.httpChip(null), U.risk("constructor")];
+    check("badge: a missing value reads n/a", empty.slice(0, 11).every(function (b) { return text(b) === "n/a"; }) && text(empty[11]) === "constructor", empty.map(text).join());
+  }
+
+  /* ---------- controls ---------- */
+
+  async function controls() {
+    var clicks = 0, buttons = [
+      U.button({ kind: "primary", icon: "pin", text: "Predict", magnetic: true, onClick: function () { clicks++; } }), U.button({ icon: "down", text: "Export CSV" }),
+      U.button({ kind: "small", text: "Small" }), U.button({ kind: "ghost", text: "Ghost" }), U.button({ kind: "small", text: "Receive", disabled: true, title: "Approve the order first" })
+    ];
+    show("Buttons", buttons);
+    buttons[0].click();
+    check("button: it runs, it is type=button, a disabled one says why", clicks === 1 && buttons[0].type === "button" && buttons[4].disabled && buttons[4].title === "Approve the order first");
+    check("button: the kit style applies with body.kit", /3px 3px 0px/.test(getComputedStyle(buttons[1]).boxShadow) && getComputedStyle(buttons[1]).borderTopWidth === "2px", getComputedStyle(buttons[1]).boxShadow);
+
+    var got = [], seg = U.segmented({ label: "Data split", options: ["Validation", { value: "test", label: "Test" }], value: "test", onChange: function (v) { got.push(v); } });
+    show("Segmented", [seg]);
+    function pressed() { return Array.prototype.map.call(seg.children, function (b) { return b.getAttribute("aria-pressed"); }).join(); }
+    var first = pressed();
+    seg.children[0].click(); seg.children[0].click();
+    check("segmented: aria-pressed follows, a second press does nothing", first === "false,true" && pressed() === "true,false" && got.join() === "Validation", got.join());
+    seg.set("test");
+    check("segmented: set changes it without a callback", pressed() === "false,true" && got.length === 1);
+
+    var moved = [], sl = U.slider({ id: "t-sl", label: "Chance of not running out", icon: "target", min: 80, max: 99, step: 1, value: 95, unit: "%", ticks: [{ value: 80, label: "80%" }, { value: 90, label: "90%" }, { value: 99, label: "99%" }], onInput: function (v) { moved.push(v); } });
+    var sl2 = U.slider({ label: "Delivery", icon: "truck", min: 1, max: 4, step: 1, value: 1, unit: "wk", ticks: [1, 2, 3, { value: 4, label: "4 weeks" }] });
+    var sliders = show("Sliders", [sl, sl2]);
+    sliders.style.display = "grid"; sliders.style.gridTemplateColumns = "repeat(auto-fit,minmax(260px,1fr))";
+    [sl, sl2].forEach(function (s) { s.style.maxWidth = "none"; });
+    check("slider: readout, label and value text", text(one(sl, "readout")) === "95%" && text(one(sl2, "readout")) === "1 wk" && sl.input.labels[0].textContent === "Chance of not running out" && sl.input.getAttribute("aria-valuetext") === "95%", text(one(sl2, "readout")));
+    sl.input.value = 90; sl.input.dispatchEvent(new Event("input"));
+    check("slider: moving it updates the readout and calls back", text(one(sl, "readout")) === "90%" && moved.join() === "90");
+    var tick = all(sl, "tick")[1].getBoundingClientRect(), box = sl.input.getBoundingClientRect(), want = box.left + 8 + (box.width - 16) * 10 / 19;
+    check("slider: the 90% tick is under 90%, not in the middle", Math.abs(tick.left + tick.width / 2 - want) < 1, (tick.left + tick.width / 2) + " " + want);
+    var ends = all(sl, "tick").map(function (t) { return t.getBoundingClientRect(); });
+    check("slider: the end ticks stay inside the track", ends[0].left >= box.left - 1 && ends[2].right <= box.right + 1);
+    sl.set(95);
+    check("slider: set moves it without a callback", sl.input.value === "95" && text(one(sl, "readout")) === "95%" && moved.length === 1);
+
+    var pressedKeys = [], chips = U.filterChips({ label: "Demand pattern", items: [{ key: "smooth", label: "smooth", count: 1204, glyph: "smooth" }, { key: "erratic", label: "erratic", count: 6, glyph: "erratic" }], onChange: function (keys) { pressedKeys.push(keys.join("+")); } });
+    show("Filter chips", [chips]);
+    all(chips, "chip")[1].click(); all(chips, "chip")[0].click(); all(chips, "chip")[1].click();
+    check("chips: word and count, aria-pressed, pressed keys", text(all(chips, "chip")[0]) === "smooth1,204" && pressedKeys.join(" ") === "erratic smooth+erratic smooth" && all(chips, "chip")[0].getAttribute("aria-pressed") === "true", pressedKeys.join(" "));
+    chips.set([]);
+    check("chips: set clears them", all(chips, "chip").every(function (c) { return c.getAttribute("aria-pressed") === "false"; }));
+
+    var typed = [], box1 = U.search({ placeholder: "Code or description", label: "Search products", onInput: function (v) { typed.push(v); } });
+    show("Search", [box1]);
+    document.body.focus();
+    if (document.activeElement) document.activeElement.blur();
+    var e = key(document.body, "/");
+    check("search: / puts the focus in the box and is not typed", document.activeElement === box1.input && e.defaultPrevented);
+    var e2 = key(box1.input, "/");
+    check("search: / while typing is an ordinary character", !e2.defaultPrevented);
+    box1.input.blur();
+    check("search: Ctrl+/ is left alone", !key(document.body, "/", { ctrlKey: true }).defaultPrevented && document.activeElement !== box1.input);
+    box1.input.value = "mug"; box1.input.dispatchEvent(new Event("input"));
+    check("search: typing calls back, the box has a label", typed.join() === "mug" && /Search products/.test(box1.input.labels[0].textContent));
+  }
+
+  /* ---------- ledger ---------- */
+
+  async function ledger() {
+    var card = U.card({ loc: "T5-01", title: "Products", body: block, sourceTables: "products" });
+    show("Ledger", [card]);
+    check("ledger: starts in the given order", codes(block) === "T3B,T100,T20" && sorted(block) === "share:descending", codes(block) + " " + sorted(block));
+    check("ledger: count line, polite", text(one(block, "count")) === "Showing 3 of 40 products, sorted by revenue share." && one(block, "count").getAttribute("aria-live") === "polite", text(one(block, "count")));
+    sortBtn(block, "share").click();
+    check("ledger: a second press turns the order", codes(block) === "T20,T100,T3B" && sorted(block) === "share:ascending", codes(block) + " " + sorted(block));
+    sortBtn(block, "product_id").click();
+    check("ledger: text starts ascending, aria-sort on one header only", codes(block) === "T100,T20,T3B" && sorted(block) === "product_id:ascending", codes(block) + " " + sorted(block));
+    sortBtn(block, "units").click();
+    var down = codes(block);
+    sortBtn(block, "units").click();
+    check("ledger: numbers start descending, missing values stay last both ways", down === "T100,T3B,T20" && codes(block) === "T3B,T100,T20", down + " / " + codes(block));
+    sortBtn(block, "risk_level").click(); sortBtn(block, "risk_level").click();
+    check("ledger: a sort function decides the order", codes(block) === "T100,T3B,T20", codes(block));
+    sortBtn(block, "share").focus(); sortBtn(block, "share").click();
+    check("ledger: focus stays on the sort button", document.activeElement === sortBtn(block, "share"));
+    check("ledger: the action column has no sort button", !sortBtn(block, "go") && text(head(block, "go")) === "Open");
+    check("ledger: the sort box is hidden on a wide screen", one(block, "sort-select").getClientRects().length === 0);
+    check("ledger: API text is text", !window.hacked && text(block).indexOf("<img src=x") >= 0 && !block.querySelector("img"));
+    check("ledger: in-cell bars, yellow from the threshold", all(block, "bar-hot").length === 1 && text(all(block, "bar-hot")[0]) === "8.0%" && all(block, "bar").length === 4, all(block, "bar-hot").length + "," + all(block, "bar").length);
+    check("ledger: a fixed bar maximum is named in the header", head(block, "return_rate").title === "Bars are full at 10%. Yellow from 5%.", head(block, "return_rate").title);
+    check("ledger: missing values read n/a", text(all(block, "cell").filter(function (c) { return c.dataset.key === "units"; })[2]) === "n/a");
+    var thead = head(block, "share").closest("thead");
+    check("ledger: the header is sticky", getComputedStyle(thead).position === "sticky", getComputedStyle(thead).position);
+
+    var row = all(block, "row")[1], id = text(one(row, "cell"));
+    check("ledger: rows are focusable", row.tabIndex === 0);
+    row.focus();
+    key(row, "Enter");
+    var d = document.querySelector(T("drawer"));
+    check("drawer: Enter on a row opens it and it has the focus", !!d && document.activeElement === d && opened.join() === id && text(d).indexOf(id) >= 0, opened.join());
+    check("drawer: it is a named modal dialog", d.getAttribute("role") === "dialog" && d.getAttribute("aria-modal") === "true" && document.getElementById(d.getAttribute("aria-labelledby")).textContent.length > 0);
+    check("drawer: the page behind is inert, the row is marked", document.querySelector("main").inert && row.getAttribute("aria-selected") === "true");
+    check("drawer: / does nothing while it is open", !key(document.body, "/").defaultPrevented);
+    key(d, "Escape");
+    check("drawer: Esc closes it and the focus is back on the row", !document.querySelector("main").inert && document.activeElement === row && row.isConnected && row.getAttribute("aria-selected") === "false", document.activeElement.tagName);
+    check("drawer: it leaves the page", await until(function () { return !document.querySelector(T("drawer")) && !document.querySelector(T("scrim")); }));
+
+    var sp = key(row, " ");
+    check("drawer: Space opens it too and does not scroll", !!document.querySelector(T("drawer")) && sp.defaultPrevented);
+    document.querySelector(T("scrim")).click();
+    check("drawer: the scrim closes it, focus back", document.activeElement === row && !document.querySelector("main").inert);
+    await until(function () { return !document.querySelector(T("drawer")); });
+    one(all(block, "row")[2], "cell").click();
+    check("drawer: a click on a row opens it", !!document.querySelector(T("drawer")));
+    document.querySelector(T("drawer-close")).click();
+    check("drawer: the close button has a name and closes it", !document.querySelector("main").inert && document.querySelector(T("drawer-close")).getAttribute("aria-label") === "Close");
+    await until(function () { return !document.querySelector(T("drawer")); });
+    var before = opened.length, go = one(row, "go");
+    key(go, "Enter"); go.addEventListener("click", function (e) { e.preventDefault(); }); go.click();
+    check("ledger: a link inside a row does not open the row", opened.length === before && !document.querySelector(T("drawer")) && go.getAttribute("href") === "#" + id, go.getAttribute("href"));
+  }
+
+  function density() {
+    function buttons(b) { return all(b, "segmented")[0].children; }
+    function compact(b) { return one(b, "cell") && parseFloat(getComputedStyle(one(b, "cell")).paddingTop); }
+    try { localStorage.removeItem("shelfwatch-density"); } catch (e) { /* blocked */ }
+    var a = makeLedger();
+    stage.appendChild(a);
+    var wide = compact(a);
+    buttons(a)[1].click();
+    check("density: Compact makes the rows lower", compact(a) < wide && buttons(a)[1].getAttribute("aria-pressed") === "true", wide + " " + compact(a));
+    var b = makeLedger();
+    stage.appendChild(b);
+    check("density: the choice persists in a new ledger", buttons(b)[1].getAttribute("aria-pressed") === "true" && compact(b) === compact(a) && localStorage.getItem("shelfwatch-density") === "compact", localStorage.getItem("shelfwatch-density"));
+    buttons(b)[0].click();
+    check("density: and back", localStorage.getItem("shelfwatch-density") === "comfortable" && compact(b) === wide);
+    var set = Storage.prototype.setItem, get = Storage.prototype.getItem;
+    Storage.prototype.setItem = Storage.prototype.getItem = function () { throw new Error("blocked"); };
+    var ok = true, c;
+    try { c = makeLedger({ density: "compact" }); stage.appendChild(c); buttons(c)[0].click(); } catch (e) { ok = false; }
+    Storage.prototype.setItem = set; Storage.prototype.getItem = get;
+    check("density: works when storage is blocked", ok && buttons(c)[0].getAttribute("aria-pressed") === "true");
+    localStorage.removeItem("shelfwatch-density");
+
+    var cleared = 0, e = makeLedger({ empty: { text: "No product matches these filters.", action: { text: "Clear filters", onClick: function () { cleared++; } } } });
+    stage.appendChild(e);
+    e.update([], 40);
+    one(e, "state-action").click();
+    check("ledger: no rows gives the empty state with its action", /Nothing on this shelf/.test(text(one(e, "state"))) && cleared === 1 && !one(e, "row") && text(one(e, "count")) === "Showing 0 of 40 products.", text(one(e, "count")));
+    e.update(ROWS.slice(0, 1));
+    check("ledger: update shows other rows", codes(e) === "T100" && text(one(e, "count")).indexOf("Showing 1 of 40") === 0);
+    stage.replaceChildren();
+  }
+
+  // Real browser layout: narrow box scrolls inside itself, wide box does not.
+  async function wide() {
+    var host = document.createElement("div"), b = makeLedger();
+    host.appendChild(b);
+    host.style.width = "420px";
+    stage.appendChild(host);
+    b.update(ROWS);
+    var box = one(b, "ledger").parentElement;
+    check("ledger: a table wider than its box scrolls inside it, reachable by keyboard", box.tabIndex === 0 && box.getAttribute("role") === "region" && box.scrollWidth > box.clientWidth && document.documentElement.scrollWidth <= window.innerWidth, box.scrollWidth + " " + box.clientWidth);
+    host.style.width = "auto";
+    b.update(ROWS);
+    check("ledger: one that fits does not", box.tabIndex === -1 && !box.hasAttribute("role"), box.clientWidth + " " + one(b, "ledger").offsetWidth);
+    stage.replaceChildren();
+  }
+
+  /* ---------- toast, states ---------- */
+
+  async function feedback() {
+    var t = U.toast("Order created.", "ok"), e = U.toast("<b>Not saved.</b>", "error");
+    check("toast: role=status, in the page at once", t.getAttribute("role") === "status" && t.isConnected);
+    await sleep(100);
+    check("toast: it says the text, as text", text(t) === "Order created." && text(e) === "<b>Not saved.</b>" && !e.querySelector("b"), text(t));
+    check("toast: tones differ by icon, not only by colour", t.querySelector("use").getAttribute("href") !== e.querySelector("use").getAttribute("href"));
+    await sleep(2800);
+    var still = t.isConnected;
+    await sleep(800);
+    check("toast: it goes after 3.2 seconds", still && !t.isConnected);
+
+    var retries = 0, parts = [
+      U.state({ kind: "loading", text: "Fetching the rows." }), U.state({ kind: "empty", text: "No product matches.", action: { text: "Clear filters", onClick: function () {} } }),
+      U.state({ kind: "error", title: "The server is not reachable", text: "Check that the API is running.", action: function () { retries++; } })
+    ];
+    show("States", parts).className = "cols c-4-4-4";
+    var retry = one(parts[2], "retry");
+    retry.click();
+    check("state: the error state has a Retry button that runs", text(retry) === "Retry" && retries === 1);
+    check("state: roles and words", parts.map(function (p) { return p.getAttribute("role"); }).join() === "status,status,alert" && /^Loading/.test(text(parts[0])) && /^Nothing on this shelf/.test(text(parts[1])), parts.map(text).join(" | "));
+  }
+
+  async function gate() {
+    // Without body.kit none of the kit rules may apply, so no page changes before it opts in.
+    var card = U.card({ title: "Gate", body: "x" }), btn = U.button({ text: "x" });
+    stage.append(card, btn);
+    var withKit = getComputedStyle(card).borderTopStyle + getComputedStyle(btn).borderTopWidth;
+    document.body.classList.remove("kit");
+    var without = getComputedStyle(card).borderTopStyle + getComputedStyle(btn).borderTopWidth;
+    document.body.classList.add("kit");
+    check("gate: the kit rules apply only under body.kit", withKit === "solid2px" && without === "none1px", withKit + " " + without);
+    stage.replaceChildren();
+    var pages = ["index", "predict", "intelligence", "inventory", "analysis"], found = [];
+    for (var i = 0; i < pages.length; i++) {
+      var src = await (await fetch("../" + pages[i] + ".html")).text();
+      if (/<body[^>]*\bkit\b/.test(src) !== /js\/ui\.js/.test(src)) found.push(pages[i]);
+    }
+    check("gate: a page has body.kit exactly when it loads ui.js", !found.length, found.join());
+  }
+
+  async function source() {
+    var src = await (await fetch("../js/ui.js")).text();
+    check("ui.js: no innerHTML", src.length > 5000 && !/innerHTML/.test(src));
+    check("ui.js: no outerHTML, insertAdjacentHTML, document.write, eval or inline handlers", !/outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bon[a-z]+=/.test(src));
+    var names = "S,barcode,button,callout,card,cls,code,drawer,filterChips,flag,gain,group,guide,httpChip,ledger,lifecycle,notServed,num,orderStatus,pattern,risk,search,segmented,slider,stamp,stat" + "Strip,state,toast,xyz";
+    check("ui.js: exactly the planned functions", Object.keys(U).sort().join() === names.split(",").sort().join(), Object.keys(U).sort().join());
+    check("the icons the kit asks for exist", Array.prototype.every.call(document.querySelectorAll("use"), function (u) { return document.querySelector(u.getAttribute("href")); }));
+    check("no horizontal scroll", document.documentElement.scrollWidth <= window.innerWidth, document.documentElement.scrollWidth + " > " + window.innerWidth);
+    check("no script errors", !pageErrors.length, pageErrors.join("; "));
+  }
+
+  (async function () {
+    cards(); stats(); vocabulary();
+    await controls();
+    await ledger();
+    density();
+    await wide();
+    await feedback();
+    await gate();
+    await phone();
+    await countUps();
+    await source();
+
+    var v = document.querySelector(T("verdict"));
+    v.textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
+    v.className = bad ? "fail" : "pass";
+  })().catch(function (e) {
+    check("the test ran to the end", false, e.message + " " + e.stack);
+    document.querySelector(T("verdict")).textContent = "Stopped: " + e.message;
+  });
+})();
+</script>
+</body>
+</html>

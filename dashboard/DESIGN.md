@@ -147,7 +147,7 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 | ABC | 26 px tile: A solid ink, B outlined with a steel underline, C dashed |
 | XYZ | Line glyph + letter: X flat, Y wave, Z zigzag |
 | Demand pattern | 4-bar glyph + word: smooth, erratic, intermittent, lumpy (only the classes the data has) |
-| Lifecycle | Arrow glyph + word: growing, mature, declining |
+| Lifecycle | Glyph + word: new (a box and a rise), growing, mature, declining (arrows), inactive (a dashed line) |
 | Feature group | Colour square + short name: Core, Last year, Order shape, Holidays, Returns. The full meaning goes in the tooltip. |
 | Order status | Pending (dashed, clock), Approved (ink, check), Received (green fill, carton), Cancelled (struck through, muted) |
 | Request status | Mono chip: 2xx green, 4xx orange, 5xx red |
@@ -160,13 +160,13 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 
 ### 6.6 Ledger table [05]
 - Grouped column headers with a thin rule line (for example Product | Class | Behaviour | Value), and a 1 px vertical rule where each group starts (`gs`) in the header and the body.
-- Sticky header (2 px ink bottom), mono uppercase header labels, sort buttons inside `th` with `aria-sort`, and a triangle that flips.
+- Sticky header under the page header (2 px ink bottom); a table wider than its box scrolls inside the box and the header sticks there. Mono uppercase header labels, sort buttons inside `th` with `aria-sort`, and a triangle that flips.
 - Each column type looks different: **codes** in mono with a barcode, **names** in semibold and allowed to wrap, **classes** as glyph chips, **numbers** right-aligned and tabular, **shares and rates** as an in-cell bar plus value (bar max = the column max, or a fixed sensible max stated in the header tooltip). One "hot" value (above a threshold) gets a yellow bar.
 - Ledger rhythm: faint row rules, with a stronger rule every 5th row.
 - **Row scanner**: a 4 px yellow bar slides down the left edge on hover or focus. The selected row is `--ysoft`. Rows are focusable (`tabindex=0`); Enter or Space opens the detail.
 - Density toggle (Comfortable / Compact), remembered in `localStorage`.
 - A count line above the table ("Showing 30 of 100 products, sorted by revenue share") with `aria-live="polite"`.
-- Below 760 px: rows become **stock cards** (two-column grid, labels from `data-label`).
+- Below 760 px: rows become **stock cards** (two-column grid, labels from `data-label`). The header row is hidden there, so a "Sort by" select with a direction button sits above the cards, on the same sort as the headers.
 - Actions in a row use a small link with an arrow that slides 3 px on hover ("Forecast →"), not a full button.
 
 ### 6.7 Drawer, toast, states [05, 08]
@@ -239,7 +239,7 @@ Each pictogram answers one question in one glance. All are built from data with 
 | Route hop | station lifts 3 px on hover | route map |
 | Row scanner | yellow bar scales in from the top, 220 ms | ledger rows, diverging rows |
 | Reveal | card gets `.in` once at 12% visibility | all cards |
-| Count-up | 900 ms ease-out, once | stat numbers, big forecasts |
+| Count-up | 900 ms ease-out, once. The HTML holds the **final value** from the start; it animates from 0 only once revealed. `data-test` hooks (and screen readers) read the final value, never the moving one | stat numbers, big forecasts |
 | Chart draw | line 1.1 s; bars stagger 35 ms (cap 600 ms); labels fade last | charts |
 | Stamp thunk | scale 1.5 → 1 with a small rotation, 450 ms, once per new result | Predict, Inventory |
 | Carton drop | each carton drops in, 55 ms stagger | isotype |
@@ -382,6 +382,7 @@ dashboard/
   js/common.js, api.js, labels.js, <page>.js   existing; pages call the kits above
 ```
 - Every DOM string from the API goes through `textContent` (the kit's `H()`/`S()` helpers do this). No `innerHTML` with data.
+- **Opting in**: the kit rules in `components.css` apply only on a page with `<body class="kit">`; the rules carried over from v1 apply only without it. Both gates use `:where()`, which adds no specificity, so a rule for the same class in `charts.css` or `pages.css` wins over the kit: check for those when a page opts in. The v1 set goes when the last page has moved.
 - `data-test="…"` hooks on everything a smoke test touches, so tests do not depend on class names.
 - **Budget** (CR-005): a hard cap of **400 KB uncompressed and 120 KB gzip**, counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. If the cap is reached, raise it through a change request; do not cut features.
 
