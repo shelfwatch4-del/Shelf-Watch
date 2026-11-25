@@ -398,9 +398,9 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .chart .gridl{stroke:var(--grid);stroke-width:1;stroke-dasharray:2 5}
 .chart .base{stroke:var(--ink);stroke-width:1.5}
 .chart .line{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round}
-.chart .area{fill:url(#hatch);opacity:.9}
+.chart .area{opacity:.9}
 .chart .dot{fill:var(--pn);stroke:var(--ink);stroke-width:2}
-.chart .band{fill:url(#hatchY);stroke:var(--y);stroke-width:1.5}
+.chart .band{stroke:var(--y);stroke-width:1.5}
 .chart .pin{fill:var(--y);stroke:#16212B;stroke-width:2}
 .chart .annot{font:700 12px var(--f-body);fill:var(--ink)}
 .chart .annot-mu{font:600 11.5px var(--f-body);fill:var(--mu)}
@@ -431,14 +431,16 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .hbar .nm{font-weight:600;font-size:14px;line-height:1.25}
 .hbar .nm small{display:block;font:600 11px var(--f-mono);color:var(--mu);margin-top:2px}
 .hbar .trk{height:14px;background:var(--bin);position:relative}
-.hbar .trk b{position:absolute;inset:0 auto 0 0;width:0;background:var(--c,var(--c-base));transition:width var(--t-slow) var(--ease) calc(var(--i,0) * 45ms)}
-.in .hbar .trk b{width:var(--w)}
+.hbar .trk b{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--c,var(--bar))}
+/* Sideways start for .grow; the end state is the .in rule above. */
+.draw .grow-x{transform:scaleX(0);transform-origin:left}
+.draw .grow-l{transform-origin:right}
 .hbar.ns .trk b{background:repeating-linear-gradient(-45deg,var(--c) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 1.5px var(--c)}
 .hbar .v{font:800 22px/1 var(--f-display);text-align:right;font-variant-numeric:tabular-nums}
 .hbars.dim .hbar:not(.hot){opacity:.32}
 .scale-note{display:flex;justify-content:space-between;font:600 11px var(--f-mono);color:var(--mu);border-top:1px solid var(--ln);margin-top:8px;padding-top:6px}
 
-.div{display:grid;gap:0}
+.div{display:grid;gap:0;container-type:inline-size}
 .div-row{display:grid;grid-template-columns:minmax(200px,1.3fr) minmax(220px,1.4fr) 5.2em 10em;gap:14px;align-items:center;padding:10px 10px;border-bottom:1px solid var(--ln2);position:relative;transition:background var(--t-fast)}
 .div-row:hover{background:var(--pn2)}
 .div-row.hd{border-bottom:2px solid var(--ink);padding-top:4px;padding-bottom:8px}
@@ -447,38 +449,70 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .div-row .nm small{display:block;font:600 11px var(--f-mono);color:var(--mu);margin-top:3px}
 .dtrack{position:relative;height:18px}
 .dtrack::before{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;border-left:1.5px solid var(--ink)}
-.dtrack b{position:absolute;top:2px;bottom:2px;transition:width var(--t-slow) var(--ease) calc(var(--i,0) * 40ms)}
-.dtrack b.better{left:50%;background:var(--bar);width:0}
-.dtrack b.worse{right:50%;background:repeating-linear-gradient(-45deg,var(--hi) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1.5px var(--hi);width:0}
-.in .dtrack b{width:var(--w)}
+.dtrack b{position:absolute;top:2px;bottom:2px;width:var(--w)}
+.dtrack b.better{left:50%;background:var(--bar)}
+.dtrack b.worse{right:50%;background:repeating-linear-gradient(-45deg,var(--hi) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1.5px var(--hi)}
 .dtrack em{position:absolute;top:50%;transform:translateY(-50%);font:700 11.5px var(--f-mono);font-style:normal;white-space:nowrap}
+/* By the width of the chart, not of the screen: it can sit in half a page. */
+@container (max-width:660px){
+  .div-row{grid-template-columns:1fr 5em}
+  .div-row .dtrack{grid-column:1/-1;grid-row:2}
+  .div-row .g{grid-column:1/-1}
+  .div-row.hd{display:none}
+}
 .div-row .wape{font:700 14px var(--f-mono);text-align:right}
 .axis-ends{display:flex;justify-content:space-between;font:700 10.5px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+
+.chart .stem{stroke:var(--ln);stroke-width:1.5}
+.chart .mark{fill:var(--bar)} .chart .other{fill:var(--mu)} .chart .best{fill:var(--y);stroke:var(--on-y);stroke-width:2}
+.chart .solid{fill:var(--solid);stroke:var(--solid-edge)} .chart .hatched{stroke:var(--bar);stroke-width:1.5} .chart .none{fill:none;stroke:var(--mu);stroke-dasharray:4 3}
+.chart .unmet{stroke:var(--hi);stroke-width:1.5}
+.chart .strong{font-weight:700;fill:var(--ink)}
+.chart .link{stroke:var(--mu);stroke-dasharray:2 2}
+.chart .soon{fill:var(--pn2)}
+.chart .ahead{stroke:var(--ink);stroke-width:2;stroke-dasharray:4 4}
+.chart .bracket{fill:none;stroke:var(--ink);stroke-width:1.5}
+.chart .tick2{stroke:var(--ink);stroke-width:2}
+.chart .annot.step{font-weight:600}
+.chart-act{margin-top:12px}
+.bullets{display:grid;gap:12px}
+.bullet{display:grid;grid-template-columns:minmax(110px,30%) minmax(0,1fr) auto;gap:4px 14px;align-items:center;font-size:14px;font-weight:600}
+.bullet .trk{position:relative;height:18px;background:var(--bin)}
+.bullet .trk b{position:absolute;inset:4px auto 4px 0;width:var(--w);background:var(--bar)}
+.bullet .trk i{position:absolute;top:-4px;bottom:-4px;left:var(--at);border-left:3px solid var(--ink)}
+.cal{display:flex;flex-wrap:wrap;gap:3px}
+.cal i{display:grid;place-items:center;width:18px;height:18px;border:1.5px solid var(--ln);background:var(--pn);font:700 12px/1 var(--f-mono);font-style:normal}
+.cal .on{background:var(--hi);border-color:var(--hi);color:var(--pn)}
 
 /* =====================================================================
    11. PICTOGRAMS
    ===================================================================== */
 .iso{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end}
-.iso svg{width:30px;height:30px}
+.iso>svg{width:30px;height:30px}
+.iso .box-rest{fill:none;stroke:var(--ln);stroke-dasharray:2 2}
 .iso .box{fill:var(--y);stroke:#16212B;stroke-width:1.6;stroke-linejoin:round}
-.iso .box-l{fill:none;stroke:#16212B;stroke-width:1.2}
+.iso .box-l,.belt .box-l{fill:none;stroke:#16212B;stroke-width:1.2}
 .iso .pop{animation:drop .5s var(--ease-pop) both;animation-delay:calc(var(--i) * 55ms)}
 @keyframes drop{from{transform:translateY(-14px);opacity:0}}
 .chance{display:grid;grid-template-columns:repeat(10,18px);gap:4px}
 .chance i{width:18px;height:18px;border:1.5px solid var(--ln);background:var(--pn)}
+.chance-box{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.chance-box p{margin:0;max-width:20em;font-weight:600}
 .chance i.on{background:var(--hi);border-color:var(--hi)}
 .gauge text{font:600 11px var(--f-mono);fill:var(--mu)}
 .gauge .t-strong{font:700 12px var(--f-body);fill:var(--ink)}
-.gauge .tank{fill:var(--bin);stroke:var(--pl);stroke-width:2}
-.gauge .fill{fill:var(--hi)}
+.gauge .g-tank{fill:var(--bin);stroke:var(--pl);stroke-width:2}
+.gauge .g-fill{fill:var(--bar)} .gauge .HIGH{fill:var(--hi)} .gauge .MEDIUM{fill:var(--me)} .gauge .LOW{fill:var(--lo)} /* the class the API returned */
 .gauge .need{stroke:var(--hi);stroke-width:2;stroke-dasharray:6 4}
-.gauge .rop{fill:var(--y);stroke:#16212B;stroke-width:1.5}
+.gauge .lead{fill:none;stroke:var(--ink)} .gauge .g-base{fill:var(--solid)}
+.gauge .rop,.balance .rop{fill:var(--y);stroke:#16212B;stroke-width:1.5}
 .road text{font:600 11px var(--f-mono);fill:var(--mu)}
 .road .t-strong{font:700 12.5px var(--f-body);fill:var(--ink)}
+.road .t-bad{fill:var(--hi-t)}
 .road .asphalt{fill:var(--asphalt);stroke:var(--ln);stroke-width:1}
 .road .lane{stroke:var(--y);stroke-width:2;stroke-dasharray:10 8}
 .road .stock{fill:var(--lo)}
-.road .gap{fill:url(#hatchR);stroke:var(--hi);stroke-width:1.5}
+.road .gap{stroke:var(--hi);stroke-width:1.5}
 .road .truck{transition:transform 1.2s var(--ease)}
 .road .truck-body{fill:var(--y);stroke:#16212B;stroke-width:1.8}
 .road .truck-w{fill:#16212B;stroke:var(--pn);stroke-width:1.5}
@@ -513,20 +547,27 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 
 .belt{position:relative}
 .belt svg{width:100%;height:auto;display:block}
-.belt .rail{fill:var(--pl)}
+.belt .track{fill:var(--pl)}
 .belt .roller{fill:var(--pn);stroke:var(--ink);stroke-width:1.5}
 .belt .stn{fill:var(--pn);stroke:var(--ink);stroke-width:2}
+.belt .chute{fill:var(--pn);stroke:var(--ink);stroke-width:1.5}
 .belt .stn-n{font:800 22px var(--f-display);fill:var(--ink)}
 .belt .stn-t{font:700 12.5px var(--f-body);fill:var(--ink)}
 .belt .stn-v{font:600 11px var(--f-mono);fill:var(--mu)}
 .belt .parcel{fill:var(--y);stroke:#16212B;stroke-width:1.8}
 .belt .mover{animation:ride 7s var(--ease) 2 both}
 .belt .stn.on{fill:var(--ysoft)}
-@keyframes ride{0%,6%{transform:translateX(0)}22%,31%{transform:translateX(130px)}47%,56%{transform:translateX(260px)}72%,90%{transform:translateX(390px);opacity:1}100%{transform:translateX(390px);opacity:0}}
+@keyframes ride{0%,6%{transform:translateX(0)}22%,31%{transform:translateX(var(--step,130px))}47%,56%{transform:translateX(calc(2*var(--step,130px)))}72%,90%{transform:translateX(calc(3*var(--step,130px)));opacity:1}100%{transform:translateX(calc(3*var(--step,130px)));opacity:0}}
+
+button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));position:relative;transition:transform var(--t-mid) var(--ease)}
+.bin .tip{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);padding:6px 9px;background:var(--y);color:var(--on-y);font:600 12px/1.35 var(--f-body);text-align:left;width:max-content;max-width:180px;display:none;pointer-events:none;z-index:5}
+.bin .tip span{display:block}
+.bin:hover .tip,.bin:focus-visible .tip{display:block}
 
 .balance text{font:600 11px var(--f-mono);fill:var(--mu)}
 .balance .t-strong{font:800 20px var(--f-display);fill:var(--ink)}
-.balance .post{stroke:var(--ink);stroke-width:3}
+.balance .post,.balance .beam{fill:none;stroke:var(--ink);stroke-width:3.5}
+.balance .cord{fill:none;stroke:var(--mu)}
 .balance{max-width:380px;margin:0 auto}
 .balance .beam{transition:transform 1s var(--ease-pop);transform-origin:180px 40px}
 .balance .pan-g{transition:transform 1s var(--ease-pop)}
@@ -543,6 +584,13 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .skel i{display:block;height:12px;background:var(--bin);animation:breathe 1.3s ease-in-out infinite}
 .skel i:nth-child(2){width:82%;animation-delay:.1s} .skel i:nth-child(3){width:64%;animation-delay:.2s}
 @keyframes breathe{50%{opacity:.45}}
+
+.bin{all:unset;cursor:pointer;display:inline-flex;flex-direction:column;align-items:center;gap:6px;width:56px;font-size:11px;color:var(--mu)}
+.bin .tank{position:relative;width:100%;height:150px;background:var(--bin);border:2px solid var(--pl);border-bottom:6px solid var(--pl)}
+.bin.HIGH{--c:var(--hi)} .bin.MEDIUM{--c:var(--me)} .bin.LOW{--c:var(--lo)}
+.bin .fill{position:absolute;inset:auto 0 0 0;height:var(--h,0%);background:var(--c)}
+.bin .rp{position:absolute;left:-4px;right:-4px;bottom:var(--rp,0%);height:6px;background:var(--y);border:1px solid var(--ink)}
+.bin .lt{position:absolute;left:-4px;right:-4px;bottom:var(--lt,0%);border-top:2px dashed var(--hi)}
 
 .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:10px}
 .sw{border:1px solid var(--ln);background:var(--pn)}
@@ -595,12 +643,13 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
   .tape{flex-wrap:wrap}
   .hbar{grid-template-columns:1fr 3.6em}
   .hbar .trk{grid-column:1/-1;grid-row:2}
-  .div-row{grid-template-columns:1fr 5em}
-  .div-row .dtrack{grid-column:1/-1;grid-row:2}
-  .div-row .g{grid-column:1/-1}
-  .div-row.hd{display:none}
   .fstep{grid-template-columns:1fr 5.5em}
   .fstep .bar{grid-column:1/-1;grid-row:2}
+  .matrix .hy{flex-direction:column;align-items:flex-start;gap:2px;width:56px;padding:0}
+  .mcell{padding:8px 6px}
+  .mcell .pol{font-size:11px;overflow-wrap:normal;hyphens:auto}
+  .bullet{grid-template-columns:1fr auto}
+  .bullet .trk{grid-column:1/-1;grid-row:2}
   /* ledger rows become stock cards */
   .tscroll,.tscroll.wide{border:0;overflow:visible;max-height:none}
   .tsort{display:flex}
@@ -931,7 +980,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
             <div class="card reveal">
               <div class="card-tape"><span class="loc">A6-02</span><h3>Feature importance</h3><div class="act" id="grp-legend"></div></div>
               <div class="card-body">
-                <div class="hbars" id="imp"></div>
+                <div class="hbars draw" id="imp"></div>
                 <div class="scale-note"><span>0</span><span>Share of the forecast · bars share one scale</span><span>30%</span></div>
               </div>
             </div>
@@ -948,7 +997,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
             <div class="card-tape"><span class="loc">A6-04</span><h3>Ablation: does adding a group help?</h3><div class="act"><div class="seg" role="group" aria-label="Ablation run"><button aria-pressed="true">Ridge</button><button aria-pressed="false">Random forest</button><button aria-pressed="false">LightGBM</button></div></div></div>
             <div class="card-body">
               <p class="headline">Best gain: <mark>core + order shape + last year</mark> lowers validation WAPE by 1.19 points. The served set is third, 0.11 points behind.</p>
-              <div class="div" id="abl"></div>
+              <div class="div draw" id="abl"></div>
             </div>
           </div>
 
@@ -962,6 +1011,13 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
           </div>
         </div>
       </section>
+
+      <div class="cols c-6-6" style="margin:-32px 0 56px">
+        <div class="card reveal"><div class="card-tape"><span class="loc">A6-06</span><h3>Trials per candidate</h3></div><div class="card-body"><div class="chart" id="ch-swarm"></div></div></div>
+        <div class="card reveal"><div class="card-tape"><span class="loc">A6-07</span><h3>Error per week, with bias</h3></div><div class="card-body"><div class="chart" id="ch-cols"></div><div class="legend"><span><i style="background:var(--bar)"></i>over-forecast</span><span><i style="background:repeating-linear-gradient(-45deg,var(--bar) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1.5px var(--bar)"></i>under-forecast</span></div></div></div>
+        <div class="card reveal"><div class="card-tape"><span class="loc">A6-08</span><h3>Interval coverage</h3></div><div class="card-body"><div class="bullets draw"><div class="bullet"><span>Validation</span><span class="trk"><b class="grow grow-x" style="--w:82%"></b><i style="--at:80%"></i></span><span>82% · within target</span></div><div class="bullet"><span>Test</span><span class="trk"><b class="grow grow-x" style="--w:76%"></b><i style="--at:80%"></i></span><span>76% · below target</span></div></div><div class="scale-note"><span>0%</span><span>target 80%</span><span>100%</span></div></div></div>
+        <div class="card reveal"><div class="card-tape"><span class="loc">A6-09</span><h3>Stock replay</h3></div><div class="card-body"><div class="chart" id="ch-replay"></div><div class="legend"><span><i style="background:var(--ink);height:3px"></i>On hand</span><span><i style="background:var(--y);border:1.5px solid var(--on-y);width:10px;height:10px;transform:rotate(45deg)"></i>Order</span><span><i style="width:0;height:10px;border-left:2px solid var(--ink)"></i>Delivery</span><span><i style="background:repeating-linear-gradient(-45deg,var(--hi) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1.5px var(--hi)"></i>Unmet demand</span></div><p class="micro" style="margin:14px 0 6px">Stockout weeks</p><div class="cal" id="cal"></div></div></div>
+      </div>
 
       <!-- ============================== 07 PICTOGRAMS ============================== -->
       <section class="sec" id="s7">
@@ -1010,6 +1066,8 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
           </div>
         </div>
       </section>
+
+      <div class="cols c-6-6" style="margin:-32px 0 56px"><div class="card reveal"><div class="card-tape"><span class="loc">A7-08</span><h3>Shelf bin</h3></div><div class="card-body" id="bins" style="padding-top:70px"></div></div></div>
 
       <!-- ============================== 08 STATES ============================== -->
       <section class="sec" id="s8">
@@ -1229,7 +1287,7 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
 /* ---------- chart 2: importance bars, cross-highlight by group ---------- */
 (function(){var IMP=[['Average weekly units, last 4 weeks','roll_mean_4','base',26.2],['Month of the year','month','base',12.9,1],['Average weekly units, last 8 weeks','roll_mean_8','base',11.0],['Week of the year','week_of_year','base',10.5,1],['Average weekly units, all past weeks','prod_past_mean','base',9.0],['Customers last week','prev_customers','base',6.6],['Variability, all past weeks','prod_past_std','base',6.1],['Average price last week','prev_avg_price','base',4.6]];
   var box=$('#imp');IMP.forEach(function(r,i){box.append(H('div',{class:'hbar'+(r[4]?' ns':''),'data-g':r[4]?'ns':'served',style:'--c:var(--c-base);--i:'+i+';--w:'+(r[3]/30*100)+'%'},[
-    H('span',{class:'nm'},[r[0],r[4]?H('span',{class:'tag-ns',style:'margin-left:8px',text:'not served'}):null,H('small',{text:r[1]})]),H('span',{class:'trk'},[H('b')]),H('span',{class:'v',text:r[3].toFixed(1)+'%'})]))});
+    H('span',{class:'nm'},[r[0],r[4]?H('span',{class:'tag-ns',style:'margin-left:8px',text:'not served'}):null,H('small',{text:r[1]})]),H('span',{class:'trk'},[H('b',{class:'grow grow-x'})]),H('span',{class:'v',text:r[3].toFixed(1)+'%'})]))});
   var lg=$('#grp-legend');[['served','In the served set'],['ns','Not in the served set']].forEach(function(p){var b=H('button',{class:'fchip','aria-pressed':'false',type:'button'},[p[1]]);
     b.addEventListener('click',function(){var on=b.getAttribute('aria-pressed')!=='true';$$('button',lg).forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed',String(on));box.classList.toggle('dim',on);$$('.hbar',box).forEach(function(h){h.classList.toggle('hot',on&&h.dataset.g===p[0])})});lg.append(b)})})();
 
@@ -1251,7 +1309,7 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
 (function(){var A=[['Core + order shape + last year','base+g1+g3_no_calendar',52.68,-1.19],['All groups','all_groups_no_calendar',52.73,-1.14],['Core + last year','base+g3_no_calendar',52.80,-1.08,1],['Core only','base_no_calendar',53.29,-0.58],['Core + last year, with month and week','base+g3',53.40,-0.48],['Core + returns','base+g4',53.76,-0.12],['Core, with month and week (reference)','base',53.87,0,0,1],['Core + order shape','base+g1',53.93,0.05],['Core + weeks until Christmas','base_plus_christmas',54.00,0.12]];
   var box=$('#abl'),mx=1.5;box.append(H('div',{class:'div-row hd'},[H('span',{class:'micro',text:'Feature set'}),H('div',{class:'axis-ends'},[H('span',{text:'← worse'}),H('span',{text:'0'}),H('span',{text:'better →'})]),H('span',{class:'micro',style:'text-align:right',text:'Val WAPE'}),H('span',{class:'micro',text:'Meaningful gain?'})]));
   A.forEach(function(a,i){var imp=-a[3],w=Math.min(50,Math.abs(imp)/mx*50),better=imp>0,tr=H('div',{class:'dtrack'});
-    if(imp!==0)tr.append(H('b',{class:better?'better':'worse',style:'--i:'+i+';--w:'+w+'%'}));
+    if(imp!==0)tr.append(H('b',{class:'grow grow-x '+(better?'better':'worse grow-l'),style:'--i:'+i+';--w:'+w+'%'}));
     tr.append(H('em',{style:(better?'left:calc(50% + '+w+'% + 6px)':imp<0?'right:calc(50% + '+w+'% + 6px)':'left:calc(50% + 6px)'),text:(a[3]>0?'+':a[3]<0?'−':'')+Math.abs(a[3]).toFixed(2)+' pts'}));
     var g=a[5]?H('span',{class:'gain flat',text:'reference'}):Math.abs(a[3])<0.10?H('span',{class:'gain flat',text:'≈ no real change'}):a[3]<0?H('span',{class:'gain yes'},[icon('check'),'yes']):H('span',{class:'gain worse'},[icon('x'),'worse']);
     box.append(H('div',{class:'div-row'+(a[4]?' served':'')},[H('span',{class:'nm'},[a[0],a[4]?H('span',{class:'flag',style:'margin-left:8px'},['Served']):null,H('small',{text:a[1]})]),tr,H('span',{class:'wape',text:a[2].toFixed(2)+'%'}),H('span',{class:'g'},[g])]))})})();
@@ -1269,6 +1327,26 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
   steps.forEach(function(s,i){var nx=run+s[1];svg.append(S('line',{x1:x(run),x2:x(run),y1:m.t+(i+1)*rh-6,y2:m.t+(i+1)*rh+6,stroke:'var(--mu)','stroke-dasharray':'2 2'}));row(i+1,s[0],run,nx);run=nx});
   row(steps.length+1,'Model output',lo,run,'out');$('#ch-wf').append(svg)})();
 
+/* ---------- charts 6 to 9: beeswarm, columns with bias, replay, calendar ---------- */
+(function(){var W=520,D=[['ridge',[52.8,53.1,53.1,53.4,54.0,54.1,55.2]],['rf',[53.6,53.9,54.4,54.5,55.8]],['lightgbm',[54.2,54.4,55.1,56.3,56.9]]],m={l:80,r:20},lo=52,hi=58,rh=64;function x(v){return m.l+(v-lo)/(hi-lo)*(W-m.l-m.r)}
+  var svg=S('svg',{viewBox:'0 0 '+W+' '+(rh*3+30),class:'draw'});for(var t=lo;t<=hi;t+=2){svg.append(S('line',{x1:x(t),x2:x(t),y1:4,y2:rh*3,class:'gridl'}));svg.append(S('text',{x:x(t),y:rh*3+20,'text-anchor':'middle',class:'ax'},t+'%'))}
+  D.forEach(function(d,k){var cy=rh*k+rh/2,put=[];svg.append(S('text',{x:m.l-10,y:cy+4,'text-anchor':'end',class:'ax'},d[0]));
+    d[1].forEach(function(v,i){var dy=0;for(var s=1;put.some(function(p){return Math.hypot(p[0]-x(v),p[1]-dy)<10});s++)dy=(s%2?1:-1)*Math.ceil(s/2)*10;put.push([x(v),dy]);svg.append(S('circle',{cx:x(v),cy:cy+dy,r:i?4.5:7,class:'fade '+(i?'mark':'best')}))});
+    svg.append(S('text',{x:x(d[1][0]),y:cy-14,'text-anchor':'middle',class:'annot fade'},'Best '+d[1][0].toFixed(1)+'%'))});
+  $('#ch-swarm').append(svg)})();
+(function(){var W=520,V=[41,55,48,62,44,39,50,46],B=[120,-210,60,-340,-40,90,-150,30],svg=S('svg',{viewBox:'0 0 '+W+' 300',class:'draw'}),url=hatchDefs(svg),sw=(W-50)/8;function y(v){return 190-v/70*170}
+  [0,20,40,60].forEach(function(t){svg.append(S('line',{x1:44,x2:W,y1:y(t),y2:y(t),class:t?'gridl':'base'}));svg.append(S('text',{x:36,y:y(t)+4,'text-anchor':'end',class:'ax'},t+'%'))});
+  V.forEach(function(v,i){var cx=48+sw*(i+.5),b=B[i],h=Math.abs(b)/340*34;svg.append(S('rect',{x:cx-sw*.3,y:y(v),width:sw*.6,height:190-y(v),class:'mark grow',style:'--i:'+i}));svg.append(S('text',{x:cx,y:y(v)-6,'text-anchor':'middle',class:'ax strong fade'},v+'%'));svg.append(S('text',{x:cx,y:208,'text-anchor':'middle',class:'ax'},'W'+(i+1)));
+    svg.append(S('rect',{x:cx-sw*.3,y:b>0?255-h:255,width:sw*.6,height:h,class:(b>0?'mark':'hatched')+' fade',fill:b>0?'':url('hatch')}))});
+  svg.append(S('line',{x1:44,x2:W,y1:255,y2:255,class:'base'}));svg.append(S('text',{x:36,y:259,'text-anchor':'end',class:'ax'},'Bias'));$('#ch-cols').append(svg)})();
+(function(){var W=520,OH=[420,300,160,40,0,380,250,120,0,0,360,240],OR={2:400,7:400},AR={5:1,10:1},UN={4:90,8:70,9:140},svg=S('svg',{viewBox:'0 0 '+W+' 230',class:'draw'}),url=hatchDefs(svg);function x(i){return 56+i*(W-80)/11}function y(v){return 190-v/500*170}
+  [0,250,500].forEach(function(t){svg.append(S('line',{x1:44,x2:W,y1:y(t),y2:y(t),class:t?'gridl':'base'}));svg.append(S('text',{x:36,y:y(t)+4,'text-anchor':'end',class:'ax'},t))});
+  OH.forEach(function(v,i){if(UN[i])svg.append(S('rect',{x:x(i)-9,y:y(UN[i]),width:18,height:190-y(UN[i]),class:'unmet fade',fill:url('hatchR')}));if(AR[i])svg.append(S('line',{x1:x(i),x2:x(i),y1:190,y2:200,class:'leader',style:'stroke-width:2'}))});
+  svg.append(S('path',{d:'M'+OH.map(function(v,i){return x(i)+' '+y(v)}).join('L'),class:'line',pathLength:1,style:'--len:1'}));
+  Object.keys(OR).forEach(function(i){svg.append(S('path',{d:'M'+x(i)+' '+(y(OR[i])-7)+'l7 7-7 7-7-7z',class:'best fade'}))});svg.append(S('text',{x:x(0),y:218,class:'ax'},'10 Oct'));svg.append(S('text',{x:x(11),y:218,'text-anchor':'end',class:'ax'},'26 Dec'));$('#ch-replay').append(svg);
+  OH.forEach(function(v,i){$('#cal').append(H('i',{class:UN[i]?'on':'',title:'Week '+(i+1)+(UN[i]?': stockout':''),text:UN[i]?'×':''}))})})();
+[['85099B','HIGH',18,40,62,'runs out in 3 days'],['22423','MEDIUM',52,38,60,'below the reorder point'],['47566','LOW',84,30,55,'covers 5 weeks']].forEach(function(b){var n=H('button',{class:'bin '+b[1],type:'button',style:'margin-right:14px;--h:'+b[2]+'%;--lt:'+b[3]+'%;--rp:'+b[4]+'%'},[H('span',{class:'tank'},[H('i',{class:'fill'}),H('u',{class:'rp'}),H('u',{class:'lt'})]),H('span',{},[b[0]]),H('span',{class:'tip'},[H('b',{text:b[0]}),' '+b[5]])]);bindTilt(n,6);$('#bins').append(n)});
+
 /* ---------- pictogram: isotype cartons + chance grid ---------- */
 (function(){var units=902,per=100,n=Math.floor(units/per),part=(units%per)/per,box=$('#iso');
   function carton(frac,i){var s=S('svg',{viewBox:'0 0 30 30',class:'pop',style:'--i:'+i});var cid='c'+(++uid);
@@ -1282,8 +1360,8 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
 (function(){var onh=392,need=902,rop=1280,max=1500,W=420,Hh=250,bx=70,bw=90,top=18,bh=200;function y(v){return top+bh-v/max*bh}
   var svg=S('svg',{viewBox:'0 0 '+W+' '+Hh,class:'gauge',role:'img','aria-label':'Stock on hand 392 units, needed before delivery 902, reorder point 1,280. High risk.'});
   [0,500,1000,1500].forEach(function(t){svg.append(S('text',{x:bx-16,y:y(t)+4,'text-anchor':'end'},num(t)))});
-  svg.append(S('rect',{x:bx,y:top,width:bw,height:bh,class:'tank'}));
-  var f=S('rect',{x:bx+2,y:y(onh),width:bw-4,height:bh-(y(onh)-top)-1,class:'fill grow'});svg.append(f);
+  svg.append(S('rect',{x:bx,y:top,width:bw,height:bh,class:'g-tank'}));
+  var f=S('rect',{x:bx+2,y:y(onh),width:bw-4,height:bh-(y(onh)-top)-1,class:'g-fill HIGH grow'});svg.append(f);
   svg.append(S('line',{x1:bx-6,x2:bx+bw+6,y1:y(need),y2:y(need),class:'need'}));
   svg.append(S('rect',{x:bx-8,y:y(rop)-3,width:bw+16,height:6,class:'rop'}));
   svg.append(S('rect',{x:bx-12,y:top+bh,width:bw+24,height:8,fill:'var(--solid)'}));
@@ -1341,7 +1419,7 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
     g.append(S('text',{x:xs[i]-48,y:32,class:'stn-n'},'0'+(i+1)));g.append(S('text',{x:xs[i]-48,y:52,class:'stn-t'},s[0]));g.append(S('text',{x:xs[i]-48,y:68,class:'stn-t'},s[1]));
     g.append(S('path',{d:'M'+(xs[i]-8)+' 86v18l8 8 8-8V86',fill:'var(--pn)',stroke:'var(--ink)','stroke-width':1.5}));
     g.append(S('text',{x:xs[i],y:188,'text-anchor':'middle',class:'stn-v'},s[2]));svg.append(g)});
-  svg.append(S('rect',{x:6,y:150,width:W-12,height:9,class:'rail'}));for(var k=16;k<W-6;k+=24)svg.append(S('circle',{cx:k,cy:165,r:5.5,class:'roller'}));
+  svg.append(S('rect',{x:6,y:150,width:W-12,height:9,class:'track'}));for(var k=16;k<W-6;k+=24)svg.append(S('circle',{cx:k,cy:165,r:5.5,class:'roller'}));
   var mv=S('g',{class:RM.matches?'':'mover'});mv.append(S('rect',{x:xs[0]-16,y:124,width:32,height:26,class:'parcel'}));mv.append(S('path',{d:'M'+(xs[0]-16)+' 131h32M'+xs[0]+' 124v7',stroke:'#16212B','stroke-width':1.5,fill:'none'}));svg.append(mv);
   $('#belt').append(svg);
   $('#replay').addEventListener('click',function(){if(RM.matches)return;mv.classList.remove('mover');void mv.getBoundingClientRect();mv.classList.add('mover')})})();

@@ -1,6 +1,186 @@
-/* Charts. Rules carried over from v1, on the new tokens; R4 replaces them with the kit charts. */
+/* Charts and pictograms (DESIGN.md sections 7 and 8), gated like components.css: <body class="kit"> gets the kit, every other
+   page the rules carried over from v1. The draw-in (.draw, .in) is in components.css. */
+
+@keyframes drop{from{transform:translateY(-14px);opacity:0}}
+@keyframes ride{0%,6%{transform:translateX(0)}22%,31%{transform:translateX(var(--step,130px))}47%,56%{transform:translateX(calc(2*var(--step,130px)))}72%,90%{transform:translateX(calc(3*var(--step,130px)));opacity:1}100%{transform:translateX(calc(3*var(--step,130px)));opacity:0}}
+
+/* Kit, copied from design-kit.html sections 06 and 07 */
+:where(body.kit){
+/* Charts (kit 06) */
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text.ax{font:600 11px var(--f-mono);fill:var(--mu)}
+.chart .gridl{stroke:var(--grid);stroke-width:1;stroke-dasharray:2 5}
+.chart .base{stroke:var(--ink);stroke-width:1.5}
+.chart .line{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round}
+.chart .area{opacity:.9}
+.chart .dot{fill:var(--pn);stroke:var(--ink);stroke-width:2}
+.chart .band{stroke:var(--y);stroke-width:1.5}
+.chart .pin{fill:var(--y);stroke:var(--on-y);stroke-width:2}
+.chart .annot{font:700 12px var(--f-body);fill:var(--ink)}
+.chart .annot-mu{font:600 11.5px var(--f-body);fill:var(--mu)}
+.chart .leader{stroke:var(--ink);stroke-width:1}
+.chart .scan{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3;opacity:0;transition:opacity var(--t-fast)}
+.chart .scan-dot{fill:var(--y);stroke:var(--on-y);stroke-width:2;opacity:0;transition:opacity var(--t-fast)}
+.chart.scanning .scan,.chart.scanning .scan-dot{opacity:1}
+.hl{stroke:var(--hatch);stroke-width:1.6}
+.hly{stroke:var(--y);stroke-width:2}
+.ptag{position:absolute;left:0;top:0;pointer-events:none;background:var(--y);color:var(--on-y);font:600 12.5px/1.35 var(--f-body);padding:6px 12px 6px 20px;
+  clip-path:polygon(12px 0,100% 0,100% 100%,12px 100%,0 50%);white-space:nowrap;opacity:0;transition:opacity var(--t-fast);z-index:5}
+.ptag::before{content:"";position:absolute;left:9px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:var(--pn)}
+.ptag b{font:800 16px/1 var(--f-display)}
+.chart.scanning .ptag{opacity:1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mu);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{display:inline-block;width:16px;height:10px}
+.hbars{display:grid;gap:4px}
+.hbar{display:grid;grid-template-columns:minmax(150px,40%) minmax(0,1fr) 4.5em;gap:14px;align-items:center;padding:6px 8px;margin:0 -8px;transition:background var(--t-fast),opacity var(--t-mid)}
+.hbar:hover{background:var(--pn2)}
+.hbar .nm{font-weight:600;font-size:14px;line-height:1.25}
+.hbar .nm small{display:block;font:600 11px var(--f-mono);color:var(--mu);margin-top:2px}
+.hbar .trk{height:14px;background:var(--bin);position:relative}
+.hbar .trk b{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--c,var(--bar))}
+/* Sideways start for .grow; the end state is the .in rule above. */
+.draw .grow-x{transform:scaleX(0);transform-origin:left}
+.draw .grow-l{transform-origin:right}
+.hbar.ns .trk b{background:repeating-linear-gradient(-45deg,var(--c) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 1.5px var(--c)}
+.hbar .v{font:800 22px/1 var(--f-display);text-align:right;font-variant-numeric:tabular-nums}
+.hbars.dim .hbar:not(.hot){opacity:.32}
+.scale-note{display:flex;justify-content:space-between;font:600 11px var(--f-mono);color:var(--mu);border-top:1px solid var(--ln);margin-top:8px;padding-top:6px}
+.div{display:grid;gap:0;container-type:inline-size}
+.div-row{display:grid;grid-template-columns:minmax(200px,1.3fr) minmax(220px,1.4fr) 5.2em 10em;gap:14px;align-items:center;padding:10px 10px;border-bottom:1px solid var(--ln2);position:relative;transition:background var(--t-fast)}
+.div-row:hover{background:var(--pn2)}
+.div-row.hd{border-bottom:2px solid var(--ink);padding-top:4px;padding-bottom:8px}
+.div-row.served{background:var(--ysoft);box-shadow:inset 4px 0 0 var(--y)}
+.div-row .nm{font-weight:600;font-size:14px;line-height:1.3}
+.div-row .nm small{display:block;font:600 11px var(--f-mono);color:var(--mu);margin-top:3px}
+.dtrack{position:relative;height:18px}
+.dtrack::before{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;border-left:1.5px solid var(--ink)}
+.dtrack b{position:absolute;top:2px;bottom:2px;width:var(--w)}
+.dtrack b.better{left:50%;background:var(--bar)}
+.dtrack b.worse{right:50%;background:repeating-linear-gradient(-45deg,var(--hi) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1.5px var(--hi)}
+.dtrack em{position:absolute;top:50%;transform:translateY(-50%);font:700 11.5px var(--f-mono);font-style:normal;white-space:nowrap}
+/* By the width of the chart, not of the screen: it can sit in half a page. */
+@container (max-width:660px){
+  .div-row{grid-template-columns:1fr 5em}
+  .div-row .dtrack{grid-column:1/-1;grid-row:2}
+  .div-row .g{grid-column:1/-1}
+  .div-row.hd{display:none}
+}
+.div-row .wape{font:700 14px var(--f-mono);text-align:right}
+.axis-ends{display:flex;justify-content:space-between;font:700 10.5px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+.chart .stem{stroke:var(--ln);stroke-width:1.5}
+.chart .mark{fill:var(--bar)} .chart .other{fill:var(--mu)} .chart .best{fill:var(--y);stroke:var(--on-y);stroke-width:2}
+.chart .solid{fill:var(--solid);stroke:var(--solid-edge)} .chart .hatched{stroke:var(--bar);stroke-width:1.5} .chart .none{fill:none;stroke:var(--mu);stroke-dasharray:4 3}
+.chart .unmet{stroke:var(--hi);stroke-width:1.5}
+.chart .strong{font-weight:700;fill:var(--ink)}
+.chart .link{stroke:var(--mu);stroke-dasharray:2 2}
+.chart .soon{fill:var(--pn2)}
+.chart .ahead{stroke:var(--ink);stroke-width:2;stroke-dasharray:4 4}
+.chart .bracket{fill:none;stroke:var(--ink);stroke-width:1.5}
+.chart .tick2{stroke:var(--ink);stroke-width:2}
+.chart .annot.step{font-weight:600}
+.chart-act{margin-top:12px}
+.bullets{display:grid;gap:12px}
+.bullet{display:grid;grid-template-columns:minmax(110px,30%) minmax(0,1fr) auto;gap:4px 14px;align-items:center;font-size:14px;font-weight:600}
+.bullet .trk{position:relative;height:18px;background:var(--bin)}
+.bullet .trk b{position:absolute;inset:4px auto 4px 0;width:var(--w);background:var(--bar)}
+.bullet .trk i{position:absolute;top:-4px;bottom:-4px;left:var(--at);border-left:3px solid var(--ink)}
+.cal{display:flex;flex-wrap:wrap;gap:3px}
+.cal i{display:grid;place-items:center;width:18px;height:18px;border:1.5px solid var(--ln);background:var(--pn);font:700 12px/1 var(--f-mono);font-style:normal}
+.cal .on{background:var(--hi);border-color:var(--hi);color:var(--pn)}
+/* Pictograms (kit 07) */
+.iso{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end}
+.iso>svg{width:30px;height:30px}
+.iso .box-rest{fill:none;stroke:var(--ln);stroke-dasharray:2 2}
+.iso .box{fill:var(--y);stroke:var(--on-y);stroke-width:1.6;stroke-linejoin:round}
+.iso .box-l,.belt .box-l{fill:none;stroke:var(--on-y);stroke-width:1.2}
+.iso .pop{animation:drop .5s var(--ease-pop) both;animation-delay:calc(var(--i) * 55ms)}
+.chance{display:grid;grid-template-columns:repeat(10,18px);gap:4px}
+.chance i{width:18px;height:18px;border:1.5px solid var(--ln);background:var(--pn)}
+.chance-box{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.chance-box p{margin:0;max-width:20em;font-weight:600}
+.chance i.on{background:var(--hi);border-color:var(--hi)}
+.gauge .t-strong{font:700 12px var(--f-body);fill:var(--ink)}
+.gauge .g-tank{fill:var(--bin);stroke:var(--pl);stroke-width:2}
+.gauge .g-fill{fill:var(--bar)} .gauge .HIGH{fill:var(--hi)} .gauge .MEDIUM{fill:var(--me)} .gauge .LOW{fill:var(--lo)} /* the class the API returned */
+.gauge .need{stroke:var(--hi);stroke-width:2;stroke-dasharray:6 4}
+.gauge .lead{fill:none;stroke:var(--ink)} .gauge .g-base{fill:var(--solid)}
+.gauge .rop,.balance .rop{fill:var(--y);stroke:var(--on-y);stroke-width:1.5}
+.road .t-strong{font:700 12.5px var(--f-body);fill:var(--ink)}
+.road .t-bad{fill:var(--hi-t)}
+.road .asphalt{fill:var(--asphalt);stroke:var(--ln);stroke-width:1}
+.road .lane{stroke:var(--y);stroke-width:2;stroke-dasharray:10 8}
+.road .stock{fill:var(--lo)}
+.road .gap{stroke:var(--hi);stroke-width:1.5}
+.road .truck{transition:transform 1.2s var(--ease)}
+.road .truck-body{fill:var(--y);stroke:var(--on-y);stroke-width:1.8}
+.road .truck-w{fill:var(--on-y);stroke:var(--pn);stroke-width:1.5}
+.hlr{stroke:var(--hi);stroke-width:1.6}
+.matrix{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px}
+.matrix .hx,.matrix .hy{display:flex;flex-direction:column;justify-content:center;font:700 11px var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--mu);padding:4px}
+.matrix .hx{align-items:flex-start;text-align:left}
+.matrix .hx b,.matrix .hy b{font:800 22px/1 var(--f-display);color:var(--ink);letter-spacing:0}
+.matrix .hy{flex-direction:row;align-items:center;gap:8px;padding-right:10px}
+.mcell{all:unset;cursor:pointer;position:relative;min-height:104px;padding:10px 12px;border:1.5px solid var(--ln);background:color-mix(in srgb,var(--mx-c) var(--a,0%),var(--pn));color:var(--ink);display:flex;flex-direction:column;justify-content:space-between;gap:6px;
+  transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform var(--t-mid) var(--ease),border-color var(--t-fast),box-shadow var(--t-fast)}
+.mcell.dark{color:var(--mx-on)}
+.mcell:hover{border-color:var(--ink);box-shadow:3px 3px 0 var(--shadow)}
+.mcell:focus-visible{outline:3px solid var(--y)}
+.mcell[aria-pressed="true"]{border:2px solid var(--y);box-shadow:3px 3px 0 var(--y)}
+.mcell .k{font:700 11px var(--f-mono);letter-spacing:.08em;opacity:.86}
+.mcell .cnt{font:800 38px/1 var(--f-display)}
+.mcell .pol{font-size:12px;line-height:1.3;opacity:.9}
+.mcell.zero{background:repeating-linear-gradient(-45deg,transparent 0 6px,var(--ln2) 6px 8px);color:var(--mu)}
+.mcell.zero .k,.mcell.zero .pol{opacity:1} /* the hatch runs behind this text */
+.funnel{display:grid;gap:6px}
+.fstep{display:grid;grid-template-columns:minmax(150px,1fr) 2.2fr 6em;gap:12px;align-items:center}
+.fstep .nm{font-size:13.5px;font-weight:600;line-height:1.25}
+.fstep .nm small{display:block;color:var(--mu);font-weight:500}
+.fstep .bar{height:26px;display:flex;justify-content:center}
+.fstep .bar b{display:block;height:100%;width:var(--w);background:var(--bar);clip-path:polygon(0 0,100% 0,calc(100% - var(--tw,6px)) 100%,var(--tw,6px) 100%)}
+.fstep:last-child .bar b{background:var(--y);box-shadow:inset 0 0 0 2px var(--on-y)}
+.fstep .v{font:700 13px var(--f-mono);text-align:right}
+.fstep .cut{font:600 11px var(--f-mono);color:var(--hi-t);display:block}
+.belt .track{fill:var(--pl)}
+.belt .roller{fill:var(--pn);stroke:var(--ink);stroke-width:1.5}
+.belt .stn{fill:var(--pn);stroke:var(--ink);stroke-width:2}
+.belt .chute{fill:var(--pn);stroke:var(--ink);stroke-width:1.5}
+.belt .stn-n{font:800 22px var(--f-display);fill:var(--ink)}
+.belt .stn-t{font:700 12.5px var(--f-body);fill:var(--ink)}
+.belt .stn-v{font:600 11px var(--f-mono);fill:var(--mu)}
+.belt .parcel{fill:var(--y);stroke:var(--on-y);stroke-width:1.8}
+.belt .mover{animation:ride 7s var(--ease) 2 both}
+button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));position:relative;transition:transform var(--t-mid) var(--ease)}
+.bin .tip{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);padding:6px 9px;background:var(--y);color:var(--on-y);font:600 12px/1.35 var(--f-body);text-align:left;width:max-content;max-width:180px;display:none;pointer-events:none;z-index:5}
+.bin .tip span{display:block}
+.bin:hover .tip,.bin:focus-visible .tip{display:block}
+.balance .t-strong{font:800 20px var(--f-display);fill:var(--ink)}
+.balance .post,.balance .beam{fill:none;stroke:var(--ink);stroke-width:3.5}
+.balance .cord{fill:none;stroke:var(--mu)}
+.balance{max-width:380px;margin:0 auto}
+.balance .beam{transition:transform 1s var(--ease-pop);transform-origin:180px 40px}
+.balance .pan-g{transition:transform 1s var(--ease-pop)}
+.balance .pan{fill:var(--bin);stroke:var(--ink);stroke-width:2}
+.balance .over{fill:var(--bar)} .balance .under{stroke:var(--bar);stroke-width:1.5}
+@media (max-width:760px){
+  .hbar{grid-template-columns:1fr 3.6em}
+  .hbar .trk{grid-column:1/-1;grid-row:2}
+  .fstep{grid-template-columns:1fr 5.5em}
+  .fstep .bar{grid-column:1/-1;grid-row:2}
+  .matrix .hy{flex-direction:column;align-items:flex-start;gap:2px;width:56px;padding:0}
+  .mcell{padding:8px 6px}
+  .mcell .pol{font-size:11px;overflow-wrap:normal;hyphens:auto}
+  .bullet{grid-template-columns:1fr auto}
+  .bullet .trk{grid-column:1/-1;grid-row:2}
+}
+@media (prefers-reduced-motion:reduce){.mcell,button.bin{transform:none!important}}
+}
+
+/* v1 */
 /* analysis.js builds these six names; they point at the fixed feature-group colours. */
 :root { --g1: var(--c-base); --g2: var(--c-g1); --g3: var(--c-g2); --g4: var(--c-g3); --g5: var(--c-g4); --g6: var(--bar); }
+:where(body:not(.kit)) {
 .chartbox { margin: var(--s4) 0 0; }
 .chart { width: 100%; height: auto; max-height: 260px; display: block; }
 .chart .grid { stroke: var(--ln); stroke-width: 1; }
@@ -75,4 +255,5 @@
 .imp .abar-label small.lbl-id { display: block; margin-left: 0; }
 @media (min-width: 761px) {
   .imp .abar { grid-template-columns: 40% minmax(0, 1fr) 5em; }
+}
 }

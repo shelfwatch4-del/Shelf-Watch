@@ -186,6 +186,7 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 - Ranges and uncertainty are **hatched** (SVG `<pattern>`), never gradients. "Lowers" or "worse" uses hatching plus direction, so colour is never the only signal.
 - When an axis does not start at zero, a note says so under the chart ("Axis starts at 880 units, not zero").
 - **Scanner readout**: a dashed vertical rule follows the pointer and snaps to the nearest point. A yellow **price-tag** tooltip (notched, with a punched hole) shows the value. Left/right arrow keys move it when the chart has focus.
+- **Narrow charts**: below 520 px of chart width, row charts put the label above its row; the diverging rows stack below 660 px of their own width.
 - **Draw-in**, once on reveal: lines stroke in (1.1 s), bars grow with a 35 ms stagger capped at 600 ms total, labels fade in last. Under reduced motion, everything appears at once.
 - **Size**: render in CSS pixels at the container width (ResizeObserver, debounced), so text stays 11–12 px. Never scale a fixed viewBox up or down by more than 15%.
 - **Accessibility**: `role="img"` plus an `aria-label` summary sentence, and a "Show as table" toggle that swaps the chart for a ledger table of the same data.
@@ -216,7 +217,7 @@ Each pictogram answers one question in one glance. All are built from data with 
 |---|---|---|---|---|
 | 8.1 | **Cartons (isotype)** | How much is that? | forecast units; 1 carton = a round unit (100 if forecast ≥ 300, else 10), partial carton clipped | Predict result, Home pick list (small) |
 | 8.2 | **Chance grid** (20 squares) | How likely is a stockout? | `stockout_probability` rounded to the nearest 1/20; sentence "About k in 20 weeks like this one would run out" | Predict result |
-| 8.3 | **Bin gauge** | Where is stock against the rule? | on_hand, forecast_lead_time, reorder_point; direct labels; the stamp next to it | Predict, Inventory drawer |
+| 8.3 | **Bin gauge** | Where is stock against the rule? | on_hand, forecast_lead_time, reorder_point and the **risk class from the API**, which alone decides the fill (the component never works it out); direct labels; the stamp next to it | Predict, Inventory drawer |
 | 8.4 | **Lead-time road** | Will it last until the delivery? | days of cover vs lead time in days; green stock bar, hatched red gap, a truck that drives to the delivery day | Predict |
 | 8.5 | **ABC × XYZ matrix** | Which policy group is this product in? | counts per cell; cell tint by count; generic policy hint per cell labelled "common practice"; click = filter | Intelligence (hero), Home (small, optional) |
 | 8.6 | **Balance scale** | Does the model over- or under-forecast? | over and under units (solid and hatched steel, not risk colours); the heavier side goes down (max 10°); the sentence "Under-forecasting leads to stockouts." | Analysis 4 |
@@ -375,14 +376,14 @@ dashboard/
   js/ui.js                  Shelf.ui: card, stat, statStrip, callout, guide, spec, risk, stamp, cls, xyz, pattern,
                             lifecycle, group, orderStatus, httpChip, gain, flag, barcode, button, segmented, slider,
                             filterChips, ledger(table spec), drawer, toast, state(loading|empty|error)
-  js/charts.js              Shelf.charts: niceTicks, scales, frame, line, band, pin, scanner, hbars, diverging,
-                            lollipop, waterfall, beeswarm, columns, bullet, replay, asTable toggle, resize redraw
+  js/charts.js              Shelf.charts: scales, hatch, frame (resize redraw), scanner, asTable toggle, forecast, hbars, diverging,
+                            lollipop, waterfall, beeswarm, columns, bullet, replay, calendar (niceTicks: js/common.js)
   js/pictograms.js          Shelf.pict: cartons, chanceGrid, binGauge, leadRoad, abcXyzMatrix, balance, funnel,
-                            conveyor, routeMap, shelfBin
+                            conveyor, shelfBin (route map: js/common.js, class glyphs: js/ui.js)
   js/common.js, api.js, labels.js, <page>.js   existing; pages call the kits above
 ```
 - Every DOM string from the API goes through `textContent` (the kit's `H()`/`S()` helpers do this). No `innerHTML` with data.
-- **Opting in**: the kit rules in `components.css` apply only on a page with `<body class="kit">`; the rules carried over from v1 apply only without it. Both gates use `:where()`, which adds no specificity, so a rule for the same class in `charts.css` or `pages.css` wins over the kit: check for those when a page opts in. The v1 set goes when the last page has moved.
+- **Opting in**: the kit rules in `components.css` and `charts.css` apply only on a page with `<body class="kit">`; the rules carried over from v1 apply only without it. Both gates use `:where()`, which adds no specificity, so a rule for the same class in `pages.css` wins over the kit: check for those when a page opts in. The v1 set goes when the last page has moved.
 - `data-test="…"` hooks on everything a smoke test touches, so tests do not depend on class names.
 - **Budget** (CR-005): a hard cap of **400 KB uncompressed and 120 KB gzip**, counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. If the cap is reached, raise it through a change request; do not cut features.
 

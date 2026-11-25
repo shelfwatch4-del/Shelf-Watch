@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Charts and pictograms smoke test | Shelfwatch</title>
+<script>
+/* Same theme start as the pages, so the gallery can be looked at in both. */
+(function(){var t;try{t=localStorage.getItem('shelfwatch-theme')}catch(e){}
+if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
+document.documentElement.dataset.theme=t})();
+</script>
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/components.css">
+<link rel="stylesheet" href="../css/charts.css">
+<link rel="stylesheet" href="../css/pages.css">
+<style>.pass{color:var(--lo-t)}.fail{color:var(--hi-t);font-weight:700}.box{min-width:0;padding:18px;border:1px solid var(--ln);background:var(--pn)}iframe{width:390px;height:700px;border:0;display:block;max-width:100%}</style>
+</head>
+<body class="kit">
+<main class="wrap" style="padding-top:24px">
+<h1 data-test="verdict">Running...</h1>
+<ol data-test="results" style="font-size:13px"></ol>
+<h2>Gallery</h2>
+<div class="cols c-6-6" data-test="gallery"></div>
+<div data-test="stage"></div>
+</main>
+<script>
+// Motion asks matchMedia when it runs, so the answer can be changed during the test.
+var media = { reduce: true };
+window.matchMedia = function (q) { return { matches: /reduced-motion/.test(q) ? media.reduce : /pointer/.test(q) }; };
+var pageErrors = [];
+window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.message)) pageErrors.push(e.message); });
+</script>
+<script src="../config.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/motion.js"></script>
+<script src="../js/labels.js"></script>
+<script src="../js/common.js"></script>
+<script src="../js/ui.js"></script>
+<script src="../js/charts.js"></script>
+<script src="../js/pictograms.js"></script>
+<script>
+(function () {
+  "use strict";
+  // Selector for a data-test hook. The kit is only ever selected through these, never by class, id or tag.
+  function T(name) { return '[data-test="' + name + '"]'; }
+  var C = window.Shelf.charts, P = window.Shelf.pict, bad = 0, n = 0;
+  var results = document.querySelector(T("results")), gallery = document.querySelector(T("gallery")), stage = document.querySelector(T("stage"));
+  var framed = window !== window.parent; // the phone checks load this page again in a 390 px frame
+  function check(name, ok, detail) {
+    n++; if (!ok) bad++;
+    var li = document.createElement("li");
+    li.className = ok ? "pass" : "fail";
+    li.dataset.test = "result"; li.dataset.result = ok ? "pass" : "fail";
+    li.textContent = (ok ? "PASS " : "FAIL ") + name + (ok || detail === undefined ? "" : " (" + detail + ")");
+    results.appendChild(li);
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function until(fn, ms) {
+    for (var t = 0; t < (ms || 4000); t += 50) { try { if (fn()) return true; } catch (e) { /* not ready */ } await sleep(50); }
+    return false;
+  }
+  function all(root, name) { return Array.prototype.slice.call(root.querySelectorAll(T(name))); }
+  function one(root, name) { return root.matches(T(name)) ? root : root.querySelector(T(name)); }
+  function text(el) { return el.textContent.replace(/\s+/g, " ").trim(); }
+  function key(el, k) { var e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }); el.dispatchEvent(e); return e; }
+  function css(el) { el.getAnimations().forEach(function (a) { if (a instanceof CSSTransition) a.finish(); }); return getComputedStyle(el); }
+  function num(el, a) { return parseFloat(el.getAttribute(a)); }
+  // The colour a token has now, and one check in both themes.
+  function token(name) { var p = document.createElement("i"); p.style.color = "var(" + name + ")"; document.body.appendChild(p); var c = css(p).color; p.remove(); return c; }
+  function themes(fn) {
+    var was = document.documentElement.dataset.theme, ok = ["light", "dark"].every(function (t) { document.documentElement.dataset.theme = t; return fn(); });
+    document.documentElement.dataset.theme = was;
+    return ok;
+  }
+  function show(name, node) {
+    var box = document.createElement("div"), h = document.createElement("h3");
+    box.className = "box"; box.dataset.name = name; h.textContent = name; h.style.marginBottom = "10px";
+    box.append(h, node);
+    gallery.appendChild(box);
+    all(box, "chart").forEach(function (c) { if (c.redraw) c.redraw(); });
+    return node;
+  }
+  function staged(node) { stage.replaceChildren(node); all(stage, "chart").forEach(function (c) { if (c.redraw) c.redraw(); }); return node; }
+
+  // Invented test data: not kit numbers and not real products.
+  var WEEKS = ["1 May", "8 May", "15 May", "22 May", "29 May", "5 Jun"].map(function (l, i) { return { label: l, value: [300, 420, null, 250, 610, 380][i] }; });
+  var NEXT = { label: "12 Jun", value: 455, lo: 210, hi: 700 };
+  var IMP = [
+    { label: "Alpha", sub: "feat_a", value: 41.5, group: "base", key: "in" }, { label: "Beta", sub: "feat_b", value: 22.25, group: "g3", notServed: true, key: "out" },
+    { label: "<img src=x onerror=window.hacked=1>", sub: "feat_c", value: 7, group: "zzz", key: "in" }
+  ];
+  var ABL = [
+    { label: "Set one", sub: "s1", delta: -2.4, value: 31.2, gain: "yes", served: true }, { label: "Set two", delta: 0, value: 33.6, gain: "reference" },
+    { label: "Set three", delta: 0.75, value: 34.35, gain: "worse" }
+  ];
+  var MODELS = [{ label: "model_c", value: 63.9 }, { label: "model_a", value: 31.3, role: "served" }, { label: "naive_4", value: 31.7, role: "baseline" }, { label: "model_b", value: 35 }];
+  var STEPS = [{ label: "First feature", value: -40, title: "feat_a" }, { label: "Second feature", value: 12.5 }, { label: "Third feature", value: -3 }];
+  var REPLAY = [10, 8, 5, 0, 0, 9, 6].map(function (v, i) { return { label: "w" + (i + 1), onHand: v, order: i === 2 ? 9 : 0, arrived: i === 5 ? 9 : 0, unmet: i === 3 ? 4 : i === 4 ? 2 : 0 }; });
+
+  function gallerySet() {
+    return {
+      forecast: show("forecast", C.forecast({ points: WEEKS, next: NEXT, aria: "Weekly units and the forecast" })),
+      hbars: show("hbars", C.hbars({ rows: IMP, unit: "%", decimals: 1, scaleLabel: "Share", legend: [{ key: "in", label: "In the set" }, { key: "out", label: "Not in the set" }], aria: "Importance bars" })),
+      diverging: show("diverging", C.diverging({ rows: ABL, unit: "pts", valueUnit: "%", heads: ["Feature set", "Val WAPE", "Meaningful gain?"], aria: "Ablation rows" })),
+      lollipop: show("lollipop", C.lollipop({ rows: MODELS, unit: "%", aria: "Models by error" })),
+      waterfall: show("waterfall", C.waterfall({ base: 700, steps: STEPS, output: 669.5, aria: "From base to output" })),
+      beeswarm: show("beeswarm", C.beeswarm({ rows: [20, 20.1, 20.1, 21, 22].map(function (v, i) { return { group: "cand_a", value: v, best: i === 0 }; }).concat([{ group: "cand_b", value: 23 }]), unit: "%", aria: "Trials per candidate" })),
+      columns: show("columns", C.columns({ rows: [{ label: "w1", value: 30, bias: 5 }, { label: "w2", value: null, bias: null }, { label: "w3", value: 45, bias: -8 }], unit: "%", noneText: "closed", aria: "Error per week" })),
+      bullet: show("bullet", C.bullet({ rows: [{ label: "Validation", value: 84, text: "84% · within target" }, { label: "Test", value: 71, text: "71% · below target" }], target: 80, max: 100, unit: "%", aria: "Coverage" })),
+      replay: show("replay", C.replay({ rows: REPLAY, aria: "Stock replay" })),
+      calendar: show("calendar", C.calendar({ rows: REPLAY.map(function (r) { return { label: r.label, on: r.unmet > 0 }; }), aria: "Two stockout weeks of seven" })),
+      cartons: show("cartons", P.cartons(902)),
+      chance: show("chance grid", P.chanceGrid(0.18)),
+      gauge: show("bin gauge", P.binGauge({ onHand: 120, needed: 300, reorderPoint: 410, risk: "HIGH" })),
+      road: show("lead-time road", P.leadRoad({ daysCover: 4, leadDays: 14 })),
+      matrix: show("matrix", P.abcXyzMatrix({ counts: { AX: 3, AY: 11, BZ: 1 }, onSelect: function (k) { picked.push(k); } })),
+      balance: show("balance", P.balance({ over: 500, under: 900 })),
+      funnel: show("funnel", P.funnel([{ label: "Raw", value: 10000 }, { label: "Cleaned", value: 8100 }, { label: "Used", sub: "rows", value: 400 }])),
+      conveyor: show("conveyor", P.conveyor([{ title: "Choose product", value: "T85099B" }, { title: "Build features", value: "16 values" }, { title: "Run the model", value: "0.8 part one + 0.2 part two" }, { title: "Apply the risk rule", value: "High, order now" }])),
+      bin: show("shelf bin", (function () { var b = P.shelfBin("T100"); b.paint({ risk: "MEDIUM", fill: 55, need: 30, reorder: 160, title: "T100: covers 3 weeks", tip: ["T100 Test mug", "Covers 3 weeks"], mine: true }); return b; })())
+    };
+  }
+  var picked = [], G;
+
+  /* ---------- phone: this page again, 390 px wide ---------- */
+
+  if (framed) { G = gallerySet(); window.ready = true; return; }
+
+  // No element of a chart may stick out of its box, on any side.
+  function inside(where, d, w) {
+    Array.prototype.forEach.call(d.querySelector(T("gallery")).children, function (box) {
+      var edge = box.getBoundingClientRect(), wide = [];
+      Array.prototype.forEach.call(box.querySelectorAll("*"), function (e) {
+        var r = e.getBoundingClientRect();
+        if (r.width && r.height && !e.closest(T("readout")) && (r.right > edge.right + 0.5 || r.left < edge.left - 0.5 || r.bottom > edge.bottom + 0.5 || r.top < edge.top - 0.5)) wide.push(e.tagName + " " + (e.textContent || "").slice(0, 24) + " " + Math.round(r.left - edge.left) + ".." + Math.round(r.right - edge.left) + " of " + Math.round(edge.width) + ", " + Math.round(r.top - edge.top) + ".." + Math.round(r.bottom - edge.top) + " of " + Math.round(edge.height));
+      });
+      check(where + ": nothing is wider than its container: " + box.dataset.name, !wide.length, wide.slice(0, 3).join("; "));
+    });
+  }
+
+  async function phone() {
+    var f = document.createElement("iframe");
+    f.src = location.href.split("#")[0];
+    stage.replaceChildren(f);
+    var up = await until(function () { return f.contentWindow.ready; }, 8000);
+    check("phone: the gallery loads at 390 px", up);
+    if (!up) return;
+    var d = f.contentDocument, w = f.contentWindow;
+    Array.prototype.forEach.call(d.querySelectorAll(T("chart")), function (c) { if (c.redraw) c.redraw(); });
+    check("phone: no horizontal scroll", d.documentElement.scrollWidth <= 390, d.documentElement.scrollWidth);
+    inside("phone", d, w);
+    var small = [];
+    Array.prototype.forEach.call(d.querySelectorAll("svg text"), function (t) { var r = t.getBoundingClientRect(); if (r.height && r.height < 10) small.push(t.textContent + " " + r.height.toFixed(1)); });
+    var clash = [];
+    Array.prototype.forEach.call(d.querySelectorAll("svg"), function (s) {
+      var t = Array.prototype.map.call(s.querySelectorAll("text"), function (e) { return [e.textContent, e.getBoundingClientRect()]; });
+      t.forEach(function (a, i) { t.slice(i + 1).forEach(function (b) { if (Math.min(a[1].right, b[1].right) - Math.max(a[1].left, b[1].left) > 1 && Math.min(a[1].bottom, b[1].bottom) - Math.max(a[1].top, b[1].top) > 5) clash.push(a[0] + " / " + b[0]); }); });
+    });
+    check("phone: no two labels of a chart overlap", !clash.length, clash.slice(0, 4).join("; "));
+    var broken = all(d, "cell").filter(function (c) { return c.scrollWidth > c.clientWidth + 1; });
+    check("phone: matrix hints fit their cell", all(d, "cell").length === 9 && !broken.length, broken.length);
+    check("phone: chart text keeps its size", !small.length, small.slice(0, 3).join("; "));
+    f.remove();
+  }
+
+  /* ---------- every chart and pictogram ---------- */
+
+  function basics() {
+    var svgCharts = ["forecast", "lollipop", "waterfall", "beeswarm", "columns", "replay", "gauge", "road", "balance", "conveyor"];
+    svgCharts.forEach(function (k) {
+      var host = one(G[k], "chart"), svg = one(G[k], "chart-svg");
+      check(k + ": has an SVG drawn at its own width", !!svg && host.contains(svg) && num(svg, "viewBox".toString()) === 0 && Math.abs(svg.viewBox.baseVal.width - host.clientWidth) <= 1, svg && svg.viewBox.baseVal.width + " vs " + host.clientWidth);
+    });
+    Object.keys(G).forEach(function (k) {
+      if (k === "matrix" || k === "bin") return; // these are controls: checked below
+      var img = G[k].matches('[role="img"]') ? G[k] : G[k].querySelector('[role="img"]');
+      check(k + ": role=img with an aria-label sentence", !!img && img.getAttribute("aria-label").length > 7, img && img.getAttribute("aria-label"));
+    });
+    check("API text is text", !window.hacked && !document.querySelector("main img") && text(G.hbars).indexOf("<img src=x") >= 0);
+  }
+
+  /* ---------- colours: DESIGN.md section 11 ---------- */
+
+  function colours() {
+    function fills(root, name) { return all(root, name).map(function (e) { return css(e).fill; }); }
+    function every(list, want) { return list.length > 0 && list.every(function (f) { return f === want; }); }
+    check("colours: data marks use --bar in both themes, without a redraw", themes(function () {
+      var bar = token("--bar");
+      return every(fills(G.columns, "col"), bar) && every(fills(G.beeswarm, "dot"), bar) && all(G.diverging, "bar").some(function (b) { return css(b).backgroundColor === bar; }) && all(G.bullet, "bar").every(function (b) { return css(b).backgroundColor === bar; });
+    }));
+    check("colours: waterfall base --solid, output yellow, raises --bar, lowers hatched", themes(function () {
+      function f(kind) { return all(G.waterfall, "wf-bar").filter(function (b) { return b.dataset.kind === kind; }).map(function (b) { return css(b).fill; }); }
+      return every(f("base"), token("--solid")) && every(f("out"), token("--y")) && every(f("up"), token("--bar")) && f("down").length === 2 && f("down").every(function (x) { return /hatch-/.test(x); });
+    }));
+    check("colours: served is yellow, best baseline steel, others grey", themes(function () {
+      return fills(G.lollipop, "dot").join() === [token("--y"), token("--bar"), token("--mu"), token("--mu")].join();
+    }));
+    check("colours: a group colour only for a known group, hatched when not served", themes(function () {
+      var b = all(G.hbars, "bar").map(function (x) { return css(x); });
+      return b[0].backgroundColor === token("--c-base") && b[1].backgroundImage.indexOf(token("--c-g3")) >= 0 && b[2].backgroundColor === token("--bar");
+    }));
+    check("colours: the base bar and bars differ from the panel in both themes", themes(function () {
+      return [token("--bar"), token("--y")].every(function (c) { return c !== token("--pn"); }) && css(all(G.waterfall, "wf-bar")[0]).stroke === token("--solid-edge");
+    }));
+    // Risk colours appear only where DESIGN.md names them.
+    var allowed = ["diverging", "replay", "calendar", "chance", "gauge", "road", "funnel", "bin"];
+    check("colours: no risk colour outside stockout, unmet demand, worse and the risk class", themes(function () {
+      var risk = ["--hi", "--me", "--lo", "--hi-t", "--me-t", "--lo-t"].map(token);
+      return Object.keys(G).every(function (k) {
+        return allowed.indexOf(k) >= 0 || Array.prototype.every.call(G[k].querySelectorAll('svg *,i,b,span'), function (e) {
+          var c = css(e);
+          return e.closest(T("badge")) || [c.fill, c.stroke, c.backgroundColor].every(function (x) { return risk.indexOf(x) < 0; });
+        });
+      });
+    }));
+    var groups = function () { return ["--c-base", "--c-g1", "--c-g2", "--c-g3", "--c-g4"].map(token); };
+    check("colours: no group colour outside the importance bars", themes(function () {
+      var g = groups();
+      return Object.keys(G).every(function (k) { return k === "hbars" || Array.prototype.every.call(G[k].querySelectorAll("*"), function (e) { var c = css(e); return g.indexOf(c.fill) < 0 && g.indexOf(c.backgroundColor) < 0; }); });
+    }));
+  }
+
+  /* ---------- one by one ---------- */
+
+  function charts() {
+    var fc = G.forecast, tag = one(fc, "readout");
+    fc.focus();
+    key(fc, "ArrowRight");
+    var a = text(tag);
+    var e = key(fc, "ArrowRight");
+    check("scanner: ArrowRight changes the readout", a === "300 units · week of 1 May" && text(tag) === "420 units · week of 8 May" && e.defaultPrevented, a + " / " + text(tag));
+    key(fc, "ArrowRight");
+    check("scanner: a missing week is skipped", text(tag) === "250 units · week of 22 May", text(tag));
+    for (var i = 0; i < 9; i++) key(fc, "ArrowRight");
+    check("scanner: it stops at the forecast", text(tag) === "455 units · forecast, 12 Jun", text(tag));
+    key(fc, "ArrowLeft");
+    check("scanner: ArrowLeft goes back, other keys are left alone", text(tag) === "380 units · week of 5 Jun" && !key(fc, "a").defaultPrevented, text(tag));
+    var seen = tag.getBoundingClientRect(), box = fc.getBoundingClientRect();
+    check("scanner: the readout stays inside the chart", seen.left >= box.left - 1 && seen.right <= box.right + 1, seen.right + " " + box.right);
+    fc.redraw();
+    key(fc, "ArrowLeft");
+    check("scanner: it still works after a redraw", text(tag) === "610 units · week of 29 May" && all(fc, "readout").length === 1, text(tag));
+    fc.dispatchEvent(new Event("blur"));
+    check("scanner: it goes away on blur", css(tag).opacity === "0", css(tag).opacity);
+    check("forecast: pin and hatched range", !!one(fc, "pin") && /hatch-y/.test(one(fc, "band").getAttribute("fill")));
+    var noRange = staged(C.forecast({ points: WEEKS, next: { label: "x", value: 5, lo: null, hi: null }, aria: "no range here" }));
+    check("forecast: no range when the API has none", !!one(noRange, "pin") && !one(noRange, "band"));
+    var noNext = staged(C.forecast({ points: [], next: { label: "x", value: null }, aria: "nothing at all" }));
+    check("forecast: no data draws an empty frame", !!one(noNext, "chart-svg") && !one(noNext, "pin"));
+
+    function tie(served, base, more) { return !!one(staged(C.lollipop({ rows: [{ label: "s", value: served, role: "served" }, { label: "b", value: base, role: "baseline" }].concat(more || []), unit: "%", aria: "tie test chart" })), "tie"); }
+    check("lollipop: tie bracket only when the gap is under 0.5", tie(40, 40.4) && tie(40.49, 40) && !tie(40, 40.5) && !tie(40.6, 40) && tie(40, 40));
+    check("lollipop: 0.5 exactly is not a tie, whatever the rounding", !tie(48.1, 48.6) && 2.3 - 1.8 < 0.5 && !tie(1.8, 2.3));
+    check("lollipop: no bracket without both models", !one(staged(C.lollipop({ rows: [{ label: "s", value: 1, role: "served" }, { label: "o", value: 1.1 }], aria: "one of the two" })), "tie"));
+    check("lollipop: the tie and the cut axis are said in words", /Axis starts at 30%, not zero\. Tied: 0\.4 apart/.test(text(one(G.lollipop, "chart-note"))), text(one(G.lollipop, "chart-note")));
+    check("lollipop: sorted, best first", all(G.lollipop, "dot").map(function (d) { return num(d, "cx"); }).every(function (x, i, l) { return !i || x >= l[i - 1]; }));
+    check("lollipop: no rows and one row draw", !!one(staged(C.lollipop({ rows: [], aria: "empty scoreboard" })), "chart-svg") && all(staged(C.lollipop({ rows: [{ label: "a", value: 5 }], aria: "single model" })), "dot").length === 1);
+
+    var bars = all(G.waterfall, "wf-bar"), x = bars.map(function (b) { return [num(b, "x"), num(b, "x") + num(b, "width")]; });
+    check("waterfall: base, steps and output in order", bars.map(function (b) { return b.dataset.kind; }).join() === "base,down,up,down,out");
+    check("waterfall: each step starts where the last one ended", Math.abs(x[0][1] - x[1][1]) < 0.01 && Math.abs(x[1][0] - x[2][0]) < 0.01 && Math.abs(x[2][1] - x[3][1]) < 0.01 && Math.abs(x[3][0] - x[4][1]) < 0.01, JSON.stringify(x));
+    check("waterfall: real minus signs and the axis note", /−40\.0/.test(text(G.waterfall)) && /\+12\.5/.test(text(G.waterfall)) && /Axis starts at \d+ units, not zero\./.test(text(G.waterfall)), text(G.waterfall).slice(-60));
+    check("waterfall: steps of zero and negative outputs draw", all(staged(C.waterfall({ base: 5, steps: [{ label: "a", value: 0 }, { label: "b", value: -9 }], output: -4, aria: "below zero here" })), "wf-bar").every(function (b) { return num(b, "width") >= 2 && isFinite(num(b, "x")); }));
+
+    var hb = all(G.hbars, "bar").map(function (b) { return parseFloat(b.style.getPropertyValue("--w")); });
+    check("hbars: lengths share one scale", Math.abs(hb[0] / hb[2] - 41.5 / 7) < 0.02 && hb[0] <= 100, hb.join());
+    check("hbars: words for not served", /Not in served set/.test(text(all(G.hbars, "hbar")[1])));
+    var chips = all(G.hbars, "chip"), rows = all(G.hbars, "hbar");
+    chips[1].click();
+    check("hbars: a legend chip dims the others to 32%", css(rows[0]).opacity === "0.32" && css(rows[1]).opacity === "1", css(rows[0]).opacity);
+    chips[0].click();
+    check("hbars: one chip at a time", chips[0].getAttribute("aria-pressed") === "true" && chips[1].getAttribute("aria-pressed") === "false" && css(rows[1]).opacity === "0.32");
+    chips[0].click();
+    check("hbars: a second press clears it", css(rows[1]).opacity === "1");
+
+    var inj = all(staged(C.hbars({ rows: [{ label: "x", value: 1, group: "base);background:red;--z:(1" }], aria: "injection test bar" })), "hbar")[0];
+    check("hbars: a group name cannot add styles", inj.style.background === "" && css(inj).backgroundColor !== "rgb(255, 0, 0)", inj.getAttribute("style"));
+
+    var dv = all(G.diverging, "div-row").map(text);
+    check("diverging: signed values, gain word and served flag", /Served/.test(dv[0]) && /−2\.40 pts/.test(dv[0]) && /Yes/.test(dv[0]) && /0\.00 pts/.test(dv[1]) && /Reference/.test(dv[1]) && /\+0\.75 pts/.test(dv[2]) && /Worse/.test(dv[2]), dv.join(" | "));
+    var dr = all(G.diverging, "bar").map(function (b) { return b.getBoundingClientRect(); });
+    check("diverging: better goes right, worse goes left", dr.length === 2 && dr[0].left > dr[1].left && Math.abs(dr[0].left - dr[1].right) < 3, JSON.stringify(dr.map(function (r) { return [r.left, r.right]; })));
+
+    check("beeswarm: one flagged best, no two dots on top of each other", all(G.beeswarm, "best").length === 1 && /Best 20\.0%/.test(text(G.beeswarm)) && (function () {
+      var d = all(G.beeswarm, "dot").concat(all(G.beeswarm, "best")).map(function (c) { return num(c, "cx").toFixed(1) + "," + num(c, "cy").toFixed(1); });
+      return d.length === 6 && d.every(function (p, i) { return d.indexOf(p) === i; });
+    })());
+    check("columns: a null week is an empty column that says so", all(G.columns, "col").length === 2 && all(G.columns, "col-none").length === 1 && /closed/.test(text(G.columns)));
+    var bias = all(G.columns, "bias");
+    check("columns: bias up is solid, bias down is hatched below the line", bias.length === 2 && !bias[0].getAttribute("fill") && /hatch-/.test(bias[1].getAttribute("fill")) && num(bias[1], "y") > num(bias[0], "y"));
+    check("columns: all zero draws", all(staged(C.columns({ rows: [{ label: "a", value: 0 }, { label: "b", value: 0 }], aria: "all zeros here" })), "col").every(function (c) { return num(c, "height") === 0; }));
+    check("bullet: the target line is at 80% and the words are the caller's", all(G.bullet, "target").every(function (t) { return t.style.getPropertyValue("--at") === "80.00%"; }) && /84% · within target/.test(text(G.bullet)) && /71% · below target/.test(text(G.bullet)));
+    check("replay: one order, two unmet columns, hatched", all(G.replay, "order").length === 1 && all(G.replay, "unmet").length === 2 && /hatch-r/.test(all(G.replay, "unmet")[0].getAttribute("fill")));
+    key(G.replay, "ArrowLeft");
+    check("replay: the readout names the week", /6 on hand · w7/.test(text(one(G.replay, "readout"))), text(one(G.replay, "readout")));
+    G.replay.dispatchEvent(new Event("blur"));
+    check("calendar: marked weeks are crossed, not only coloured", all(G.calendar, "week-on").length === 2 && all(G.calendar, "week-on").every(function (w) { return text(w) === "×" && /stockout/.test(w.title); }) && all(G.calendar, "week").length === 5);
+
+    var host = C.columns({ rows: [{ label: "w1", value: 30 }], aria: "table test chart" });
+    var block = staged(C.asTable(host, [{ week: "w1", v: 30 }, { week: "w2", v: 9 }], [{ key: "week", label: "Week", type: "name" }, { key: "v", label: "Error", type: "num", unit: "%" }], { noun: "weeks" }));
+    var btn = one(block, "as-table");
+    check("table: starts as a chart", text(btn) === "Show as table" && host.offsetHeight > 0 && !one(block, "ledger"));
+    btn.click();
+    check("table: the button swaps the chart for a ledger of the same data", text(btn) === "Show chart" && host.offsetHeight === 0 && all(block, "row").length === 2 && /30%/.test(text(all(block, "row")[0])));
+    btn.click();
+    check("table: and back", text(btn) === "Show as table" && host.offsetHeight > 0 && one(block, "ledger").offsetHeight === 0);
+
+    var box = document.createElement("div"), re = C.columns({ rows: [{ label: "w1", value: 30 }], aria: "redraw test chart" });
+    box.style.width = "300px"; box.appendChild(re); staged(box);
+    var before = one(re, "chart-svg").viewBox.baseVal.width;
+    box.style.width = "500px"; re.redraw();
+    check("frame: a redraw uses the new width and keeps one SVG", before === 300 && one(re, "chart-svg").viewBox.baseVal.width === 500 && all(re, "chart-svg").length === 1, before + " " + one(re, "chart-svg").viewBox.baseVal.width);
+    check("scales: linear and band", C.linear(0, 10, 100, 200)(5) === 150 && C.band(4, 0, 400).at(1) === 150 && C.band(4, 0, 400).step === 100 && isFinite(C.linear(3, 3, 0, 10)(3)));
+    stage.replaceChildren();
+  }
+
+  function pictograms() {
+    function boxes(u) { var c = P.cartons(u); return all(c, "carton").length + "+" + all(c, "carton-part").length; }
+    check("cartons(902): 9 full and 1 partial", boxes(902) === "9+1" && /902 units: 9 cartons of 100 and part of one/.test(G.cartons.getAttribute("aria-label")), boxes(902) + " " + G.cartons.getAttribute("aria-label"));
+    check("cartons: 100 from 300 units up, else 10", boxes(300) === "3+0" && boxes(299) === "29+1" && boxes(10) === "1+0" && boxes(0) === "0+0" && boxes(null) === "0+0", [300, 299, 10, 0, null].map(boxes).join());
+    check("cartons: many cartons end in words", all(P.cartons(9000), "carton").length === 40 && /\+ 50 more/.test(text(P.cartons(9000))));
+
+    var c18 = P.chanceGrid(0.18);
+    check("chanceGrid(0.18): 4 filled squares and \"About 4 in 20\"", all(c18, "chance-on").length === 4 && all(c18, "chance-off").length === 16 && /^About 4 in 20 weeks like this one would run out\.$/.test(c18.sentence) && text(one(c18, "chance-text")) === c18.sentence, c18.sentence);
+    check("chanceGrid: ends and unknown", all(P.chanceGrid(1), "chance-on").length === 20 && all(P.chanceGrid(0), "chance-on").length === 0 && /^Fewer than 1 in 20/.test(P.chanceGrid(0.01).sentence) && /not known/.test(P.chanceGrid(null).sentence) && all(P.chanceGrid(7), "chance-on").length === 20);
+
+    // The class comes from the API. Whatever the numbers say, the class passed in wins.
+    var cases = [["HIGH", "--hi"], ["MEDIUM", "--me"], ["LOW", "--lo"], [undefined, "--bar"], ["SEVERE", "--bar"], ["constructor", "--bar"]];
+    var positions = [[0, 300, 400], [350, 300, 400], [900, 300, 400]]; // below need, between, above the reorder point
+    var wrong = [];
+    cases.forEach(function (c) {
+      positions.forEach(function (p) {
+        var g = staged(P.binGauge({ onHand: p[0], needed: p[1], reorderPoint: p[2], risk: c[0] }));
+        if (!themes(function () { return css(one(g, "gauge-fill")).fill === token(c[1]); })) wrong.push(c[0] + " at " + p[0]);
+        var word = ["High risk.", "Medium risk.", "Low risk."][["HIGH", "MEDIUM", "LOW"].indexOf(c[0])];
+        if (word ? g.getAttribute("aria-label").indexOf(word) < 0 : /risk/.test(g.getAttribute("aria-label"))) wrong.push("words " + c[0]);
+      });
+    });
+    check("bin gauge: the class passed in wins over any position of the marks (18 cases, both themes)", !wrong.length, wrong.join());
+    var hi = num(one(staged(P.binGauge({ onHand: 900, needed: 300, reorderPoint: 400 })), "gauge-fill"), "height"), lo = num(one(staged(P.binGauge({ onHand: 100, needed: 300, reorderPoint: 400 })), "gauge-fill"), "height");
+    check("bin gauge: the numbers place the fill", hi > 150 && lo > 20 && lo < 60, hi + " " + lo);
+
+    check("road: stock, gap and the delivery in words", /Stock lasts about 4 days\. The delivery arrives on day 14\. 10 days with empty shelf\./.test(G.road.getAttribute("aria-label")), G.road.getAttribute("aria-label"));
+    var full = staged(P.leadRoad({ daysCover: 999, leadDays: 7 })), none = staged(P.leadRoad({ daysCover: 0, leadDays: 7 }));
+    check("road: enough stock has no gap, no stock is all gap", !one(full, "road-gap") && /until the delivery/.test(full.getAttribute("aria-label")) && num(one(none, "road-stock"), "width") === 0 && !!one(none, "road-gap"));
+    check("road: one day is singular, part of a day has a decimal", /about 1 day\./.test(P.leadRoad({ daysCover: 1, leadDays: 7 }).getAttribute("aria-label")) && /0\.5 days with empty/.test(P.leadRoad({ daysCover: 6.5, leadDays: 7 }).getAttribute("aria-label")));
+
+    var cells = all(G.matrix, "cell");
+    check("matrix: nine buttons with a full name", cells.length === 9 && cells[1].getAttribute("aria-label") === "AY: 11 products. Common practice: Review weekly." && /common practice/.test(text(G.matrix)), cells[1].getAttribute("aria-label"));
+    cells[1].click(); cells[8].click(); cells[8].click();
+    check("matrix: click selects, another moves it, a second click clears", picked.join("|") === "AY|CZ|" && picked[2] === null && cells.every(function (c) { return c.getAttribute("aria-pressed") === "false"; }), picked.join("|"));
+    G.matrix.set("AX");
+    check("matrix: set marks a cell without a callback", cells[0].getAttribute("aria-pressed") === "true" && picked.length === 3);
+    G.matrix.set(null);
+    check("matrix: more products, deeper tint; none is hatched", parseInt(cells[1].style.getPropertyValue("--a"), 10) > parseInt(cells[0].style.getPropertyValue("--a"), 10) && css(cells[8]).backgroundImage !== "none");
+    check("matrix: no products at all draws", all(P.abcXyzMatrix({ counts: {} }), "cell").length === 9);
+
+    function beam(o) { return one(staged(P.balance(o)), "beam").style.transform; }
+    check("balance: the heavier side goes down, 10 degrees at most", beam({ over: 1, under: 100000 }) === "rotate(10deg)" && beam({ over: 100000, under: 1 }) === "rotate(-10deg)" && beam({ over: 5, under: 5 }) === "rotate(0deg)" && beam({ over: 0, under: 0 }) === "rotate(0deg)");
+    check("balance: the stockout sentence", /Under-forecasting leads to stockouts\./.test(text(G.balance)) && /under-forecasts more/.test(one(G.balance, "chart").getAttribute("aria-label")));
+
+    var st = all(G.funnel, "funnel-step");
+    check("funnel: square-root widths and the cut per step", st.length === 3 && /--w: ?90\.0%/.test(st[1].querySelector("[style]").getAttribute("style")) && /−1,900/.test(text(st[1])) && /square-root/.test(text(G.funnel)), st[1].querySelector("[style]").getAttribute("style"));
+    check("funnel: no steps draws", !!one(P.funnel([]), "pict"));
+
+    var bin = G.bin;
+    check("shelf bin: class, marks clamped to the bin, label", bin.classList.contains("MEDIUM") && bin.style.getPropertyValue("--h") === "55%" && bin.style.getPropertyValue("--rp") === "100%" && bin.getAttribute("aria-label") === "T100: covers 3 weeks" && /your stock/.test(text(bin)));
+    bin.paint({ risk: "constructor", fill: null, need: -4, reorder: 10, title: "x" });
+    check("shelf bin: repaint, unknown class and bad numbers are safe", bin.className === "bin" && bin.style.getPropertyValue("--h") === "0%" && bin.style.getPropertyValue("--lt") === "0%");
+    bin.paint({ risk: "MEDIUM", fill: 55, need: 30, reorder: 60, title: "T100: covers 3 weeks", tip: ["T100 Test mug", "Covers 3 weeks"], mine: true });
+    stage.replaceChildren();
+  }
+
+  /* ---------- motion ---------- */
+
+  async function motion() {
+    check("reduced motion: nothing waits to be drawn in", !Array.prototype.some.call(gallery.querySelectorAll("*"), function (e) { return e.classList.contains("draw") || e.classList.contains("pop") || e.classList.contains("mover"); }));
+    var conv = G.conveyor;
+    one(conv, "replay").click();
+    check("reduced motion: the conveyor stays at station 1", css(one(conv, "parcel")).animationName === "none" && css(one(conv, "parcel")).transform === "none");
+    check("reduced motion: the truck is already at the delivery", parseFloat(one(G.road, "truck").style.transform.slice(10)) > 100, one(G.road, "truck").style.transform);
+
+    media.reduce = false;
+    var seen = [];
+    window.IntersectionObserver = function (cb) { this.observe = function (el) { seen.push([el, cb]); }; this.unobserve = function () {}; };
+    function reveal(host) { seen.slice().forEach(function (s) { if (s[0] === host) s[1]([{ target: host, isIntersecting: true, intersectionRatio: 1, intersectionRect: { height: 999 } }]); }); }
+    // A fresh motion layer, so that it takes the stand-in observer.
+    await new Promise(function (ok) { var s = document.createElement("script"); s.src = "../js/motion.js?fresh"; s.onload = ok; document.body.appendChild(s); });
+    await new Promise(function (ok) { var s = document.createElement("script"); s.src = "../js/charts.js?fresh"; s.onload = ok; document.body.appendChild(s); });
+    await new Promise(function (ok) { var s = document.createElement("script"); s.src = "../js/pictograms.js?fresh"; s.onload = ok; document.body.appendChild(s); });
+    var C2 = window.Shelf.charts, P2 = window.Shelf.pict;
+    var ch = C2.columns({ rows: [{ label: "a", value: 3 }, { label: "b", value: 5 }], aria: "motion test chart" });
+    stage.replaceChildren(ch); ch.redraw();
+    var col = one(ch, "col");
+    check("motion: bars wait until the chart is revealed", css(col).transform === "matrix(1, 0, 0, 0, 0, 0)", css(col).transform);
+    reveal(ch);
+    check("motion: after the reveal they are full size", css(one(ch, "col")).transform === "none", css(one(ch, "col")).transform);
+    ch.redraw();
+    check("motion: a redraw after that does not draw in again", css(one(ch, "col")).transform === "none" && !one(ch, "chart-svg").classList.contains("draw"));
+    var many = C2.columns({ rows: Array.from({ length: 40 }, function (_, i) { return { label: "w" + i, value: 5 }; }), aria: "forty columns here" });
+    check("motion: the stagger ends by 600 ms", all(many, "col").every(function (c) { return parseInt(c.style.getPropertyValue("--i"), 10) * 35 <= 600; }));
+    var hb = C2.hbars({ rows: [{ label: "a", value: 3 }], aria: "sideways test bar" });
+    stage.replaceChildren(hb);
+    check("motion: sideways bars start at no width", css(one(hb, "bar")).transform === "matrix(0, 0, 0, 1, 0, 0)", css(one(hb, "bar")).transform);
+
+    var conv2 = P2.conveyor([{ title: "One", value: "a" }, { title: "Two", value: "b" }, { title: "Three", value: "c" }, { title: "Four", value: "d" }]);
+    stage.replaceChildren(conv2); one(conv2, "chart").redraw();
+    var parcel = one(conv2, "parcel");
+    check("motion: the parcel rides twice, then stops", css(parcel).animationName === "ride" && css(parcel).animationIterationCount === "2", css(parcel).animationIterationCount);
+    var runs = parcel.getAnimations()[0];
+    one(conv2, "replay").click();
+    var again = parcel.getAnimations()[0];
+    check("motion: Replay starts it again", !!again && again !== runs);
+
+    var road = P2.leadRoad({ daysCover: 2, leadDays: 7 });
+    stage.replaceChildren(road); road.redraw();
+    var x0 = parseFloat(one(road, "truck").style.transform.slice(10));
+    reveal(road);
+    var x1 = parseFloat(one(road, "truck").style.transform.slice(10));
+    road.redraw();
+    check("motion: the truck starts today, drives once when seen and stays", x0 === 30 && x1 > 200 && parseFloat(one(road, "truck").style.transform.slice(10)) === x1, x0 + " " + x1);
+    var bal = P2.balance({ over: 1, under: 9 });
+    stage.replaceChildren(bal);
+    var b0 = one(bal, "beam").style.transform;
+    reveal(one(bal, "chart"));
+    check("motion: the scale tips once when seen", b0 === "rotate(0deg)" && one(bal, "beam").style.transform === "rotate(10deg)", b0);
+
+    // One scanner update per frame.
+    var frames = [], raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = function (fn) { frames.push(fn); return 1; };
+    var fc = C2.forecast({ points: WEEKS, next: NEXT, aria: "throttle test chart" });
+    stage.replaceChildren(fc); fc.redraw();
+    var r = fc.getBoundingClientRect();
+    for (var i = 0; i < 20; i++) fc.dispatchEvent(new PointerEvent("pointermove", { clientX: r.left + r.width * i / 20 }));
+    var queued = frames.length;
+    frames.forEach(function (fn) { fn(); });
+    check("motion: twenty pointer moves are one scanner update", queued === 1 && /forecast, 12 Jun|5 Jun/.test(text(one(fc, "readout"))), queued + " " + text(one(fc, "readout")));
+    frames.length = 0;
+    fc.dispatchEvent(new PointerEvent("pointermove", { clientX: r.left + 60 }));
+    fc.dispatchEvent(new PointerEvent("pointerleave"));
+    var was = text(one(fc, "readout"));
+    frames.forEach(function (fn) { fn(); });
+    check("motion: a frame still waiting when the pointer leaves draws nothing", text(one(fc, "readout")) === was && !fc.classList.contains("scanning"));
+    window.requestAnimationFrame = raf;
+    media.reduce = true;
+    stage.replaceChildren();
+  }
+
+  async function source() {
+    var files = ["js/charts.js", "js/pictograms.js", "css/charts.css"], src = {};
+    for (var i = 0; i < files.length; i++) src[files[i]] = (await (await fetch("../" + files[i])).text()).split("/* v1 */")[0];
+    check("no innerHTML, eval or inline handlers", files.slice(0, 2).every(function (f) { return src[f].length > 5000 && !/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bon[a-z]+=/.test(src[f]); }));
+    check("no hard-coded colours in the scripts or charts.css", files.every(function (f) { return !/#[0-9a-fA-F]{3,8}\b(?!-)|rgba?\(|hsla?\(/.test(src[f].replace(/url\(#[\w-]+\)|#hatch-/g, "")); }));
+    check("the draw-in rules of components.css are not repeated", !/\.in[ .]/.test(src["css/charts.css"].replace(/\/\*[\s\S]*?\*\//g, "")) && !/\.draw \.(line|fade|grow)\s*\{/.test(src["css/charts.css"]));
+    check("pictograms.js does not compare stock with the marks to pick a class", !/(hand|need|rop)\s*[<>]=?\s*(hand|need|rop)[^;]*(HIGH|MEDIUM|LOW)/.test(src["js/pictograms.js"]));
+    check("charts.js reuses the shared niceTicks", /Shelf\.niceTicks/.test(src["js/charts.js"]) && !/function niceTicks/.test(src["js/charts.js"]));
+    var pages = ["index", "predict", "intelligence", "inventory", "analysis"], early = [];
+    for (i = 0; i < pages.length; i++) { var p = await (await fetch("../" + pages[i] + ".html")).text(); if (/js\/(charts|pictograms)\.js/.test(p) && !/<body[^>]*\bkit\b/.test(p)) early.push(pages[i]); }
+    check("no page loads the charts without body.kit", !early.length, early.join());
+    check("no horizontal scroll", document.documentElement.scrollWidth <= window.innerWidth, document.documentElement.scrollWidth);
+    check("no script errors", !pageErrors.length, pageErrors.join("; "));
+  }
+
+  (async function () {
+    G = gallerySet();
+    all(gallery, "chart").forEach(function (c) { if (c.redraw) c.redraw(); }); // the scrollbar is there now
+    inside("half page", document, window);
+    basics(); colours(); charts(); pictograms();
+    await motion();
+    await phone();
+    await source();
+    stage.replaceChildren();
+    var v = document.querySelector(T("verdict"));
+    v.textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
+    v.className = bad ? "fail" : "pass";
+  })().catch(function (e) {
+    check("the test ran to the end", false, e.message + " " + e.stack);
+    document.querySelector(T("verdict")).textContent = "Stopped: " + e.message;
+  });
+})();
+</script>
+</body>
+</html>
