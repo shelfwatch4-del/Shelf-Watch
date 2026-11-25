@@ -440,3 +440,9 @@ th.l, td.l { text-align: left; }
 table.abl th, table.abl td { padding-left: 8px; padding-right: 8px; }
 table.abl td:first-child { white-space: normal; min-width: 14em; }
 table.abl .lbl-id { display: block; margin-left: 0; color: var(--muted); font-size: 12px; font-weight: 400; }
+
+/* Explain feature table: feature label wraps, raw name on its own grey line, no horizontal scroll */
+table.ex th, table.ex td { padding-left: 8px; padding-right: 8px; }
+table.ex td:first-child { white-space: normal; min-width: 12em; }
+table.ex .lbl-id { display: block; margin-left: 0; color: var(--muted); font-size: 12px; font-weight: 400; }
+table.ex .gtag { white-space: nowrap; gap: 6px; }

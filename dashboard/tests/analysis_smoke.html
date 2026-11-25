@@ -67,6 +67,7 @@
       check("labels: variability and holidays", /Variability of weekly units, last 4 weeks/.test(ft.textContent) && !/Week-to-week swing/.test(ft.textContent) && /Holidays and trading days/.test(ft.textContent));
       check("ablation: bias in units, headline from data", /Bias \(units\)/.test(ft.textContent) && /Best gain: /.test(ft.textContent));
       ft.querySelector("#abl-run").value = "lightgbm (raw)"; ft.querySelector("#abl-run").dispatchEvent(new w.Event("change"));
+      check("ablation: all_groups rows have readable labels", /All groups, without month and week of year/.test(ft.textContent) && $$("tbody td:first-child", ft).some(function (td) { return /^All groups(?!,)/.test(td.textContent); }));
       check("ablation: second run switches table", /lightgbm \(raw\) run/.test(ft.textContent) && /54\.56%/.test(ft.textContent));
 
       await open("tuning", function (p) { return $(".chart", p); });
@@ -105,6 +106,10 @@
       check("explain: lists the 16 served features, yoy at 0, no calendar columns", tbl.rows.length === 17 && /yoy_available/.test(tbl.textContent) && !/is_christmas_week|trading_days_expected|uk_bank_holiday_count/.test(tbl.textContent));
       check("explain: integers without decimals, group column left", !/\\b\\d+\\.00\\b/.test(tbl.textContent) && tbl.querySelector("th.l") && tbl.querySelector("td.l"));
       check("explain: 8 other features, calendar context note, interval scale ends", /8 other features/.test(ex.textContent) && /context only/.test(ex.textContent) && /^0.*units$/.test(ex.querySelector(".iv-ends").textContent));
+      check("explain: feature table fits at 1100px, Value and Contribution visible", (function () { var sc = tbl.parentNode, r = sc.getBoundingClientRect(); return sc.scrollWidth <= sc.clientWidth + 1 && $$("th", tbl).slice(-2).every(function (th) { var b = th.getBoundingClientRect(); return b.right <= r.right + 1 && b.width > 0; }); })(), tbl.parentNode.scrollWidth + " > " + tbl.parentNode.clientWidth);
+      check("explain: group column is a colour chip plus a short name", $$("tbody tr", tbl).every(function (tr) { var g = tr.cells[1]; return !!g.querySelector("i.sw-box") && /^(Core|Last year|Order shape|Holidays|Returns)$/.test(g.textContent.trim()) && /\[(base|g[0-9])\]/.test(g.firstChild.title); }));
+      check("explain: calendar note uses readable labels", /context only/.test(ex.textContent) && /Trading days expected in the week/.test(ex.textContent) && !/trading_days_expected as|uk_bank_holiday_count as|is_christmas_week as/.test(ex.textContent));
+      check("explain: no waterfall label is cut off", (function () { var sv = ex.querySelector("svg.chart.tall"), vb = sv.viewBox.baseVal; return $$("text.lab", sv).length > 3 && $$("text.lab", sv).every(function (t) { var b = t.getBBox(); return b.x >= 0 && b.x + b.width <= vb.width; }); })());
       check("explain: waterfall fills the panel (tall chart)", ex.querySelectorAll("svg.chart.tall").length === 1);
       check("explain: waterfall, history, interval", $$(".chart", ex).length === 2 && /Base value/.test(ex.textContent) && /p10/.test(ex.textContent));
       $("#ex-week").value = "2011-10-17"; $("#ex-week").dispatchEvent(new w.Event("change"));

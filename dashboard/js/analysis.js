@@ -203,12 +203,12 @@
     return { order: order, map: map };
   }
   // Display labels (js/labels.js) are a view layer: the internal name stays as a tooltip and small grey text.
-  var LB = window.ShelfLabels || { feature: function () { return null; }, groupMeaning: function () { return null; }, group: function () { return null; }, featureNode: function (n) { return document.createTextNode(n); } };
+  var LB = window.ShelfLabels || { feature: function () { return null; }, groupMeaning: function () { return null; }, groupShort: function () { return null; }, setName: function () { return null; }, group: function () { return null; }, featureNode: function (n) { return document.createTextNode(n); } };
   function groupText(g) { return LB.groupMeaning(g) || String(g); }
+  // Colour chip plus a short group name; the full meaning and the internal code are in the tooltip.
   function groupTag(g) {
-    var name = missing(g) ? "n/a" : String(g), meaning = LB.groupMeaning(name);
-    return el("span", { class: "gtag", title: meaning ? name : null }, [el("i", { class: "sw-box", style: "background:" + groupColors([name]).map[name] }), meaning || name,
-      meaning ? el("small", { class: "lbl-id", text: name }) : null]);
+    var name = missing(g) ? "n/a" : String(g), meaning = LB.groupMeaning(name), short = LB.groupShort(name) || meaning || name;
+    return el("span", { class: "gtag", title: meaning ? meaning + " [" + name + "]" : name }, [el("i", { class: "sw-box", style: "background:" + groupColors([name]).map[name] }), short]);
   }
   // "base+g3" -> "Recent sales and product history + Same period last year"
   function comboText(name) { return String(name).split("+").map(function (p) { return LB.groupMeaning(p.trim()) || p.trim(); }).join(" + "); }
@@ -303,6 +303,8 @@
   // Display label for an ablation row name, or null when any part is unknown (the caller then shows the raw name only).
   var SET_PARTS = { base: "Core features", g1: "Order shape and trend", g2: "Holidays and trading days", g3: "Same period last year", g4: "Returns and customer mix" };
   function setLabel(name) {
+    var named = LB.setName(String(name));
+    if (named) return named;
     var n = String(name), noCal = /_no_calendar$/.test(n);
     if (noCal) n = n.replace(/_no_calendar$/, "");
     var out = [];
@@ -730,7 +732,7 @@
       el("h3", { class: "sub", text: "Every feature the served model uses (" + feats.length + ")" }),
       table(["Feature", { t: "Group", l: 1 }, "Value", "Contribution (units)"], feats.slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); }).map(function (f) {
         return { cells: [{ node: LB.featureNode(f.name), l: 1 }, { node: groupTag(f.group), l: 1 }, { t: plainValue(f.value), n: 1 }, { t: signed(f.contribution, 2), n: 1 }] };
-      }))
+      }), "ex")
     ]) : empty("No feature contributions are available for this product and week."), d, null));
 
     var cal = d.calendar, py = arr(d.prior_year), iv = d.interval || {};
@@ -741,7 +743,7 @@
         : empty("No calendar data is stored for this week.")]),
       el("div", {}, [el("h3", { text: "Same time last year" }), py.length ? table(["Week", "Units", "Orders"], py.map(function (p) { return { cells: [shortDate(p.week_start), { t: num(p.units), n: 1 }, { t: num(p.orders), n: 1 }] }; })) : empty("No prior-year weeks are stored for this target week.")])
     ]),
-      feats.length && unused.length ? el("p", { class: "note", text: "Calendar facts are shown for context only: the served model does not take " + unused.join(", ") + " as " + (unused.length === 1 ? "a feature" : "features") + "." }) : null]), d, null));
+      feats.length && unused.length ? el("p", { class: "note", text: "Calendar facts are shown for context only: the served model does not take " + unused.map(function (c) { return LB.feature(c) || c; }).join(", ") + " as " + (unused.length === 1 ? "a feature" : "features") + "." }) : null]), d, null));
 
     out.push(card("Forecast interval (p10 to p90)", !missing(iv.p10) && !missing(iv.p90) ? intervalBar(iv, d.model_output) : empty("No interval is stored for this week."), d, null));
     return out;
@@ -768,6 +770,18 @@
     ]);
   }
 
+  // Word-wrap to at most two lines of about `max` characters; the second line is cut with "..." only if it still does not fit.
+  function wrapLabel(text, max) {
+    var words = String(text).split(" "), lines = [""];
+    words.forEach(function (w) {
+      var cur = lines[lines.length - 1];
+      if (cur && (cur + " " + w).length > max && lines.length < 2) lines.push(w);
+      else lines[lines.length - 1] = cur ? cur + " " + w : w;
+    });
+    if (lines[1] && lines[1].length > max + 6) lines[1] = lines[1].slice(0, max + 3) + "...";
+    return lines;
+  }
+
   // Base value, then the biggest signed contributions, then the rest lumped together, then the model output.
   function waterfall(d) {
     var feats = arr(d.features).filter(function (f) { return !missing(f.contribution); }).slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); });
@@ -783,10 +797,16 @@
     lo = Math.min(lo, d.base_value, d.model_output); hi = Math.max(hi, d.base_value, d.model_output);
     var padW = (hi - lo) * 0.08 || 1; lo -= padW; hi += padW;
     bars[0].from = lo; bars[bars.length - 1].from = lo;
-    var W = 720, L = 260, R = 80, rowH = 34, T = 8, H = T + bars.length * rowH + 28, x = lin(lo, hi, L, W - R), g = svg("g", {});
+    // Labels wrap to at most two lines; the gutter is sized from the longest wrapped line (about 7.6 px per character at 14 px).
+    var WRAP = 30, CH = 7.6;
+    bars.forEach(function (b) { b.lines = wrapLabel(b.label, WRAP); });
+    var longest = bars.reduce(function (m, b) { return b.lines.reduce(function (mm, l) { return Math.max(mm, l.length); }, m); }, 0);
+    var W = 720, L = Math.ceil(longest * CH) + 20, R = 80, rowH = 38, T = 8, H = T + bars.length * rowH + 28, x = lin(lo, hi, L, W - R), g = svg("g", {});
     bars.forEach(function (b, i) {
       var cy = T + i * rowH, x1 = x(Math.min(b.from, b.to)), x2 = x(Math.max(b.from, b.to));
-      g.appendChild(svg("text", { class: "tick lab", x: L - 8, y: cy + 21, "text-anchor": "end", text: b.label }, [svg("title", { text: b.label + (b.internal ? " [" + b.internal + "]" : "") + (b.sub ? " (" + b.sub + ")" : "") })]));
+      var lab = svg("text", { class: "tick lab", x: L - 8, y: cy + (b.lines.length > 1 ? 15 : 21), "text-anchor": "end" }, [svg("title", { text: b.label + (b.internal ? " [" + b.internal + "]" : "") + (b.sub ? " (" + b.sub + ")" : "") })]);
+      b.lines.forEach(function (ln, k) { lab.appendChild(svg("tspan", { x: L - 8, dy: k ? 15 : 0, text: ln })); });
+      g.appendChild(lab);
       g.appendChild(svg("rect", { class: "wf-" + b.kind, x: x1, y: cy + 5, width: Math.max(2, x2 - x1), height: 20 }));
       g.appendChild(svg("text", { class: "tick val", x: x2 + 6, y: cy + 21, text: b.text }));
       if (i > 0 && i < bars.length - 1) g.appendChild(svg("line", { class: "wf-link", x1: x(b.from), x2: x(b.from), y1: cy - 1, y2: cy + 5 }));

@@ -37,28 +37,37 @@
   var GROUPS = {
   "base": {
     "meaning": "Core: recent sales, past orders and time of year",
+    "short": "Core",
     "usedByServedModel": true
   },
   "g1": {
     "meaning": "Order shape and trend",
+    "short": "Order shape",
     "usedByServedModel": false
   },
   "g2": {
     "meaning": "Holidays and trading days",
+    "short": "Holidays",
     "usedByServedModel": false
   },
   "g3": {
     "meaning": "Same period last year",
+    "short": "Last year",
     "usedByServedModel": true
   },
   "g4": {
     "meaning": "Returns and customer mix",
+    "short": "Returns",
     "usedByServedModel": false
   }
 };
 
   function feature(name) { return Object.prototype.hasOwnProperty.call(FEATURES, name) ? FEATURES[name] : null; }
   function group(code) { return Object.prototype.hasOwnProperty.call(GROUPS, code) ? GROUPS[code] : null; }
+  function groupShort(code) { var g = group(code); return g && g.short ? g.short : null; }
+  // Display labels for feature-set names used by the ablation table.
+  var SETS = { all_groups: "All groups", all_groups_no_calendar: "All groups, without month and week of year" };
+  function setName(name) { return Object.prototype.hasOwnProperty.call(SETS, name) ? SETS[name] : null; }
   function groupMeaning(code) { var g = group(code); return g ? g.meaning : null; }
 
   // Plain-English label with the internal name as small grey text and as a tooltip. Falls back to the bare internal name.
@@ -75,5 +84,5 @@
     return s;
   }
 
-  root.ShelfLabels = { FEATURES: FEATURES, GROUPS: GROUPS, feature: feature, group: group, groupMeaning: groupMeaning, featureNode: featureNode };
+  root.ShelfLabels = { FEATURES: FEATURES, GROUPS: GROUPS, feature: feature, group: group, groupMeaning: groupMeaning, groupShort: groupShort, setName: setName, featureNode: featureNode };
 })(typeof window !== "undefined" ? window : this);
