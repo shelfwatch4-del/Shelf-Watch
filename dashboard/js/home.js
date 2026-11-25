@@ -14,12 +14,7 @@
     { key: "HOLD", label: "Hold" }
   ];
   var RISK_LABEL = { HIGH: "High risk", MEDIUM: "Medium risk", LOW: "Low risk" };
-  var SVG_NS = "http://www.w3.org/2000/svg";
-  var ICON_PATH = {
-    HIGH: "M6 1 L11.5 11 H0.5 Z",                  // triangle
-    MEDIUM: "M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z",     // diamond
-    LOW: "M6 0.5 A5.5 5.5 0 1 1 5.99 0.5 Z"        // circle
-  };
+  var RISK_ICON = { HIGH: "tri", MEDIUM: "dia", LOW: "dot" };   // triangle, diamond, circle
 
   var $headline = document.getElementById("headline");
   var $subline = document.getElementById("subline");
@@ -45,16 +40,7 @@
     return qty / forecastWeekly;
   }
 
-  function icon(kind) {
-    var svg = document.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 12 12");
-    svg.setAttribute("class", "ico i-" + kind);
-    svg.setAttribute("aria-hidden", "true");
-    var path = document.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", ICON_PATH[kind]);
-    svg.appendChild(path);
-    return svg;
-  }
+  function icon(kind) { return Shelf.icon(RISK_ICON[kind], "ico i-" + kind); }
 
   function predictUrl(id) { return "predict.html?product=" + encodeURIComponent(id); }
 

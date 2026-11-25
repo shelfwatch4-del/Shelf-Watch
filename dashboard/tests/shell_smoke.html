@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shared shell smoke test | Shelfwatch</title>
+<style>body{font:14px system-ui}.pass{color:#13704A}.fail{color:#B42318;font-weight:700}iframe{height:700px;border:1px solid #ccc;display:block;margin:8px 0}</style>
+</head>
+<body>
+<h1 data-test="verdict">Running...</h1>
+<ol data-test="results"></ol>
+<div data-test="frames"></div>
+<script>
+(function () {
+  "use strict";
+  // Checks the shared shell on all five pages in mock mode, and the live states with a stubbed ShelfApi.
+  // Selector for a data-test hook. The app is only ever selected through these, never by class, id or tag.
+  function T(name) { return '[data-test="' + name + '"]'; }
+  var bad = 0, n = 0, list = document.querySelector(T("results")), frames = document.querySelector(T("frames"));
+  function check(name, ok, detail) {
+    n++; if (!ok) bad++;
+    var li = document.createElement("li");
+    li.className = ok ? "pass" : "fail";
+    li.dataset.test = "result"; li.dataset.result = ok ? "pass" : "fail";
+    li.textContent = (ok ? "PASS " : "FAIL ") + name + (ok || detail === undefined ? "" : " (" + detail + ")");
+    list.appendChild(li);
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function until(fn, ms) {
+    for (var t = 0; t < (ms || 8000); t += 50) { try { if (fn()) return true; } catch (e) { /* not ready */ } await sleep(50); }
+    return false;
+  }
+  function frame(width, attrs) {
+    var f = document.createElement("iframe");
+    f.width = width;
+    Object.keys(attrs).forEach(function (k) { f.setAttribute(k, attrs[k]); });
+    frames.appendChild(f);
+    return f;
+  }
+  async function text(path) { return (await fetch(path)).text(); }
+
+  var PAGES = [
+    { file: "index.html", nav: "Home", step: 1, also: [] },
+    { file: "predict.html", nav: "Predict", step: 2, also: [3, 5] },
+    { file: "intelligence.html", nav: "Product intelligence", step: 6, also: [] },
+    { file: "inventory.html", nav: "Inventory manager", step: 4, also: [] },
+    { file: "analysis.html", nav: "Analysis", step: 7, also: [] }
+  ];
+  function stepNo(li) { return Number(li.textContent.replace(/\D/g, "")); }
+
+  async function page(p, width) {
+    var f = frame(width, { src: "../" + p.file }), tag = " [" + p.file + " " + width + "]";
+    var q = function (s) { return f.contentDocument.querySelector(s); }, all = function (s) { return [].slice.call(f.contentDocument.querySelectorAll(s)); };
+    var ready = await until(function () { return /Model /.test(q(T("build-stamp")).textContent) && q(T("health-detail")).textContent.indexOf("sample file") > 0; });
+    check("shell is built" + tag, ready);
+    if (!ready) return f;
+    var d = f.contentDocument, w = f.contentWindow;
+    check("no horizontal overflow" + tag, d.documentElement.scrollWidth <= width && w.innerWidth === width, d.documentElement.scrollWidth + " at " + w.innerWidth);
+    var uses = all("use").map(function (u) { return u.getAttribute("href"); });
+    var missing = uses.filter(function (h) { return !d.querySelector(h); });
+    check("one icon sprite, and every icon points at a symbol" + tag, all(T("icon-sprite")).length === 1 && uses.length >= 6 && !missing.length, missing.join(","));
+    if (width !== 1100) return f;
+
+    var cur = all(T("nav-link")).filter(function (a) { return a.getAttribute("aria-current") === "page"; });
+    check("five nav tabs, " + p.nav + " is current" + tag, all(T("nav-link")).length === 5 && cur.length === 1 && cur[0].textContent === p.nav);
+    check("step tag" + tag, q(T("step-tag")).textContent === "Step " + p.step + " of 7");
+    var here = all(T("route-current"));
+    check("route marks station " + p.step + tag, here.length === 1 && here[0].getAttribute("aria-current") === "step" && stepNo(here[0]) === p.step && /You are here/.test(here[0].textContent));
+    check("route also marks " + (p.also.join(" and ") || "nothing else") + tag, all(T("route-also")).map(stepNo).join() === p.also.join());
+    check("seven stations, all linked" + tag, q(T("route")).children.length === 7 && all(T("route") + " a[href]").length === 7);
+    check("one h1" + tag, all("h1").length === 1);
+    var skip = q(T("skip-link"));
+    check("skip link is the first focusable element and its target exists" + tag, skip && d.querySelector(skip.getAttribute("href")) && d.querySelector("a[href],button,input,select") === skip);
+    check("data LED says mock, with a name" + tag, q(T("led")).textContent === "Mock data" && /sample files/.test(q(T("led")).getAttribute("aria-label")));
+    check("health LED never says healthy in mock mode" + tag, q(T("health-led")).textContent === "Mock health response");
+    var api = await Promise.all([w.ShelfApi.getDisclaimer(), w.ShelfApi.getModelInfo()]);
+    await until(function () { return q(T("disclaimer-text")).textContent === api[0].data.text; }, 2000);
+    check("disclaimer text comes from the API" + tag, q(T("disclaimer-text")).textContent === api[0].data.text && q(T("disclaimer-why") + " summary").textContent === "Why?");
+    var info = api[1].data, stamp = q(T("build-stamp")).textContent;
+    check("build stamp is built from model-info" + tag, stamp.indexOf("Model " + info.model_name) === 0 && stamp.indexOf(w.Shelf.formatDate(info.trained_on)) > 0 && stamp.indexOf(w.Shelf.formatDate(info.test_start)) > 0, stamp);
+    check("placeholder Kaggle addresses are not linked" + tag, all(T("kaggle") + " a").length === 0 && q(T("kaggle")).textContent === "Kaggle links appear once published");
+    check("design kit link" + tag, q(T("design-kit-link")).getAttribute("href") === "design-kit.html");
+    return f;
+  }
+
+  // The live states: the real shell files with a stubbed ShelfApi, so no server is needed.
+  async function live(name, stub, settled) {
+    var doc = '<!DOCTYPE html><html><body><div id="shell-top"></div><div id="shell-tape"></div><div id="shell-foot"></div>' +
+      "<scr" + 'ipt>window.SHELFWATCH={apiBase:"",apiKey:""};function ok(d){return Promise.resolve({ok:true,data:d})}function no(){return Promise.resolve({ok:false,data:null,error:"x"})}' +
+      "window.ShelfApi={" + stub + "};</scr" + 'ipt><scr' + 'ipt src="../js/icons.js"></scr' + 'ipt><scr' + 'ipt src="../js/common.js"></scr' + "ipt></body></html>";
+    var f = frame(1100, { srcdoc: doc });
+    await until(function () { return settled.test(f.contentDocument.querySelector(T("health-led")).textContent); });
+    return function (hook) { return f.contentDocument.querySelector(T(hook)); };
+  }
+  var INFO = '{model_name:"m1",trained_on:"2001-02-03",test_start:"2001-02-10",kaggle:{model_url:"https://www.kaggle.com/models/team/shelf",notebook_url:"",dataset_url:"javascript:alert(1)"}}';
+
+  (async function () {
+    for (var i = 0; i < PAGES.length; i++) { await page(PAGES[i], 1100); await page(PAGES[i], 390); }
+
+    // Theme button, on the last 1100 px frame opened for Home.
+    var f = await page(PAGES[0], 1440), d = f.contentDocument, root = d.documentElement, btn = d.querySelector(T("theme-toggle"));
+    var store = f.contentWindow.localStorage, saved = null;
+    try { saved = store.getItem("shelfwatch-theme"); } catch (e) { /* storage blocked */ }
+    function state() { return [root.dataset.theme, btn.getAttribute("aria-pressed"), btn.textContent, btn.querySelector("use").getAttribute("href")].join("|"); }
+    var DAY = "light|false|Day shift|#i-sun", NIGHT = "dark|true|Night shift|#i-moon", first = state();
+    check("theme button starts in a valid state", first === DAY || first === NIGHT, first);
+    btn.click();
+    check("theme button switches theme, label, icon and aria-pressed", state() === (first === DAY ? NIGHT : DAY), state());
+    var kept = null; try { kept = store.getItem("shelfwatch-theme"); } catch (e) { kept = root.dataset.theme; }
+    check("theme choice is stored", kept === root.dataset.theme, kept);
+    btn.click();
+    check("theme button switches back", state() === first, state());
+    try { if (saved === null) store.removeItem("shelfwatch-theme"); else store.setItem("shelfwatch-theme", saved); } catch (e) { /* storage blocked */ }
+
+    // Header: sticky, shrinks after 40 px, grows back under 20 px.
+    var w = f.contentWindow, hdr = d.querySelector(T("header"));
+    f.scrollIntoView();
+    // The runner's virtual time plays no transitions and stops animation frames and scroll events after a while,
+    // so this frame gets no transitions, timer-driven frames and explicit scroll events.
+    w.requestAnimationFrame = function (fn) { return w.setTimeout(fn, 16); };
+    function scrollPage(y) { w.scrollTo(0, y); w.dispatchEvent(new w.Event("scroll")); }
+    var still = d.createElement("style");
+    still.textContent = "*{transition:none!important}";
+    d.head.appendChild(still);
+    var tall = hdr.offsetHeight;
+    scrollPage(30); await sleep(500);
+    check("header keeps its height at 30 px of scroll", hdr.offsetHeight === tall, hdr.offsetHeight);
+    scrollPage(400);
+    check("header shrinks after 40 px of scroll", await until(function () { return hdr.offsetHeight < tall; }, 2000), hdr.offsetHeight);
+    check("header stays at the top", Math.abs(hdr.getBoundingClientRect().top) < 1, hdr.getBoundingClientRect().top);
+    check("scroll progress is drawn", parseFloat(hdr.style.getPropertyValue("--scroll")) > 0, hdr.style.getPropertyValue("--scroll"));
+    scrollPage(0);
+    var grown = await until(function () { return hdr.offsetHeight === tall; }, 2000);
+    check("header grows back at the top", grown, hdr.offsetHeight);
+    scrollPage(400); await until(function () { return hdr.offsetHeight < tall; }, 2000); scrollPage(30); await sleep(300);
+    check("header stays small at 30 px on the way up (no flicker zone)", hdr.offsetHeight < tall, hdr.offsetHeight);
+
+    var q = await live("ok", 'getHealth:function(){return ok({status:"ok",database:{connected:true}})},getModelInfo:function(){return ok(' + INFO + ')},getDisclaimer:no', /healthy/);
+    check("live: data LED says Live", q("led").textContent === "Live" && /\blive\b/.test(q("led").className));
+    check("live: health LED is green and says API healthy, with a measured time", q("health-led").textContent === "API healthy" && /\blive\b/.test(q("health-led").className) && /\d+ ms$/.test(q("health-detail").textContent), q("health-detail").textContent);
+    check("live: static disclaimer when the API does not answer", /Inventory levels are simulated/.test(q("disclaimer-text").textContent));
+    check("live: build stamp", q("build-stamp").textContent === "Model m1 · Training data: ends 3 Feb 2001 · Test data: from 10 Feb 2001", q("build-stamp").textContent);
+    var links = q("kaggle").querySelectorAll("a");
+    check("live: only a real Kaggle address is linked, the rest is pending", links.length === 1 && links[0].getAttribute("href") === "https://www.kaggle.com/models/team/shelf" && /appear once published/.test(q("kaggle").textContent));
+    q = await live("degraded", 'getHealth:function(){return ok({status:"degraded",database:{connected:false}})},getModelInfo:no,getDisclaimer:no', /database/);
+    check("live: degraded health is amber and says why", q("health-led").textContent === "API up, database not connected" && !/live|down/.test(q("health-led").className));
+    check("live: build stamp says so when model-info fails", /could not be loaded/.test(q("build-stamp").textContent));
+    q = await live("down", "getHealth:no,getModelInfo:no,getDisclaimer:no", /not reachable/);
+    check("live: unreachable health is red and says so", q("health-led").textContent === "API not reachable" && /\bdown\b/.test(q("health-led").className));
+
+    for (var s = 0; s < 2; s++) {
+      var src = await text(["../js/common.js", "../js/icons.js"][s]);
+      check("no innerHTML or eval in " + ["common.js", "icons.js"][s], src.length > 500 && !/innerHTML|outerHTML|insertAdjacentHTML|\beval\(/.test(src));
+    }
+
+    var v = document.querySelector(T("verdict"));
+    v.textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
+    v.className = bad ? "fail" : "pass";
+  })().catch(function (e) {
+    check("the test ran to the end", false, e.message);
+    document.querySelector(T("verdict")).textContent = "Stopped: " + e.message;
+  });
+})();
+</script>
+</body>
+</html>

@@ -37,6 +37,7 @@ document.documentElement.dataset.theme=t})();
   --page:1440px; --gutter:clamp(16px,3vw,40px); --hdr-h:64px;
   color-scheme:light;
 }
+@media screen{ /* print always uses the Day values */
 :root[data-theme="dark"]{
   --bg:#0E1821; --pn:#152230; --pn2:#1A2938; --ink:#E8EEF3; --pl:#4A6074;
   --mu:#93A4B3; --ln:#2D3F50; --ln2:#213140; --bin:#1D2D3B;
@@ -47,6 +48,7 @@ document.documentElement.dataset.theme=t})();
   --hatch:#5A7186; --grid:#253646; --mx-c:#4F7FAE; --mx-on:#FFFFFF;
   --solid:#3B5A76; --on-solid:#F2F6F9; --solid-edge:#7E9AB4; --bar:#7E9AB4; --asphalt:#08111A; --mark:transparent;
   color-scheme:dark;
+}
 }
 
 /* =====================================================================
@@ -86,6 +88,7 @@ a{color:inherit}
 .nav a{position:relative;display:flex;align-items:center;gap:8px;padding:8px 14px 8px 13px;border:1px solid var(--ln);background:var(--pn);
   font-weight:600;font-size:14px;text-decoration:none;overflow:hidden;isolation:isolate}
 .nav a::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--y);z-index:-1;transition:width var(--t-mid) var(--ease)}
+.nav a:focus-visible{outline-offset:-3px}
 .nav a:hover::before{width:100%}
 .nav a:hover{color:var(--on-y)}
 .nav a[aria-current="page"]{background:var(--solid);color:var(--on-solid);border-color:var(--solid-edge)}
@@ -94,6 +97,8 @@ a{color:inherit}
 .led{display:inline-flex;align-items:center;gap:7px;padding:5px 9px;border:1px solid var(--ln);background:var(--pn);font:700 11px/1 var(--f-mono);letter-spacing:.1em;text-transform:uppercase}
 .led i{width:9px;height:9px;border-radius:50%;background:var(--me);box-shadow:0 0 0 3px color-mix(in srgb,var(--me) 25%,transparent)}
 .led.live i{background:var(--lo);box-shadow:0 0 0 3px color-mix(in srgb,var(--lo) 25%,transparent);animation:pulse 2s infinite}
+.led.down i{background:var(--hi);box-shadow:0 0 0 3px color-mix(in srgb,var(--hi) 25%,transparent)}
+.led span,.hdr-tools .btn span{white-space:nowrap}
 @keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--lo) 0%,transparent)}}
 
 .tape{position:relative;display:flex;gap:14px;align-items:center;border:1px solid var(--ln);background:var(--pn);margin:16px 0 0;padding:10px 16px 10px 34px;font-size:14.5px}
@@ -117,7 +122,9 @@ a{color:inherit}
 .route a:hover i{transform:translateY(-3px);border-color:var(--ink);color:var(--ink)}
 .route li[aria-current="step"] i{background:var(--y);border-color:var(--ink);color:var(--on-y);box-shadow:2px 2px 0 var(--shadow)}
 .route li[aria-current="step"] a{color:var(--ink);font-weight:700}
-.route .here{position:absolute;top:-22px;font:700 10px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+.route li.also i{border-color:var(--ink);color:var(--ink);box-shadow:inset 0 -5px 0 var(--y)}
+.route li.also a{color:var(--ink)}
+.route .here{position:absolute;top:-22px;white-space:nowrap;font:700 10px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
 
 /* =====================================================================
    4. LAYOUT: section index + sections
@@ -538,6 +545,17 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 /* =====================================================================
    12. RESPONSIVE + MOTION + PRINT
    ===================================================================== */
+@media (max-width:1240px){
+  .hdr .wrap{gap:14px}
+  .nav{gap:4px}
+  .nav a{gap:6px;padding:7px 8px 7px 12px;font-size:13px}
+  .nav .ic{width:16px;height:16px}
+}
+@media (max-width:1099px){
+  .hdr .wrap{flex-wrap:wrap;gap:8px 12px;padding-top:8px;padding-bottom:8px}
+  .nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .nav a{flex:none}
+}
 @media (max-width:1100px){
   .board{grid-template-columns:1fr}
   .index{position:static}
@@ -548,16 +566,17 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
   .foot .wrap{grid-template-columns:1fr 1fr}
 }
 @media (max-width:760px){
-  .hdr .wrap{flex-wrap:wrap;gap:8px 12px;padding-top:8px;padding-bottom:8px}
-  .nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-  .nav a{flex:none;padding:7px 11px}
+  .nav a{padding:7px 11px;font-size:14px}
   .sec-h{grid-template-columns:1fr;gap:6px}
   .sec-h .no{font-size:48px}
   .sec-h h2{font-size:32px}
   .hdr-tools .led span{display:none}
   .route a span{display:none}
-  .route li[aria-current="step"] a span{display:block;position:absolute;top:34px;right:0;width:120px;text-align:right}
-  .route .here{right:0}
+  .route li[aria-current="step"] a span{display:block;position:absolute;top:34px;left:50%;width:150px;margin-left:-75px;text-align:center}
+  .route li:first-child[aria-current="step"] a span{left:0;margin-left:0;text-align:left}
+  .route li:last-child[aria-current="step"] a span{left:auto;right:0;margin-left:0;text-align:right}
+  .route li:first-child .here{left:0}
+  .route li:last-child .here{right:0}
   .phead{padding-bottom:40px}
   .tape{flex-wrap:wrap}
   .hbar{grid-template-columns:1fr 3.6em}
@@ -580,6 +599,11 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
   .ledger .gs{border:0}
   .foot .wrap{grid-template-columns:1fr}
   .stat .val{font-size:40px}
+}
+@media (max-width:380px){
+  .brand{font-size:26px}
+  .hdr .wrap{gap:8px 6px}
+  .hdr-tools{gap:6px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
@@ -675,7 +699,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
         <li><a href="#"><i>3</i><span>Decide the order</span></a></li>
         <li><a href="#"><i>4</i><span>Act</span></a></li>
         <li><a href="#"><i>5</i><span>Test assumptions</span></a></li>
-        <li><a href="#"><i>6</i><span>Set policy</span></a></li>
+        <li class="also"><a href="#"><i>6</i><span>Set policy</span><b class="sr">also on this page</b></a></li>
         <li aria-current="step"><span class="here">You are here</span><a href="#" aria-current="page"><i>7</i><span>Trust the numbers</span></a></li>
       </ol>
     </nav>
@@ -986,7 +1010,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
     <div><h4>Shelfwatch</h4><p style="font-size:14px;margin:0 0 10px">Weekly demand forecast and stockout risk for a retail inventory manager.</p><p class="stampline">Model ensemble · data to 28 Nov 2011<br>Forecast week 5 Dec 2011</p></div>
     <div><h4>Pages</h4><ul><li><a href="#">Home</a></li><li><a href="#">Predict</a></li><li><a href="#">Product intelligence</a></li><li><a href="#">Inventory manager</a></li><li><a href="#">Analysis</a></li></ul></div>
     <div><h4>Model and data</h4><ul><li><a href="#">API documentation</a></li><li class="muted">Kaggle links appear once published</li></ul></div>
-    <div><h4>System</h4><ul><li><span class="led live"><i></i><span>API healthy</span></span></li><li class="muted mono" style="font-size:12px">GET /api/health · 38 ms</li></ul></div>
+    <div><h4>System</h4><ul><li><span class="led live"><i></i><span>API healthy</span></span></li><li class="muted mono" style="font-size:12px">GET /api/health · 38 ms</li><li><span class="led"><i></i><span>API up, database not connected</span></span></li><li><span class="led down"><i></i><span>API not reachable</span></span></li></ul></div>
   </div>
 </footer>
 
@@ -1021,7 +1045,7 @@ paintToggle();
 
 /* ---------- header: shrink + scroll progress ---------- */
 var hdr=$('#hdr'),ticking=false;
-function onScroll(){if(ticking)return;ticking=true;requestAnimationFrame(function(){var max=document.documentElement.scrollHeight-innerHeight;hdr.style.setProperty('--scroll',(max>0?scrollY/max*100:0)+'%');hdr.classList.toggle('shrunk',scrollY>40);ticking=false})}
+function onScroll(){if(ticking)return;ticking=true;requestAnimationFrame(function(){var max=document.documentElement.scrollHeight-innerHeight;hdr.style.setProperty('--scroll',(max>0?scrollY/max*100:0)+'%');hdr.classList.toggle('shrunk',scrollY>(hdr.classList.contains('shrunk')?20:40));ticking=false})}
 addEventListener('scroll',onScroll,{passive:true});onScroll();
 
 /* ---------- section index: highlight the section in view ---------- */

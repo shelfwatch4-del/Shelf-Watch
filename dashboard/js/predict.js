@@ -27,10 +27,7 @@
   }
 
   function riskIcon(level) {
-    var shape = level === "HIGH"
-      ? svg("path", { d: "M6 1 L11.5 11 H0.5 Z" })
-      : level === "MEDIUM" ? svg("path", { d: "M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z" }) : svg("circle", { cx: 6, cy: 6, r: 5 });
-    return svg("svg", { viewBox: "0 0 12 12", width: 12, height: 12, "aria-hidden": "true", class: "ico-inline" }, shape);
+    return Shelf.icon(level === "HIGH" ? "tri" : level === "MEDIUM" ? "dia" : "dot", "ico-inline");
   }
 
   function riskBadge(level) {

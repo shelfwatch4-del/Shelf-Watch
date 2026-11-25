@@ -1,4 +1,4 @@
-/* Shelfwatch shared shell: header, navigation, disclaimer strip, footer, theme toggle, helpers.
+/* Shelfwatch shared shell: header, navigation, disclaimer strip, route map, footer, theme button, helpers.
    No page logic here. Exposes window.Shelf. */
 (function () {
   "use strict";
@@ -6,12 +6,30 @@
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   var PAGES = [
-    { file: "index.html", label: "Home" },
-    { file: "predict.html", label: "Predict" },
-    { file: "intelligence.html", label: "Product intelligence" },
-    { file: "inventory.html", label: "Inventory manager" },
-    { file: "analysis.html", label: "Analysis" }
+    { file: "index.html", label: "Home", icon: "shelf" },
+    { file: "predict.html", label: "Predict", icon: "pin" },
+    { file: "intelligence.html", label: "Product intelligence", icon: "lens" },
+    { file: "inventory.html", label: "Inventory manager", icon: "carton" },
+    { file: "analysis.html", label: "Analysis", icon: "clip" }
   ];
+
+  // The weekly routine (DESIGN.md 8.10): stations 1 to 7 and the page that serves each.
+  var STATIONS = [
+    { label: "See what needs attention", file: "index.html" },
+    { label: "Understand one product", file: "predict.html" },
+    { label: "Decide the order", file: "predict.html" },
+    { label: "Act", file: "inventory.html" },
+    { label: "Test assumptions", file: "predict.html" },
+    { label: "Set policy", file: "intelligence.html" },
+    { label: "Trust the numbers", file: "analysis.html" }
+  ];
+
+  var KAGGLE_LINKS = [
+    ["model_url", "Model on Kaggle"],
+    ["notebook_url", "Training notebook on Kaggle"],
+    ["dataset_url", "Dataset on Kaggle"]
+  ];
+  var KAGGLE_PENDING = "Kaggle links appear once published";
 
   // Same wording as /api/disclaimer, used when the API cannot be reached.
   var FALLBACK_DISCLAIMER =
@@ -19,6 +37,7 @@
     "Risk flags show how the rule behaves under the stated assumptions, not real stock positions.";
 
   var cfg = window.SHELFWATCH || { apiBase: "", apiKey: "" };
+  var IS_MOCK = cfg.apiBase === "mock";
 
   /* ---------- helpers ---------- */
 
@@ -135,63 +154,110 @@
 
   /* ---------- shell ---------- */
 
-  // "light" | "dark" | null (follow the system). Remembered across pages in localStorage;
-  // if storage is blocked the choice simply lasts for the current page.
+  // Shelf.icon comes from js/icons.js; without it (bare test pages) the shell simply has no icons.
+  function icon(name) { return window.Shelf && window.Shelf.icon ? window.Shelf.icon(name) : null; }
+
+  // The inline script in <head> set data-theme before the first paint. If storage is blocked the choice
+  // lasts for the current page.
   var THEME_KEY = "shelfwatch-theme";
-  var theme = null;
-  try {
-    var saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === "light" || saved === "dark") theme = saved;
-  } catch (e) { /* storage blocked */ }
-  if (theme) document.documentElement.setAttribute("data-theme", theme); // before first paint of the shell
+  function isDark() { return document.documentElement.dataset.theme === "dark"; }
 
-  function systemIsDark() {
-    return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  }
-
-  function effectiveTheme() { return theme || (systemIsDark() ? "dark" : "light"); }
-
-  function labelThemeButton(button) {
-    var dark = effectiveTheme() === "dark";
-    button.textContent = dark ? "Switch to light" : "Switch to dark";
+  function paintThemeButton(button) {
+    var dark = isDark();
     button.setAttribute("aria-pressed", dark ? "true" : "false");
+    replace(button, icon(dark ? "moon" : "sun"), el("span", { text: dark ? "Night shift" : "Day shift" }));
   }
 
   function toggleTheme(button) {
-    theme = effectiveTheme() === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", theme);
-    try { window.localStorage.setItem(THEME_KEY, theme); } catch (e) { /* storage blocked */ }
-    labelThemeButton(button);
+    var next = isDark() ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { window.localStorage.setItem(THEME_KEY, next); } catch (e) { /* storage blocked */ }
+    paintThemeButton(button);
+  }
+
+  function svgNode(tag, attrs, children) {
+    var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+    appendChildren(node, children);
+    return node;
   }
 
   function logo() {
-    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 24 28");
-    svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML =
-      '<rect x="3" y="6" width="18" height="4"/><rect x="3" y="19" width="18" height="4"/>' +
-      '<path d="M1.5 0V28M22.5 0V28" stroke-width="3"/>';
-    return svg;
-  }
-
-  function buildHeader(file) {
-    var themeBtn = el("button", { type: "button", class: "btn" });
-    labelThemeButton(themeBtn);
-    themeBtn.addEventListener("click", function () { toggleTheme(themeBtn); });
-    var nav = el("nav", { class: "nav", "aria-label": "Main" }, PAGES.map(function (p) {
-      return el("a", { href: p.file, text: p.label, "data-test": "nav-link" });
-    }));
-    return el("header", { class: "top" }, [
-      el("a", { class: "brand", href: "index.html", "aria-label": "Shelfwatch home" }, [logo(), "Shelfwatch"]),
-      nav,
-      themeBtn
+    return svgNode("svg", { viewBox: "0 0 26 28", "aria-hidden": "true" }, [
+      svgNode("path", { d: "M2 0v28M24 0v28", stroke: "currentColor", "stroke-width": "3.2" }),
+      svgNode("rect", { x: 2, y: 7, width: 22, height: 5, fill: "var(--y)" }),
+      svgNode("rect", { x: 2, y: 18, width: 22, height: 5, fill: "var(--y)" })
     ]);
   }
 
+  // kind: "" amber, "live" green, "down" red. The word is always there, so colour is never the only signal.
+  function led(kind, text, hook, title) {
+    return el("span", { class: kind ? "led " + kind : "led", title: title, "data-test": hook }, [el("i"), el("span", { text: text })]);
+  }
+
+  function dataLed() {
+    var title = "Data source: " + (IS_MOCK ? "sample files (mock mode)"
+      : "live API" + (cfg.apiBase ? " at " + cfg.apiBase : ", same address as this page"));
+    var node = led(IS_MOCK ? "" : "live", IS_MOCK ? "Mock data" : "Live", "led", title);
+    node.setAttribute("role", "img"); // phones show only the lamp, so the name must not depend on the text
+    node.setAttribute("aria-label", title);
+    return node;
+  }
+
+  function buildHeader() {
+    var themeBtn = el("button", { type: "button", class: "btn btn-sm", "aria-label": "Night shift theme", "data-test": "theme-toggle" });
+    paintThemeButton(themeBtn);
+    themeBtn.addEventListener("click", function () { toggleTheme(themeBtn); });
+    var nav = el("nav", { class: "nav", "aria-label": "Pages", "data-test": "nav" }, PAGES.map(function (p) {
+      return el("a", { href: p.file, "data-test": "nav-link" }, [icon(p.icon), el("span", { text: p.label })]);
+    }));
+    var header = el("header", { class: "hdr", "data-test": "header" }, el("div", { class: "wrap" }, [
+      el("a", { class: "brand", href: "index.html", "aria-label": "Shelfwatch home" }, [logo(), el("span", { text: "Shelfwatch" })]),
+      nav,
+      el("div", { class: "hdr-tools" }, [dataLed(), themeBtn])
+    ]));
+    watchHeader(header);
+    return header;
+  }
+
+  // Shrinks after 40 px and grows back under 20 px. The gap is wider than the 14 px the header loses, so it
+  // cannot flicker. Also draws the scroll-progress line and publishes the header height for sticky content.
+  function watchHeader(header) {
+    var queued = false, root = document.documentElement;
+    function update() {
+      var max = root.scrollHeight - window.innerHeight;
+      header.style.setProperty("--scroll", (max > 0 ? Math.min(100, window.scrollY / max * 100) : 0) + "%");
+      header.classList.toggle("shrunk", window.scrollY > (header.classList.contains("shrunk") ? 20 : 40));
+      queued = false;
+    }
+    function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue, { passive: true });
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () { root.style.setProperty("--hdr-off", header.offsetHeight + "px"); }).observe(header);
+    }
+    queue();
+  }
+
+  // On phones the nav scrolls sideways: bring the current tab into view without moving the page.
+  function revealCurrentTab() {
+    var nav = document.querySelector(".nav"), tab = nav && nav.querySelector('[aria-current="page"]');
+    if (!tab || nav.scrollWidth <= nav.clientWidth) return;
+    var shift = tab.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollLeft += shift - (nav.clientWidth - tab.offsetWidth) / 2;
+  }
+
   function buildDisclaimer() {
-    var strip = el("div", { class: "tape", role: "note", id: "disclaimer" }, [
-      el("strong", { text: "Simulated stock. " }),
-      el("span", { id: "disclaimer-text", text: FALLBACK_DISCLAIMER })
+    var strip = el("div", { class: "tape", role: "note", id: "disclaimer", "data-test": "disclaimer" }, [
+      el("b", { text: "Simulated stock." }),
+      el("span", { id: "disclaimer-text", "data-test": "disclaimer-text", text: FALLBACK_DISCLAIMER }),
+      el("details", { "data-test": "disclaimer-why" }, [
+        el("summary", { text: "Why?" }),
+        el("span", {
+          class: "hint", text: "The sales records never say how much was on the shelf. Stock is worked out from each " +
+            "product's average weekly sales, unless you enter a real count in Inventory manager."
+        })
+      ])
     ]);
     if (window.ShelfApi) {
       window.ShelfApi.getDisclaimer().then(function (r) {
@@ -201,47 +267,103 @@
     return strip;
   }
 
-  function buildFooter() {
-    var docsHref = cfg.apiBase === "mock" ? "/docs" : String(cfg.apiBase || "").replace(/\/+$/, "") + "/docs";
-    var list = el("ul", {});
-    var labels = [
-      ["model_url", "Model on Kaggle"],
-      ["notebook_url", "Training notebook on Kaggle"],
-      ["dataset_url", "Dataset on Kaggle"]
-    ];
-    var note = el("p", { class: "note", text: "Loading the Kaggle links..." });
-    labels.forEach(function (l) { list.appendChild(el("li", { dataset: { key: l[0] } }, l[1])); });
-    list.appendChild(el("li", {}, el("a", { href: docsHref, text: "API documentation" })));
+  // The routine route map. The first station of this page is the current one; its other stations are marked too.
+  function buildRoute(file) {
+    var current = 0;
+    STATIONS.forEach(function (s, i) { if (!current && s.file === file) current = i + 1; });
+    return el("ol", { class: "route", "data-test": "route" }, STATIONS.map(function (s, i) {
+      var n = i + 1, here = n === current, also = !here && s.file === file;
+      return el("li", {
+        class: also ? "also" : null, "aria-current": here ? "step" : null,
+        "data-test": here ? "route-current" : also ? "route-also" : "route-station"
+      }, [
+        here ? el("span", { class: "here", text: "You are here" }) : null,
+        el("a", {
+          href: s.file, "aria-current": here ? "page" : null,
+          "aria-label": "Step " + n + ": " + s.label + (also ? " (also on this page)" : "")
+        }, [el("i", { text: n }), el("span", { text: s.label })])
+      ]);
+    }));
+  }
 
-    if (!window.ShelfApi) { note.textContent = "The Kaggle links could not be loaded."; }
-    else window.ShelfApi.getModelInfo().then(function (r) {
-      if (!r.ok) { note.textContent = "The Kaggle links could not be loaded because the API is not reachable."; return; }
-      var k = (r.data && r.data.kaggle) || {};
-      var missing = 0;
-      labels.forEach(function (l) {
-        var li = list.querySelector('[data-key="' + l[0] + '"]');
-        if (k[l[0]]) li.replaceChildren(el("a", { href: k[l[0]], target: "_blank", rel: "noopener", text: l[1] }));
-        else missing++;
+  // Only a published Kaggle page counts: the mock fixture carries placeholder addresses under /example/.
+  function isPublishedUrl(url) {
+    return /^https:\/\/(www\.)?kaggle\.com\/\S+$/.test(String(url || "")) && !/\/example\//.test(url);
+  }
+
+  // Uses only what /api/model-info holds. It has no last data week or forecast week (CR-006).
+  function buildStampText(info) {
+    var parts = ["Model " + (info.model_name || "n/a")];
+    if (formatDate(info.trained_on) !== "n/a") parts.push("Training data: ends " + formatDate(info.trained_on));
+    if (formatDate(info.test_start) !== "n/a") parts.push("Test data: from " + formatDate(info.test_start));
+    return parts.join(" · ");
+  }
+
+  function healthLines() {
+    var lamp = el("li", {}, led("", "Checking the API", "health-led"));
+    var detail = el("li", { class: "muted stampline", "data-test": "health-detail", text: "GET /api/health" });
+    if (window.ShelfApi) {
+      var t0 = performance.now();
+      window.ShelfApi.getHealth().then(function (r) {
+        var ms = Math.round(performance.now() - t0);
+        var h = r.data || {}, dbUp = h.status === "ok" && !!(h.database && h.database.connected);
+        var kind = !r.ok ? "down" : IS_MOCK || !dbUp ? "" : "live";
+        var text = !r.ok ? (IS_MOCK ? "Sample file missing" : "API not reachable")
+          : IS_MOCK ? "Mock health response"
+          : dbUp ? "API healthy" : "API up, database not connected";
+        lamp.replaceChildren(led(kind, text, "health-led"));
+        detail.textContent = "GET /api/health · " + (IS_MOCK ? "sample file" : ms + " ms");
       });
-      note.textContent = missing ? "Some Kaggle links are not published yet." : "";
+    }
+    return [lamp, detail];
+  }
+
+  function buildFooter() {
+    var docsHref = IS_MOCK ? "/docs" : String(cfg.apiBase || "").replace(/\/+$/, "") + "/docs";
+    var kaggle = el("ul", { class: "kaggle", "data-test": "kaggle" }, el("li", { class: "muted", text: KAGGLE_PENDING }));
+    var stamp = el("li", { class: "stampline", "data-test": "build-stamp", text: "Loading the model details..." });
+
+    if (window.ShelfApi) window.ShelfApi.getModelInfo().then(function (r) {
+      if (!r.ok) { stamp.textContent = "The model details could not be loaded."; return; }
+      var info = r.data || {}, urls = info.kaggle || {};
+      stamp.textContent = buildStampText(info);
+      var links = KAGGLE_LINKS.filter(function (l) { return isPublishedUrl(urls[l[0]]); }).map(function (l) {
+        return el("li", {}, el("a", { href: urls[l[0]], target: "_blank", rel: "noopener", text: l[1] }));
+      });
+      if (links.length < KAGGLE_LINKS.length) links.push(el("li", { class: "muted", text: KAGGLE_PENDING }));
+      replace(kaggle, links);
     });
 
-    return el("footer", { class: "foot" }, [
-      list,
-      note,
-      el("p", { class: "note", text: "Shelfwatch: weekly demand forecast and stockout risk for a retail inventory manager." })
+    function column(title, content) { return el("div", {}, [el("h2", { text: title }), content]); }
+
+    return el("footer", { class: "foot", "data-test": "footer" }, [
+      el("div", { class: "perf", "aria-hidden": "true" }),
+      el("div", { class: "wrap" }, [
+        column("About", el("p", { text: "Shelfwatch: weekly demand forecast and stockout risk for a retail inventory manager." })),
+        column("Pages", el("ul", {}, PAGES.map(function (p) { return el("li", {}, el("a", { href: p.file, text: p.label })); }))),
+        column("Model and data", [el("ul", {}, el("li", {}, el("a", { href: docsHref, text: "API documentation" }))), kaggle]),
+        column("System", el("ul", {}, [
+          healthLines(), stamp,
+          el("li", {}, el("a", { href: "design-kit.html", "data-test": "design-kit-link", text: "Design kit" }))
+        ]))
+      ])
     ]);
   }
 
   function init() {
     var file = currentFile();
     var top = document.getElementById("shell-top");
+    var tape = document.getElementById("shell-tape");
+    var route = document.getElementById("shell-route");
     var foot = document.getElementById("shell-foot");
-    if (top) { top.replaceChildren(buildHeader(file), buildDisclaimer()); setActiveNav(file); }
+    if (top) { top.replaceChildren(buildHeader()); setActiveNav(file); revealCurrentTab(); }
+    if (tape) tape.replaceChildren(buildDisclaimer());
+    if (route) route.replaceChildren(buildRoute(file));
     if (foot) foot.replaceChildren(buildFooter());
   }
 
-  window.Shelf = {
+  // Added to window.Shelf, not replacing it: js/icons.js may have put Shelf.icon there already.
+  window.Shelf = Object.assign(window.Shelf || {}, {
     el: el,
     replace: replace,
     esc: esc,
@@ -251,7 +373,7 @@
     roundMax: roundMax,
     setActiveNav: setActiveNav,
     renderState: renderState
-  };
+  });
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

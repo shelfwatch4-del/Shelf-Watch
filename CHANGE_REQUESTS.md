@@ -111,3 +111,22 @@ Rather than silently modifying C10, we propose:
 ### Open Points
 - The product files were **already above 150 KB** before this task.
 - `dashboard/DESIGN.md` Section 13 excludes only fonts and mock data from the budget. Counted that way, `design-kit.html` takes the total **above 300 KB** today. The team must decide whether the kit, `tests/` and `prototype/` count; the proposal is that only files the five pages load count.
+
+---
+
+## CR-006: Build stamp fields in `GET /api/model-info`
+
+- **Date:** 2026-11-25
+- **Status:** Proposed (Task R1). Nothing is changed by this entry.
+- **Affected Spec:** `CONTRACTS.md` and `CONTRACTS_ADDENDUM.md` Section C7 (`GET /api/model-info`); `dashboard/DESIGN.md` Section 5 (footer build stamp)
+
+### Problem
+1. `DESIGN.md` Section 5 asks for the stamp "Model ensemble · data to 28 Nov 2011 · forecast week 5 Dec 2011" from `/api/model-info`. The contract has no field for the last data week or the forecast week.
+2. `trained_on` is listed in the contract but not defined. `api/schemas.py` says "End date of training period"; `api/main.py` fills it with `train_end` from `models/config.json`, which `src/train.py` sets to the largest training `week_start`. In `src/intelligence.py` the name `train_end` is an exclusive cutoff instead.
+
+### Proposed Changes
+1. Add two optional fields: `data_to` (last full week in the data, Monday date) and `forecast_week` (the week being forecast, Monday date).
+2. Define `trained_on` in the contract as the last training `week_start`, inclusive.
+
+### Until Agreed
+The footer shows only fields the contract has: "Model <model_name> · Training data: ends <trained_on> · Test data: from <test_start>".

@@ -173,7 +173,7 @@
       var active = state.sortKey === c.key;
       var th = el("th", { scope: "col", "aria-sort": active ? (state.sortDir === "asc" ? "ascending" : "descending") : "none" });
       var btn = el("button", { type: "button", class: "sort", dataset: { key: c.key } },
-        [c.label, el("span", { class: "arrow", "aria-hidden": "true", text: active ? (state.sortDir === "asc" ? " ▲" : " ▼") : "" })]);
+        [c.label, active ? Shelf.icon("sort", "sort-ic" + (state.sortDir === "asc" ? " up" : "")) : null]);
       btn.addEventListener("click", function () {
         if (state.sortKey === c.key) state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
         else { state.sortKey = c.key; state.sortDir = c.type === "text" ? "asc" : "desc"; }

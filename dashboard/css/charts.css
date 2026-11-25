@@ -1,0 +1,76 @@
+/* Charts. Rules carried over from v1, on the new tokens; R4 replaces them with the kit charts. */
+/* analysis.js builds these six names; they point at the fixed feature-group colours. */
+:root { --g1: var(--c-base); --g2: var(--c-g1); --g3: var(--c-g2); --g4: var(--c-g3); --g5: var(--c-g4); --g6: var(--bar); }
+.chartbox { margin: var(--s4) 0 0; }
+.chart { width: 100%; height: auto; max-height: 260px; display: block; }
+.chart .grid { stroke: var(--ln); stroke-width: 1; }
+.chart .tick { fill: var(--mu); font: 11px var(--f-body); }
+.chart .hist { fill: none; stroke: var(--bar); stroke-width: 2; }
+.chart .dot { fill: var(--bar); }
+.chart .band { fill: var(--y); opacity: .55; stroke: var(--ink); stroke-width: 1; }
+.chart .link { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.chart .fc { fill: var(--y); stroke: var(--ink); stroke-width: 2; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px var(--s4); font-size: 13px; color: var(--mu); margin-top: 4px; }
+.sw-line { border-top: 2px solid var(--bar); }
+.sw-fc { width: 10px; height: 10px; border-radius: 50%; background: var(--y); border: 2px solid var(--ink); }
+.sw-band { height: 10px; background: var(--y); opacity: .55; border: 1px solid var(--ink); }
+.abars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.abar { display: grid; grid-template-columns: minmax(8em, 15em) minmax(0, 1fr) 6em; gap: var(--s2); align-items: center; }
+.abar-label { font-size: 14px; overflow-wrap: anywhere; }
+.abar-label small { display: block; color: var(--mu); font-size: 12px; }
+.abar-track { position: relative; height: 16px; background: var(--bin); border: 1px solid var(--ln); }
+.abar-fill { position: absolute; inset: 0 auto 0 0; width: var(--w, 0%); background: var(--c, var(--bar)); }
+.abar-fill.warn { background: var(--me); }
+.abar-mark { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 3px solid var(--ink); }
+.abar-val { text-align: right; font-size: 22px; }
+.tl { list-style: none; margin: var(--s2) 0 0; padding: 0; display: flex; gap: 2px; }
+.tl-seg { display: grid; gap: 2px; padding: var(--s2); min-width: 7em; color: var(--on-solid); background: var(--solid); border-bottom: 6px solid var(--y); font-size: 13px; }
+.tl-seg small { opacity: .9; }
+.tl-val { background: #6B5B95; }
+.tl-test { background: #8A4B2A; }
+.sw-box { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+.legend span { display: inline-flex; align-items: center; }
+.sw-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bar); margin-right: 6px; }
+.sw-dot.big { width: 14px; height: 14px; background: var(--y); border: 2px solid var(--ink); }
+.chart .dot.best { fill: var(--y); stroke: var(--ink); stroke-width: 2; }
+.chart .bestlab { fill: var(--ink); font-weight: 600; }
+.chart .lab { fill: var(--ink); font-size: 12px; }
+.chart .val { fill: var(--ink); }
+.chart .hbar { fill: var(--bar); }
+.chart .unmet { fill: var(--hi); opacity: .75; }
+.chart .ord { fill: var(--y); stroke: var(--ink); stroke-width: 1.5; }
+.chart .wf-total { fill: var(--bar); }
+.chart .wf-up { fill: var(--g1); }
+.chart .wf-down { fill: var(--me); }
+.chart .wf-link { stroke: var(--mu); stroke-width: 1; }
+.wf-up-sw { background: var(--g1); }
+.wf-down-sw { background: var(--me); }
+.unmet-sw { background: var(--hi); opacity: .75; }
+.sw-line-i { display: inline-block; width: 18px; border-top: 2px solid var(--bar); margin-right: 6px; }
+.sw-diamond { display: inline-block; width: 9px; height: 9px; transform: rotate(45deg); background: var(--y); border: 1.5px solid var(--ink); margin: 0 8px 0 3px; }
+.ivbar { position: relative; height: 22px; background: var(--bin); border: 1px solid var(--ln); margin: var(--s2) 0; }
+.iv-range { position: absolute; top: 0; bottom: 0; background: var(--y); opacity: .7; border: 1px solid var(--ink); }
+.iv-mark { position: absolute; top: -5px; bottom: -5px; border-left: 3px solid var(--ink); }
+@media (min-width: 761px) {
+  .two .abar { grid-template-columns: minmax(4em, 7em) minmax(0, 1fr) 4.5em; }
+  .two .abar-val { font-size: 18px; }
+}
+@media (max-width: 760px) {
+  .abar { grid-template-columns: 1fr 5em; }
+  .abar-label { grid-column: 1 / -1; }
+}
+.chart.tall { max-height: none; }
+.abar-scale { margin-top: -2px; }
+.abar-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--mu); border-top: 1px solid var(--ln); padding-top: 2px; }
+.two .abar { grid-template-columns: minmax(4em, 8em) minmax(0, 1fr) 4.5em; }
+.abar-label small .badge { margin-left: 2px; }
+.sel-sw { background: var(--bin); border: 1px solid var(--mu); }
+.base-sw { background: rgba(255, 199, 44, .45); border: 1px solid var(--mu); }
+.chart.tall .tick { font-size: 13px; }
+.chart.tall .lab { font-size: 14px; }
+.chart .closedbar { fill: none; stroke: var(--mu); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.iv-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--mu); }
+.imp .abar-label small.lbl-id { display: block; margin-left: 0; }
+@media (min-width: 761px) {
+  .imp .abar { grid-template-columns: 40% minmax(0, 1fr) 5em; }
+}

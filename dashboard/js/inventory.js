@@ -5,7 +5,6 @@
   "use strict";
 
   var el = Shelf.el, fmt = Shelf.formatNumber;
-  var SVGNS = "http://www.w3.org/2000/svg";
   var KEY_STORE = "shelfwatch-api-key";   // sessionStorage: lasts for this browser tab only
   var LEAD_MIN = 1, LEAD_MAX = 6;
   var SL_MIN = 0.8, SL_MAX = 0.99;
@@ -64,18 +63,8 @@
 
   /* ---------- small helpers ---------- */
 
-  function svg(tag, attrs) {
-    var n = document.createElementNS(SVGNS, tag);
-    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
-    return n;
-  }
-
   function riskIcon(level) {
-    var shape = level === "HIGH" ? svg("path", { d: "M6 1 L11.5 11 H0.5 Z" })
-      : level === "MEDIUM" ? svg("path", { d: "M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z" }) : svg("circle", { cx: 6, cy: 6, r: 5 });
-    var s = svg("svg", { viewBox: "0 0 12 12", width: 12, height: 12, "aria-hidden": "true", class: "ico-inline" });
-    s.appendChild(shape);
-    return s;
+    return Shelf.icon(level === "HIGH" ? "tri" : level === "MEDIUM" ? "dia" : "dot", "ico-inline");
   }
 
   function riskBadge(level) { return el("span", { class: "badge " + level }, [riskIcon(level), " " + (RISK_WORDS[level] || level)]); }

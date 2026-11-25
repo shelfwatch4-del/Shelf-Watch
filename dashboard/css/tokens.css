@@ -1,0 +1,35 @@
+/* Stockroom v2 tokens (DESIGN.md section 2), copied from design-kit.html. Light = Day shift, dark = Night shift. */
+:root{
+  --f-display:'Big Shoulders Display','Arial Narrow',Impact,sans-serif;
+  --f-body:'Public Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:ui-monospace,'Cascadia Mono','Cascadia Code',Consolas,'SFMono-Regular',Menlo,monospace;
+
+  --bg:#E4E9ED; --pn:#F6F8F9; --pn2:#ECF0F3; --ink:#16212B; --pl:#2B3C4B;
+  --mu:#55636F; --ln:#BFC9D1; --ln2:#D8DFE5; --bin:#D3DAE0;
+  --y:#FFC72C; --on-y:#16212B; --ysoft:#FFF3CC; --shadow:#16212B; --dot:rgba(22,33,43,.085);
+  --hi:#D93A2F; --me:#E8791A; --lo:#1F8F5F;          /* fills, icons, bars */
+  --hi-t:#B42318; --me-t:#9A4A08; --lo-t:#13704A;    /* text on panels (AA) */
+  --c-base:#2F6DB5; --c-g3:#8A4FA0; --c-g1:#148F84; --c-g2:#B23A6B; --c-g4:#6B7F2A;
+  --hatch:#93A2AF; --grid:#C9D2DA; --mx-c:#2B3C4B; --mx-on:#FFFFFF;
+  --solid:#16212B; --on-solid:#F6F8F9; --solid-edge:#16212B; --bar:#2B3C4B; --asphalt:#2B3C4B; --mark:var(--ysoft);
+
+  --r:2px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px;
+  --ease:cubic-bezier(.2,.8,.2,1); --ease-pop:cubic-bezier(.3,1.45,.55,1);
+  --t-fast:120ms; --t-mid:220ms; --t-slow:650ms;
+  --page:1440px; --gutter:clamp(16px,3vw,40px); --hdr-h:64px;
+  color-scheme:light;
+}
+@media screen{ /* print always uses the Day values */
+:root[data-theme="dark"]{
+  --bg:#0E1821; --pn:#152230; --pn2:#1A2938; --ink:#E8EEF3; --pl:#4A6074;
+  --mu:#93A4B3; --ln:#2D3F50; --ln2:#213140; --bin:#1D2D3B;
+  --y:#FFCB3D; --on-y:#16212B; --ysoft:#2F3530; --shadow:#3A4F63; --dot:rgba(232,238,243,.05);
+  --hi:#EF5A4D; --me:#F0892F; --lo:#2FB37A;
+  --hi-t:#F7867B; --me-t:#F5A759; --lo-t:#4CCB96;
+  --c-base:#4F8FDB; --c-g3:#B07ACB; --c-g1:#2BB0A3; --c-g2:#D65C8E; --c-g4:#94AD45;
+  --hatch:#5A7186; --grid:#253646; --mx-c:#4F7FAE; --mx-on:#FFFFFF;
+  --solid:#3B5A76; --on-solid:#F2F6F9; --solid-edge:#7E9AB4; --bar:#7E9AB4; --asphalt:#08111A; --mark:transparent;
+  color-scheme:dark;
+}
+}

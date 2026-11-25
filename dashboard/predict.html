@@ -4,25 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Predict | Shelfwatch</title>
+<script>
+/* Set the theme before first paint so there is no flash. */
+(function(){var t;try{t=localStorage.getItem('shelfwatch-theme')}catch(e){}
+if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
+document.documentElement.dataset.theme=t})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&amp;family=Public+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/charts.css">
+<link rel="stylesheet" href="css/pages.css">
 </head>
 <body data-page="predict">
+<a class="skip" href="#main" data-test="skip-link">Skip to content</a>
+<div id="shell-top"></div>
 <div class="wrap">
-  <div id="shell-top"></div>
-  <main id="main">
-    <div class="page-head">
-      <h1>Forecast for one product</h1>
-      <p class="lead">Pick a product to see next week's expected sales and whether to order. Change the assumptions to test them.</p>
-      <p class="step">Weekly routine, steps 2 and 5: understand one product, then test your assumptions.</p>
+  <div id="shell-tape"></div>
+  <main id="main" tabindex="-1">
+    <div class="phead">
+      <div>
+        <div class="over"><span class="loc" data-test="step-tag">Step 2 of 7</span><span class="micro">Weekly routine · understand one product, decide the order, test assumptions</span></div>
+        <h1>Forecast for one product</h1>
+        <p class="lead">Pick a product to see next week's expected sales and whether to order. Change the assumptions to test them.</p>
+      </div>
+      <nav id="shell-route" aria-label="Weekly routine"></nav>
     </div>
     <div id="page-content"></div>
   </main>
-  <div id="shell-foot"></div>
 </div>
+<div id="shell-foot"></div>
 <script src="config.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/api.js"></script>
 <script src="js/common.js"></script>
 <script src="js/predict.js"></script>
