@@ -8,16 +8,16 @@
   "lag_3": "Units sold 3 weeks ago",
   "lag_4": "Units sold 4 weeks ago",
   "roll_mean_4": "Average weekly units, last 4 weeks",
-  "roll_std_4": "Week-to-week swing, last 4 weeks",
+  "roll_std_4": "Variability of weekly units, last 4 weeks",
   "roll_mean_8": "Average weekly units, last 8 weeks",
-  "roll_std_8": "Week-to-week swing, last 8 weeks",
+  "roll_std_8": "Variability of weekly units, last 8 weeks",
   "prev_avg_price": "Average price last week",
   "prev_orders": "Number of orders last week",
   "prev_customers": "Number of customers last week",
   "prod_past_mean": "Average weekly units, all past weeks",
-  "prod_past_std": "Week-to-week swing, all past weeks",
+  "prod_past_std": "Variability of weekly units, all past weeks",
   "yoy_mean_5w": "Average units, same 5 weeks last year",
-  "yoy_seasonal_index": "Same weeks last year vs a typical week",
+  "yoy_seasonal_index": "Same 5 weeks last year vs this product's average week last year",
   "yoy_available": "Last-year data found (1 = yes)",
   "week_of_year": "Week of the year",
   "month": "Month of the year",
@@ -44,7 +44,7 @@
     "usedByServedModel": false
   },
   "g2": {
-    "meaning": "Calendar",
+    "meaning": "Holidays and trading days",
     "usedByServedModel": false
   },
   "g3": {

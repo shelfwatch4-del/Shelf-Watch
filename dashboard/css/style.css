@@ -434,4 +434,9 @@ th.l, td.l { text-align: left; }
 .chip .lbl-id { display: block; margin-left: 0; }
 .badge.amber { --c: var(--medium); margin-left: var(--s1); font-size: 12px; }
 .imp .abar-label small.lbl-id { display: block; margin-left: 0; }
-@media (min-width: 761px) { .imp .abar { grid-template-columns: minmax(16em, 24em) minmax(0, 1fr) 5em; } }
+@media (min-width: 761px) { .imp .abar { grid-template-columns: 40% minmax(0, 1fr) 5em; } }
+
+/* Ablation table: label column wraps, raw name on its own grey line, no horizontal scroll */
+table.abl th, table.abl td { padding-left: 8px; padding-right: 8px; }
+table.abl td:first-child { white-space: normal; min-width: 14em; }
+table.abl .lbl-id { display: block; margin-left: 0; color: var(--muted); font-size: 12px; font-weight: 400; }

@@ -261,8 +261,16 @@
         var totalImp = imp.reduce(function (t, i) { return t + (Number(i.gain_importance) || 0); }, 0);
         var offRows = inSet ? imp.filter(function (i) { return !inSet(i.feature); }) : [];
         var offShare = totalImp > 0 ? offRows.reduce(function (t, i) { return t + (Number(i.gain_importance) || 0); }, 0) / totalImp : 0;
+        function featText(f) { var l = LB.feature(f); return l ? l + " (" + f + ")" : f; }
+        var mergedBanner = null;
+        if (served) {
+          var bits = [];
+          if (outside.length) bits.push(plural(outside.length, "of the " + imp.length + " rows here uses a feature", "of the " + imp.length + " rows here use features") + " that the served model does not use: " + outside.map(featText).join(", ") + ". Together they carry " + pct(offShare, 1) + " of the total importance shown, so this chart describes a stored run, not the served model.");
+          if (noRow.length) bits.push(plural(noRow.length, "served feature has", "served features have") + " no importance row: " + noRow.map(featText).join(", ") + ".");
+          mergedBanner = bits.length ? el("p", { class: "notes alert", text: bits.join(" ") }) : el("p", { class: "note", text: "All " + imp.length + " importance rows are in the served feature set (" + served.length + " features)." });
+        }
         out.push(card("Feature importance (stored run)", imp.length ? el("div", { class: "imp" }, [
-          inSet && offRows.length ? el("p", { class: "notes alert", text: plural(offRows.length, "of the " + imp.length + " rows here uses a feature", "of the " + imp.length + " rows here use features") + " that the served model does not use. Together they carry " + pct(offShare, 1) + " of the total importance shown, so this chart describes a stored run, not the served model." }) : null,
+          mergedBanner,
           el("p", { class: "note", text: IMPORTANCE_METHOD }),
           barList(imp.map(function (i) {
             var g = i.group || "base", off = inSet && !inSet(i.feature), label = LB.feature(i.feature);
@@ -272,15 +280,10 @@
               value: i.gain_importance, text: pct(i.gain_importance, 1),
               opts: { color: gc.map[g], title: (label || i.feature) + " [" + i.feature + "] | " + groupText(g) + " (" + g + ")" + (off ? " | not in the served feature set" : "") } };
           }), function (t) { return pct(t, 0); }),
-          el("p", { class: "legend" }, gc.order.map(function (g) { return el("span", {}, [el("i", { class: "sw-box", style: "background:" + gc.map[g] }), groupText(g)]); })),
-          served ? el("p", { class: outside.length || noRow.length ? "notes" : "note" }, outside.length || noRow.length
-            ? "Not every importance row is in the served feature set (" + served.length + " features). "
-              + (outside.length ? plural(outside.length, "importance row is", "importance rows are") + " outside it: " + outside.join(", ") + ". " : "")
-              + (noRow.length ? plural(noRow.length, "served feature has", "served features have") + " no importance row: " + noRow.join(", ") + "." : "")
-            : "All " + imp.length + " importance rows are in the served feature set.") : null
+          el("p", { class: "legend" }, gc.order.map(function (g) { return el("span", {}, [el("i", { class: "sw-box", style: "background:" + gc.map[g] }), groupText(g)]); }))
         ]) : empty("No feature importance is stored."), d, "importance"));
 
-        out.push(card("Ablation: does adding a group help?", ablation(arr(d.ablation), servedGroups, info && info.model_name), d, "ablation"));
+        out.push(card("Ablation: does adding a group help?", ablation(arr(d.ablation), servedGroups, info && info.model_name, served), d, "ablation"));
         return out;
       });
     });
@@ -297,7 +300,26 @@
     return (r === 0 ? "0.00" : signed(r, 2)) + " pts";
   }
 
-  function ablation(list, servedGroups, servedModel) {
+  // Display label for an ablation row name, or null when any part is unknown (the caller then shows the raw name only).
+  var SET_PARTS = { base: "Core features", g1: "Order shape and trend", g2: "Holidays and trading days", g3: "Same period last year", g4: "Returns and customer mix" };
+  function setLabel(name) {
+    var n = String(name), noCal = /_no_calendar$/.test(n);
+    if (noCal) n = n.replace(/_no_calendar$/, "");
+    var out = [];
+    var parts = n === "base_plus_christmas" ? ["base", "+christmas"] : n.split("+");
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (p === "+christmas") out.push("Weeks until Christmas");
+      else if (Object.prototype.hasOwnProperty.call(SET_PARTS, p)) out.push(SET_PARTS[p]);
+      else return null;
+    }
+    return out.join(" + ") + (noCal ? ", without month and week of year" : "");
+  }
+
+  // Source: models/chosen_groups.json (decision_rule), written by src/ablation.py decide_chosen_groups.
+  var WHY_SERVED = "Why this set: it was picked by the rule \"lowest mean validation WAPE among sets that improve at least 4 of 5 folds over base\", applied to the random forest (raw) run, where it scored lowest. The stored files do not say why it was kept over the best row of the other runs.";
+
+  function ablation(list, servedGroups, servedModel, served) {
     var rows = list.filter(function (a) { return !missing(a.val_wape); }).map(function (a) {
       var g = splitGroups(a.feature_groups);
       return { name: g.name, run: txt(a.model_name) + (g.mode ? " (" + g.mode + ")" : ""), model: a.model_name, wape: a.val_wape, bias: a.val_bias, note: a.note };
@@ -305,7 +327,13 @@
     if (!rows.length) return empty("No ablation results are stored.");
     var runs = [];
     rows.forEach(function (r) { if (runs.indexOf(r.run) < 0) runs.push(r.run); });
-    var servedName = servedGroups && servedGroups.length ? servedGroups.join("+") : null;
+    // The served feature set is the served groups, minus month and week_of_year when the served list lacks them
+    // (base+g3_no_calendar: 13 core + 3 prior-year = 16). Without the served list, no row is tagged.
+    var servedName = null;
+    if (servedGroups && servedGroups.length && served) {
+      var hasCal = served.indexOf("month") >= 0 || served.indexOf("week_of_year") >= 0;
+      servedName = servedGroups.join("+") + (hasCal ? "" : "_no_calendar");
+    }
     // Open on "ridge (raw)" when it is stored; otherwise on the run where the served feature groups score best.
     var run = runs[0], bestW = Infinity;
     if (servedName) rows.forEach(function (r) { if (r.name === servedName && r.wape < bestW) { bestW = r.wape; run = r.run; } });
@@ -326,14 +354,15 @@
       if (base === null) headline = "This run has no plain \"base\" row, so no comparison is shown.";
       else {
         var gain = (base - best.wape) * 100, flat = others.filter(function (r) { return Math.abs((r.wape - base) * 100) < MEANINGFUL_PTS; }).map(function (r) { return r.name; });
-        headline = (gain >= MEANINGFUL_PTS ? "Best gain: " + best.name + " lowers validation WAPE by " + fmt(gain, 2) + " pts, from " + pct(base, 2) + " to " + pct(best.wape, 2) + ". " : "No feature set lowers validation WAPE by " + MEANINGFUL_PTS.toFixed(2) + " pts or more. ")
-          + (flat.length ? "No meaningful gain (under " + MEANINGFUL_PTS.toFixed(2) + " pts either way): " + flat.join(", ") + "." : "Every other set changed WAPE by " + MEANINGFUL_PTS.toFixed(2) + " pts or more.");
+        headline = (gain >= MEANINGFUL_PTS ? "Best gain: " + (setLabel(best.name) || best.name) + " lowers validation WAPE by " + fmt(gain, 2) + " pts, from " + pct(base, 2) + " to " + pct(best.wape, 2) + ". " : "No feature set lowers validation WAPE by " + MEANINGFUL_PTS.toFixed(2) + " pts or more. ")
+          + (flat.length ? "No meaningful gain (under " + MEANINGFUL_PTS.toFixed(2) + " pts either way): " + flat.map(function (n) { return setLabel(n) || n; }).join(", ") + "." : "Every other set changed WAPE by " + MEANINGFUL_PTS.toFixed(2) + " pts or more.");
       }
       Shelf.replace(area, [
         el("p", { class: "plain", text: headline }),
         el("p", { class: "note", text: "This table is the " + sel.value + " run: " + plural(mine.length, "feature set", "feature sets") + " scored on validation data, each compared with that run's own base row." +
-          (servedModel ? (servedAblated ? "" : " The served model (" + servedModel + ") was not ablated itself, so the tagged row shows the served feature groups on this run's model.") : "") }),
-        table(["Feature groups", "Validation WAPE", "Change vs base", "Bias (units)", "Meaningful gain?"], sorted.map(function (r) {
+          (servedModel ? (servedAblated ? "" : " The served model (" + servedModel + ") was not ablated itself, so the \"served groups\" tag marks the row that matches its feature set (" + servedName + ", " + (served ? served.length : "?") + " features) as scored on this run's model.") : "") }),
+        servedName ? el("p", { class: "note", text: WHY_SERVED }) : null,
+        table(["Feature set", "Validation WAPE", "Change vs base", "Bias (units)", "Meaningful gain?"], sorted.map(function (r) {
           var diff = base === null ? null : (r.wape - base) * 100, verdict;
           if (r === baseRow) verdict = "reference";
           else if (diff === null) verdict = "n/a";
@@ -341,8 +370,8 @@
           else if (diff >= MEANINGFUL_PTS) verdict = "no, worse";
           else verdict = "no meaningful change";
           var tag = servedName && r.name === servedName ? el("span", { class: "badge", text: servedAblated ? "served model" : "served groups" }) : null;
-          return { cls: tag ? "sel" : null, cells: [{ node: el("span", { title: r.name }, [comboText(r.name), el("small", { class: "lbl-id", text: r.name }), tag ? " " : null, tag]) }, { t: pct(r.wape, 2), n: 1 }, { t: diff === null ? "n/a" : wapeChange(diff), n: 1 }, { t: signed(r.bias, 1), n: 1 }, { t: verdict, n: 1 }] };
-        }))
+          return { cls: tag ? "sel" : null, cells: [{ node: el("span", { title: r.name }, [setLabel(r.name) || r.name, tag ? " " : null, tag, setLabel(r.name) ? el("small", { class: "lbl-id", text: r.name }) : null]) }, { t: pct(r.wape, 2), n: 1 }, { t: diff === null ? "n/a" : wapeChange(diff), n: 1 }, { t: signed(r.bias, 1), n: 1 }, { t: verdict, n: 1 }] };
+        }), "abl")
       ]);
     }
     sel.addEventListener("change", draw);
