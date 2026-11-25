@@ -83,7 +83,7 @@ Rather than silently modifying C10, we propose:
 
 - **Date:** 2026-11-25
 - **Status:** Proposed (Task R0)
-- **Affected Files:** `dashboard/` (pages, `css/`, `js/`), `.agents/rules/04-frontend-rules.md` (150 KB line), `docs/SRS.md` NFR-12 (150 KB) and Section 8.4 (v1 tokens). None of the rules or SRS text is edited by this entry.
+- **Affected Files:** `dashboard/` (pages, `css/`, `js/`), `.agents/rules/04-frontend-rules.md` (150 KB line), `docs/SRS.md` NFR-12 (150 KB) and Section 8.4 (v1 tokens). The two 150 KB lines now carry the cap below ("docs: size budget wording", 2026-11-25); SRS Section 8.4 is not edited.
 - **Contracts Affected:** None. No file schema or API endpoint changes.
 
 ### Proposed Changes
