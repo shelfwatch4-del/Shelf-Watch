@@ -53,11 +53,25 @@
       var tr = rs.map(function (r) { return rect(r.querySelector(".cls-track")); });
       var rr = rs.map(rect);
       var rel = tr.map(function (t, k) { return t.left - rr[k].left; });
-      if (!tr.every(function (t) { return near(t.width, tr[0].width); }) || !rr.every(function (r) { return near(r.top, rr[0].top) && near(r.height, rr[0].height); }) || !rel.every(function (x) { return near(x, rel[0]); })) { rowsOk = false; detail = "row " + i; }
+      if (!rr.every(function (r) { return near(r.top, rr[0].top) && near(r.height, rr[0].height); })) { rowsOk = false; detail = "row " + i; }
     }
-    if (cols === 4) check("row " + "tracks match across the four columns (width, top, height, offset)" + tag, rowsOk, detail);
+    if (cols === 4) check("row " + "rows sit at the same top with the same height across the four columns" + tag, rowsOk, detail);
     var colsSeen = {}; groups.forEach(function (g) { colsSeen[Math.round(rect(g).left)] = 1; });
     check(cols + " column(s)" + tag, Object.keys(colsSeen).length === cols, Object.keys(colsSeen).length);
+    // Spacing: inside a group label -> bar is tight, and the space to the next group is clearly larger.
+    var rem = parseFloat(w.getComputedStyle(d.documentElement).fontSize) || 16;
+    groups.forEach(function (g, gi) {
+      var r0 = g.querySelector(".cls-row"), lb = rect(r0.querySelector(".cls-name")), tk = rect(r0.querySelector(".cls-track")), ct = rect(r0.querySelector(".cls-count"));
+      var l2b = tk.left - lb.right, b2c = ct.left - tk.right;
+      check("label-to-bar gap about 0.75rem, bar-to-count about 0.5rem in " + g.querySelector("h3").textContent + tag, Math.abs(l2b - 0.75 * rem) < 3 && Math.abs(b2c - 0.5 * rem) < 3, l2b + " / " + b2c);
+      var nx = groups[gi + 1];
+      if (!nx) return;
+      var last = g.querySelectorAll(".cls-row"); var lc = rect(last[last.length - 1].querySelector(".cls-count"));
+      var nl_ = rect(nx.querySelector(".cls-row .cls-name"));
+      var sameLine = nl_.left > lc.right; // next group sits to the right, else it is stacked below
+      var gap = sameLine ? nl_.left - lc.right : nl_.top - lc.bottom;
+      check("gap to next group (" + (sameLine ? "side" : "below") + ") larger than label-to-bar gap and at least 2.5rem after " + g.querySelector("h3").textContent + tag, gap > l2b && gap >= 2.5 * rem - 1, gap + " vs " + l2b);
+    });
     var heights = [].slice.call(d.querySelectorAll(".cls-row")).map(function (r) { return Math.round(rect(r).height); });
     check("all rows the same height" + tag, heights.every(function (h) { return h === heights[0]; }), heights.join(","));
     check("no horizontal overflow in the card" + tag, card.scrollWidth <= card.clientWidth + 1, card.scrollWidth + " > " + card.clientWidth);

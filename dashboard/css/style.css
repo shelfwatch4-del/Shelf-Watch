@@ -258,15 +258,15 @@ th:first-child, td:first-child { text-align: left; }
 }
 
 /* Product intelligence: distribution strip, chips, sortable table, detail */
-.cls-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); align-items: start; margin-top: var(--s1); }
+.cls-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.5rem 3rem; align-items: start; margin-top: var(--s1); }
 .cls-group { min-width: 0; }
 .cls-group h3 { font-size: 16px; font-family: var(--font-text); font-weight: 600; margin: 0 0 var(--s1); height: 24px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cls-rows { list-style: none; margin: 0; padding: 0; }
-.cls-row { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 3ch; column-gap: var(--s1); align-items: center; height: 32px; font-size: 14px; line-height: 1.4; }
+.cls-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; column-gap: 0.75rem; }
+.cls-row { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; height: 32px; font-size: 14px; line-height: 1.4; }
 .cls-name { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cls-track { display: block; height: 12px; background: var(--bin); }
 .cls-fill { display: block; height: 100%; width: var(--w); min-width: 4px; background: var(--slate); }
-.cls-count { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cls-count { margin-left: -0.25rem; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cls-note { margin-bottom: 0; }
 @media (max-width: 899px) { .cls-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 599px) { .cls-grid { grid-template-columns: minmax(0, 1fr); } }
