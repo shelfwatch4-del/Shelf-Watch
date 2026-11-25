@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motion layer smoke test | Shelfwatch</title>
+<style>body{font:14px system-ui}.pass{color:#13704A}.fail{color:#B42318;font-weight:700}iframe{height:700px;border:1px solid #ccc;display:block;margin:8px 0}.box{width:200px;height:100px}.gap{height:3000px}</style>
+</head>
+<body>
+<h1 data-test="verdict">Running...</h1>
+<ol data-test="results"></ol>
+<div data-test="stage"></div>
+<div data-test="frames"></div>
+<script>
+// Every motion function asks matchMedia when it runs, so the answers can be changed during the test.
+var media = { reduce: true, fine: true };
+window.matchMedia = function (q) { return { matches: /reduced-motion/.test(q) ? media.reduce : media.fine }; };
+</script>
+<script src="../js/motion.js"></script>
+<script>
+(function () {
+  "use strict";
+  // Selector for a data-test hook. The app is only ever selected through these, never by class, id or tag.
+  function T(name) { return '[data-test="' + name + '"]'; }
+  var M = window.Shelf.motion, bad = 0, n = 0, note = "";
+  var list = document.querySelector(T("results")), stage = document.querySelector(T("stage")), frames = document.querySelector(T("frames"));
+  function check(name, ok, detail) {
+    n++; if (!ok) bad++;
+    var li = document.createElement("li");
+    li.className = ok ? "pass" : "fail";
+    li.dataset.test = "result"; li.dataset.result = ok ? "pass" : "fail";
+    li.textContent = (ok ? "PASS " : "FAIL ") + name + note + (ok || detail === undefined ? "" : " (" + detail + ")");
+    list.appendChild(li);
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function until(fn, ms) {
+    for (var t = 0; t < (ms || 4000); t += 50) { try { if (fn()) return true; } catch (e) { /* not ready */ } await sleep(50); }
+    return false;
+  }
+  // The runner's virtual time stops animation frames after a while, so frames come from a timer.
+  function timerFrames(w) { w.requestAnimationFrame = function (fn) { return w.setTimeout(fn, 16); }; }
+
+  // add("stats in", parent) -> a new 200 x 100 box
+  function add(cls, parent, tag) {
+    var d = document.createElement(tag || "div");
+    d.className = cls;
+    (parent || stage).appendChild(d);
+    return d;
+  }
+  function counter(to, dec, parent) {
+    var s = add("", parent, "span");
+    s.dataset.count = to;
+    if (dec !== undefined) s.dataset.dec = dec;
+    s.textContent = "start";
+    return s;
+  }
+  function isIn(e) { return e.classList.contains("in"); }
+  function pointer(el, type, x, y, kind) {
+    var r = el.getBoundingClientRect();
+    el.dispatchEvent(new PointerEvent(type, { clientX: r.left + r.width * x, clientY: r.top + r.height * y, pointerType: kind || "mouse" }));
+  }
+  function val(el, name) { return el.style.getPropertyValue(name); }
+  function clean() { window.scrollTo(0, 0); stage.replaceChildren(); }
+
+  function reduced() {
+    media.reduce = true; media.fine = true;
+    check("reducedMotion and finePointer answer from matchMedia", M.reducedMotion() === true && M.finePointer() === true);
+    media.fine = false; media.reduce = false;
+    check("both are live", M.reducedMotion() === false && M.finePointer() === false);
+    media.fine = true; media.reduce = true;
+
+    var c = counter(0);
+    M.countUp(c, { to: 1234.5, decimals: 1 });
+    check("reduced: countUp sets the final value at once", c.textContent === "1,234.5", c.textContent);
+    M.countUp(c, { to: -0.04, decimals: 1 });
+    check("reduced: no negative zero", c.textContent === "0.0", c.textContent);
+    M.countUp(c, { to: -1.19, decimals: 2 });
+    check("reduced: real minus sign", c.textContent === "−1.19", c.textContent);
+    M.countUp(c, { to: "n/a" });
+    check("countUp leaves the text alone when there is no number", c.textContent === "−1.19", c.textContent);
+
+    stage.appendChild(document.createElement("p"));
+    add("gap");
+    var block = add("stats box"), far = counter(902, undefined, block);
+    M.reveal(document.body);
+    check("reduced: reveal adds .in immediately, also below the fold", isIn(block) && block.getBoundingClientRect().top > window.innerHeight);
+    check("reduced: reveal sets the count inside at once", far.textContent === "902", far.textContent);
+    clean();
+  }
+
+  async function reducedPointer() {
+    media.reduce = true; media.fine = true;
+    var t = add("box"), m = add("box");
+    M.tilt(t, { max: 3 }); M.magnetic(m);
+    [t, m].forEach(function (e) { pointer(e, "pointermove", 1, 1); });
+    await sleep(100);
+    check("reduced: tilt sets no variables", t.style.length === 0, t.style.cssText);
+    check("reduced: magnetic sets no variables", m.style.length === 0, m.style.cssText);
+    [t, m].forEach(function (e) { pointer(e, "pointerleave", 1, 1); });
+    check("reduced: leaving sets no variables either", t.style.length === 0 && m.style.length === 0);
+
+    // Motion allowed on the same two elements: the check is live, not fixed at binding.
+    media.reduce = false;
+    M.tilt(t, { max: 3 }); M.magnetic(m); // a second call must not bind again
+    [t, m].forEach(function (e) { pointer(e, "pointermove", 1, 1); });
+    await until(function () { return val(t, "--rx") && val(m, "--mx"); });
+    check("tilt reaches 3 degrees at the corner and no more", val(t, "--rx") === "-3.00deg" && val(t, "--ry") === "3.00deg", t.style.cssText);
+    check("magnetic reaches 4 px by 3 px at the corner", val(m, "--mx") === "4.00px" && val(m, "--my") === "3.00px", m.style.cssText);
+    [t, m].forEach(function (e) { pointer(e, "pointermove", 5, -5); });
+    await until(function () { return val(m, "--my") === "-3.00px" && val(t, "--rx") === "3.00deg"; });
+    check("both are limited outside the element", val(m, "--mx") === "4.00px" && val(m, "--my") === "-3.00px" && val(t, "--rx") === "3.00deg" && val(t, "--ry") === "3.00deg", m.style.cssText + t.style.cssText);
+    [t, m].forEach(function (e) { pointer(e, "pointerleave", 1, 1); });
+    check("both reset on leave", t.style.length === 0 && m.style.length === 0, t.style.cssText + m.style.cssText);
+    pointer(m, "pointermove", 1, 1); pointer(m, "pointerleave", 1, 1);
+    await sleep(100);
+    check("a frame still waiting when the pointer leaves sets nothing", m.style.length === 0, m.style.cssText);
+    [t, m].forEach(function (e) { pointer(e, "pointermove", 1, 1, "touch"); });
+    media.fine = false;
+    [t, m].forEach(function (e) { pointer(e, "pointermove", 1, 1); });
+    await sleep(100);
+    check("no tilt or pull for touch or a coarse pointer", t.style.length === 0 && m.style.length === 0, t.style.cssText + m.style.cssText);
+    media.fine = true;
+    clean();
+  }
+
+  // Does the browser run observers here? Under the runner's virtual time it draws only a frame or two, so none fire.
+  async function observersRun() {
+    var seen = [], probe = add("box");
+    var io = new IntersectionObserver(function (e) { seen.push(e[e.length - 1].isIntersecting); });
+    add("gap");
+    io.observe(probe);
+    probe.scrollIntoView(); await sleep(200);
+    window.scrollTo(0, probe.offsetTop + 2000);
+    var fired = await until(function () { return seen.indexOf(true) >= 0 && seen[seen.length - 1] === false; }, 1500);
+    io.disconnect(); clean();
+    return fired;
+  }
+
+  // Stands in for IntersectionObserver where it cannot run: the same geometry and thresholds, checked on a timer.
+  function StandIn(callback, opts) {
+    var items = [], steps = opts.threshold || [0];
+    var margin = (opts.rootMargin || "0px").split(" ").map(function (m) { return parseFloat(m) / 100 * (/%/.test(m) ? window.innerHeight : 0); });
+    var top = -margin[0], bottom = window.innerHeight + (margin[2] || 0);
+    this.observe = function (el) { items.push({ el: el, last: null }); };
+    this.unobserve = function (el) { items = items.filter(function (i) { return i.el !== el; }); };
+    setInterval(function () {
+      items.slice().forEach(function (i) {
+        var r = i.el.getBoundingClientRect(), h = Math.min(r.bottom, bottom) - Math.max(r.top, top), ratio = h > 0 && r.height ? h / r.height : 0;
+        var touches = h > 0 && ratio >= steps[0], level = touches ? steps.filter(function (s) { return ratio >= s; }).length : 0;
+        if (i.last === level) return;
+        i.last = level;
+        callback([{ target: i.el, isIntersecting: touches, intersectionRatio: ratio, intersectionRect: { height: Math.max(0, h) } }]);
+      });
+    }, 30);
+  }
+
+  // Real scrolling, and the real IntersectionObserver wherever it runs.
+  async function scrolling() {
+    media.reduce = false;
+    if (!await observersRun()) { window.IntersectionObserver = StandIn; timerFrames(window); note = " (stand-in observer)"; }
+    add("gap");
+    var card = add("card box"), outer = counter(902, undefined, card);
+    var inner = add("stats", card), nested = counter(2468, undefined, inner);
+    var runs = 0, two = 0;
+    M.reveal(stage); M.reveal(stage);
+    M.once(card, function (e) { if (e === card) runs++; });
+    M.once(card, function () { two++; });
+    await sleep(300);
+    check("motion: no .in before the block is in view", !isIn(card) && outer.textContent === "start" && runs === 0);
+    card.scrollIntoView();
+    var ok = await until(function () { return isIn(card); });
+    check("motion: reveal adds .in after the block scrolls into view", ok);
+    check("motion: once runs every function, one time each", runs === 1 && two === 1, runs + "," + two);
+    check("motion: a block inside a block is revealed too", await until(function () { return isIn(inner); }));
+    var both = await until(function () { return outer.textContent === "902" && nested.textContent === "2,468"; });
+    check("motion: reveal starts the counts and they end on the exact value", both, outer.textContent + " " + nested.textContent);
+    await sleep(1200); // the count reaches its rounded end value a few frames before it stops
+    outer.textContent = "kept"; card.classList.remove("in");
+    window.scrollTo(0, 0); await sleep(300); card.scrollIntoView(); M.reveal(stage); await sleep(300);
+    check("motion: reveal works once per block", !isIn(card) && outer.textContent === "kept" && runs === 1);
+    clean();
+
+    add("gap");
+    var tall = add("card");
+    tall.style.height = window.innerHeight * 20 + "px"; // can never show 12% of itself
+    M.reveal(stage);
+    await sleep(200);
+    var before = isIn(tall);
+    tall.scrollIntoView();
+    check("motion: a block far taller than the screen is still revealed", !before && await until(function () { return isIn(tall); }));
+    clean();
+    await spy();
+  }
+
+  async function spy() {
+    var links = ["a", "b", "c"].map(function (k) { var a = add("", stage, "a"); a.setAttribute("href", "#spy-" + k); return a; });
+    var parts = ["a", "b", "c"].map(function (k) { var d = add(""); d.id = "spy-" + k; d.style.height = "1500px"; return d; });
+    function current() { return links.map(function (a) { return a.getAttribute("aria-current") || "-"; }).join(); }
+    M.sectionSpy(links, parts);
+    parts[1].scrollIntoView();
+    check("sectionSpy marks the section in view", await until(function () { return current() === "-,true,-"; }), current());
+    parts[2].scrollIntoView();
+    check("sectionSpy moves the mark, only one link has it", await until(function () { return current() === "-,-,true"; }), current());
+    clean(); note = "";
+  }
+
+  async function counting() {
+    media.reduce = false;
+    var c = counter(0), seen = [];
+    var watch = new MutationObserver(function () { seen.push(Number(c.textContent.replace(/,/g, ""))); });
+    watch.observe(c, { childList: true });
+    M.countUp(c, { to: 12345, duration: 200 });
+    var ok = await until(function () { return c.textContent === "12,345"; });
+    await sleep(50); watch.disconnect();
+    check("motion: countUp ends on the exact value", ok, c.textContent);
+    check("motion: countUp starts near 0 and only goes up", seen[0] < 1235 && seen.every(function (v, i) { return !i || v >= seen[i - 1]; }) && seen.length > 2, seen.length + " steps");
+    M.countUp(c, { to: 500, duration: 5000 }); M.countUp(c, { to: 7, duration: 50 });
+    await sleep(400);
+    check("motion: a new count replaces a running one", c.textContent === "7", c.textContent);
+    M.countUp(c, { to: 900, duration: 60000 });
+    await sleep(100); media.reduce = true; await sleep(100);
+    check("motion: turning reduced motion on finishes a running count", c.textContent === "900", c.textContent);
+    media.reduce = false;
+    clean();
+  }
+
+  var PAGES = ["index.html", "predict.html", "intelligence.html", "inventory.html", "analysis.html"];
+
+  // The wiring in common.js, on the real pages in mock mode. The stubs go in before the page's own scripts, so no
+  // frame is asked for before there is a timer to answer it.
+  async function wiring(file) {
+    var f = document.createElement("iframe"), tag = " [" + file + "]";
+    var stubs = '<base href="../"><scr' + "ipt>var answers={reduce:false,fine:true};" +
+      "matchMedia=function(q){return{matches:/reduced-motion/.test(q)?answers.reduce:/pointer/.test(q)?answers.fine:false}};" +
+      "requestAnimationFrame=function(fn){return setTimeout(fn,16)};</scr" + "ipt>";
+    f.width = 1100; f.srcdoc = (await (await fetch("../" + file)).text()).replace("<head>", "<head>" + stubs);
+    frames.appendChild(f);
+    f.scrollIntoView();
+    var ready = await until(function () { return f.contentDocument.querySelector(T("build-stamp")).textContent.indexOf("Model ") === 0; }, 8000);
+    var w = f.contentWindow, d = f.contentDocument;
+    check("the motion layer is loaded" + tag, ready && !!w.Shelf.motion);
+    if (!ready || !w.Shelf.motion) return;
+    var answers = w.answers, hdr = d.querySelector(T("header"));
+    w.scrollTo(0, 400); w.dispatchEvent(new w.Event("scroll"));
+    check("headerScroll is wired" + tag, await until(function () { return hdr.classList.contains("shrunk") && parseFloat(val(hdr, "--scroll")) > 0; }));
+    w.scrollTo(0, 0); w.dispatchEvent(new w.Event("scroll"));
+
+    // Content that a page adds later. These are new elements of the test, with the class names the rules are for.
+    var host = d.createElement("div"), parts = {};
+    ["card", "stats", "stat", "btn-primary"].forEach(function (k) { parts[k] = d.createElement(k === "btn-primary" ? "button" : "div"); parts[k].className = k === "btn-primary" ? "btn btn-primary" : k; parts[k].textContent = "x"; });
+    parts.stats.appendChild(parts.stat);
+    [parts.card, parts.stats, parts["btn-primary"]].forEach(function (e) { host.appendChild(e); });
+    answers.reduce = true; // the .in must not depend on the frame being drawn
+    d.querySelector("main").prepend(host);
+    check("later .card and .stats are revealed" + tag, await until(function () { return isIn(parts.card) && isIn(parts.stats); }));
+    answers.reduce = false;
+    [parts.stat, parts["btn-primary"]].forEach(function (e) {
+      var r = e.getBoundingClientRect();
+      e.dispatchEvent(new w.PointerEvent("pointermove", { clientX: r.right, clientY: r.bottom, pointerType: "mouse" }));
+    });
+    await until(function () { return val(parts.stat, "--ry") && val(parts["btn-primary"], "--mx"); });
+    check("later .stat tilts" + tag, val(parts.stat, "--ry") === "3.00deg", parts.stat.style.cssText);
+    check("later .btn-primary is magnetic" + tag, val(parts["btn-primary"], "--mx") === "4.00px", parts["btn-primary"].style.cssText);
+    check("the tilt and the pull are drawn" + tag, w.getComputedStyle(parts.stat).transform.indexOf("matrix3d") === 0 && w.getComputedStyle(parts["btn-primary"]).translate !== "none",
+      w.getComputedStyle(parts.stat).transform + " " + w.getComputedStyle(parts["btn-primary"]).translate);
+    check("pressables have the hard shadow" + tag, /3px 3px 0px/.test(w.getComputedStyle(parts["btn-primary"]).boxShadow), w.getComputedStyle(parts["btn-primary"]).boxShadow);
+    host.remove();
+  }
+
+  (async function () {
+    reduced();
+    await scrolling(); // first of the timed parts: it needs real frames, which virtual time stops after a while
+    timerFrames(window);
+    await reducedPointer();
+    await counting();
+    for (var i = 0; i < PAGES.length; i++) await wiring(PAGES[i]);
+
+    var src = await (await fetch("../js/motion.js")).text();
+    check("no innerHTML or eval in motion.js", src.length > 500 && !/innerHTML|outerHTML|insertAdjacentHTML|\beval\(/.test(src));
+    check("the motion layer has exactly the nine functions", Object.keys(M).sort().join() === "countUp,finePointer,headerScroll,magnetic,once,reducedMotion,reveal,sectionSpy,tilt", Object.keys(M).sort().join());
+
+    var v = document.querySelector(T("verdict"));
+    v.textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
+    v.className = bad ? "fail" : "pass";
+  })().catch(function (e) {
+    check("the test ran to the end", false, e.message);
+    document.querySelector(T("verdict")).textContent = "Stopped: " + e.message;
+  });
+})();
+</script>
+</body>
+</html>

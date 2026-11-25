@@ -3,14 +3,21 @@
 h2 { font-size: 26px; margin-bottom: var(--s2); }
 h3 { font-size: 20px; }
 .num, td, th { font-variant-numeric: tabular-nums; }
-.btn { font: 600 14px/1.4 var(--f-body);
+.btn { --sh: 3px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 600 14px/1.4 var(--f-body);
   border: 1px solid var(--ink);
   border-radius: 2px;
   background: transparent;
   color: var(--ink);
   padding: 4px var(--s4);
-  cursor: pointer; }
-.btn:hover { background: var(--bin); }
+  cursor: pointer;
+  /* Pressable lift and sink, and the magnetic pull (kit). */
+  box-shadow: var(--sh) var(--sh) 0 var(--shadow);
+  translate: var(--mx,0px) var(--my,0px);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), translate var(--t-mid) var(--ease), background var(--t-fast); }
+.btn:hover { background: var(--bin); transform: translate(-1px,-1px); box-shadow: calc(var(--sh) + 1px) calc(var(--sh) + 1px) 0 var(--shadow); }
+.btn:active { transform: translate(var(--sh),var(--sh)); box-shadow: 0 0 0 var(--shadow); }
+.btn-sm, .btn.sm { --sh: 2px; }
+.btn-ghost, .btn-ghost:hover, .btn-ghost:active { transform: none; box-shadow: none; }
 .btn-primary { background: var(--y); color: #16212B; border-color: #16212B; }
 .btn-primary:hover { background: var(--y); text-decoration: underline; }
 .panel { border: 1px solid var(--ln); background: var(--pn); padding: var(--s4); margin-top: var(--s4); }
@@ -41,7 +48,7 @@ th:first-child, td:first-child { text-align: left; }
 .ferr:empty { display: none; }
 .hint { color: var(--mu); font-size: 12px; }
 .fbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s4); }
-.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; translate: none; box-shadow: none; }
 .note { color: var(--mu); font-size: 13px; }
 .badge .ico-inline { width: 12px; height: 12px; fill: currentColor; stroke: none; vertical-align: -1px; }
 .sort-ic { width: 10px; height: 12px; margin-left: 4px; vertical-align: -1px; }
@@ -100,3 +107,15 @@ th.l, td.l { text-align: left; }
 .lbl .lbl-id, .gtag .lbl-id, .chip .lbl-id { display: inline; margin-left: 6px; color: var(--mu); font-size: 12px; font-weight: 400; }
 .chip .lbl-id { display: block; margin-left: 0; }
 .badge.amber { --c: var(--me); --ct: var(--me-t); margin-left: var(--s2); font-size: 12px; }
+
+/* Motion, copied from the kit: tilt, and the draw-in that starts when reveal adds .in (js/motion.js). */
+.stat{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform var(--t-mid) var(--ease)}
+.draw .line{stroke-dasharray:var(--len);stroke-dashoffset:var(--len)}
+.in .draw .line{stroke-dashoffset:0;transition:stroke-dashoffset 1.1s var(--ease)}
+.draw .grow{transform:scaleY(0);transform-box:fill-box;transform-origin:bottom}
+.in .draw .grow{transform:none;transition:transform .6s var(--ease) calc(var(--i,0) * 35ms)}
+.draw .fade{opacity:0}
+.in .draw .fade{opacity:1;transition:opacity .5s var(--ease) .7s}
+@media (prefers-reduced-motion:reduce){
+  .stat{transform:none!important}
+}

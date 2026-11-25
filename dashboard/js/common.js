@@ -156,6 +156,8 @@
 
   // Shelf.icon comes from js/icons.js; without it (bare test pages) the shell simply has no icons.
   function icon(name) { return window.Shelf && window.Shelf.icon ? window.Shelf.icon(name) : null; }
+  // The same for Shelf.motion from js/motion.js: without it the shell simply does not move.
+  function motion() { return window.Shelf && window.Shelf.motion; }
 
   // The inline script in <head> set data-theme before the first paint. If storage is blocked the choice
   // lasts for the current page.
@@ -220,23 +222,33 @@
     return header;
   }
 
-  // Shrinks after 40 px and grows back under 20 px. The gap is wider than the 14 px the header loses, so it
-  // cannot flicker. Also draws the scroll-progress line and publishes the header height for sticky content.
+  // Publishes the header height for sticky content below it; the shrinking itself is in js/motion.js.
   function watchHeader(header) {
-    var queued = false, root = document.documentElement;
-    function update() {
-      var max = root.scrollHeight - window.innerHeight;
-      header.style.setProperty("--scroll", (max > 0 ? Math.min(100, window.scrollY / max * 100) : 0) + "%");
-      header.classList.toggle("shrunk", window.scrollY > (header.classList.contains("shrunk") ? 20 : 40));
-      queued = false;
-    }
-    function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
-    window.addEventListener("scroll", queue, { passive: true });
-    window.addEventListener("resize", queue, { passive: true });
+    if (motion()) motion().headerScroll(header);
     if (window.ResizeObserver) {
-      new ResizeObserver(function () { root.style.setProperty("--hdr-off", header.offsetHeight + "px"); }).observe(header);
+      new ResizeObserver(function () {
+        document.documentElement.style.setProperty("--hdr-off", header.offsetHeight + "px");
+      }).observe(header);
     }
-    queue();
+  }
+
+  // Motion for the page and for everything the pages add later.
+  function wireMotion() {
+    var m = motion();
+    if (!m) return;
+    function bind(root) {
+      m.reveal(root);
+      [[".btn-primary", m.magnetic], [".stat", m.tilt]].forEach(function (rule) {
+        if (root.matches(rule[0])) rule[1](root);
+        root.querySelectorAll(rule[0]).forEach(function (n) { rule[1](n); });
+      });
+    }
+    bind(document.body);
+    new MutationObserver(function (records) {
+      records.forEach(function (r) {
+        r.addedNodes.forEach(function (n) { if (n.nodeType === 1) bind(n); });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
   }
 
   // On phones the nav scrolls sideways: bring the current tab into view without moving the page.
@@ -360,9 +372,10 @@
     if (tape) tape.replaceChildren(buildDisclaimer());
     if (route) route.replaceChildren(buildRoute(file));
     if (foot) foot.replaceChildren(buildFooter());
+    wireMotion();
   }
 
-  // Added to window.Shelf, not replacing it: js/icons.js may have put Shelf.icon there already.
+  // Added to window.Shelf, not replacing it: js/icons.js and js/motion.js may be there already.
   window.Shelf = Object.assign(window.Shelf || {}, {
     el: el,
     replace: replace,
