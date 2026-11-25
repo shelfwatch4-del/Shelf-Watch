@@ -108,9 +108,26 @@ Rather than silently modifying C10, we propose:
 | `design-kit.html` | 114,086 | 31,039 |
 | Product after R0 plus `design-kit.html` | 358,844 | 104,268 |
 
+### Sizes by Type (Task R1b, bytes)
+
+Committed files (LF line endings), R0 = commit `411ce9b`, now = R1b. Gzip is the sum of the files compressed one by one at level 9.
+
+| Type | R0 files | R0 bytes | R0 gzip | Now files | Now bytes | Now gzip |
+|---|---|---|---|---|---|---|
+| HTML (five pages) | 5 | 8,163 | 3,738 | 5 | 12,172 | 5,389 |
+| CSS | 1 | 29,390 | 6,696 | 5 | 36,781 | 10,677 |
+| JS, with `config.js` | 9 | 204,645 | 62,651 | 10 | 214,735 | 66,446 |
+| **Product total** | 15 | **242,198** | 73,085 | 20 | **263,688** | 82,512 |
+| `design-kit.html` (not in the budget; tracked since `294942e`) | 1 | 114,086 | 31,039 | 1 | 115,611 | 31,422 |
+
+The R0 table above says 244,758 for the product after R0. The gap of 2,560 bytes is consistent with counting on disk, where some files had Windows line endings (CRLF); use this table for comparisons.
+
+### Decided
+- **`design-kit.html` does not count** toward the 300 KB budget (Task R1b, 2026-11-25). No product page loads it; it is a reference document that the footer links to. `dashboard/DESIGN.md` Section 13 says the same. The product total is 263,688 bytes, below 300 KB.
+
 ### Open Points
-- The product files were **already above 150 KB** before this task.
-- `dashboard/DESIGN.md` Section 13 excludes only fonts and mock data from the budget. Counted that way, `design-kit.html` takes the total **above 300 KB** today. The team must decide whether the kit, `tests/` and `prototype/` count; the proposal is that only files the five pages load count.
+- The product files were **already above 150 KB** before R0.
+- Whether `tests/` and `prototype/` count is still open. The proposal is that only files the five pages load count; the tables here leave both out.
 
 ---
 

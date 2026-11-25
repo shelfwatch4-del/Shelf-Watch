@@ -63,7 +63,7 @@ Light theme = **Day shift**, dark theme = **Night shift**. Set `data-theme` on `
 
 Other tokens: radius `--r: 2px` (never more), spacing `4 8 12 16 24 32 48 64`, easing `--ease: cubic-bezier(.2,.8,.2,1)` and `--ease-pop: cubic-bezier(.3,1.45,.55,1)`, durations `--t-fast 120ms`, `--t-mid 220ms`, `--t-slow 650ms`, page width `--page: 1440px`, gutter `clamp(16px, 3vw, 40px)`, header height `--hdr-h: 64px`.
 
-**Measured contrast** (WCAG, on `--pn` / `--bg`): Day shift: ink 15.3 / 13.4, muted 5.8 / 5.1, high text 6.2 / 5.4, medium text 5.9 / 5.1, low text 5.7 / 5.0. Night shift: ink 13.8 / 15.3, muted 6.3 / 7.0, high text 6.6, medium text 8.1, low text 7.9; text on `--solid` 6.6; `--bar` and every group colour at least 4.4 against the panel. Ink on yellow 10.5. All pass AA for body text; re-measure any token you change.
+**Measured contrast** (WCAG, on `--pn` / `--bg`): Day shift: ink 15.3 / 13.4, muted 5.8 / 5.1, high text 6.2 / 5.4, medium text 5.9 / 5.1, low text 5.7 / 5.0. Night shift: ink 13.8 / 15.3, muted 6.3 / 7.0, high text 6.6, medium text 8.1, low text 7.9; text on `--solid` 6.6; `--bar` and every group colour at least 4.4 against the panel. Ink on yellow 10.5. Labels on fills and tints (kit, Day / Night): "Received" text `#041811` on `--lo` 4.50 / 6.86; matrix cell code (`.mcell .k`, opacity .86) on the deepest cell, AY, 5.18 / 4.54; text on an empty matrix cell (BZ, CX, CZ: `--mu` at full opacity) 5.80 / 6.29 on the panel and 4.59 / 5.20 on the hatch stripes. All pass AA for body text; re-measure any token or label you change.
 
 **Changes from v1** (record them in `CHANGE_REQUESTS.md`): added `--pn2 --ln2 --ysoft --shadow --dot`, text variants of the risk colours (the old orange failed AA as text), group colours, hatch and grid colours. The rule "no shadows" becomes "no blurred shadows; hard offset shadows only on things you can press."
 
@@ -73,7 +73,7 @@ Other tokens: radius `--r: 2px` (never more), spacing `4 8 12 16 24 32 48 64`, e
 
 | Role | Font | Size and weight |
 |---|---|---|
-| Page title | Big Shoulders Display | clamp(44px, 6vw, 84px), 800 |
+| Page title | Big Shoulders Display | clamp(40px, 5vw, 72px), 800, `max-width: 30ch`, balanced wrapping |
 | Section title | Big Shoulders Display | 38px, 800, with an outlined section number (64px, `-webkit-text-stroke`) |
 | Card title | Big Shoulders Display | 23px, 800 |
 | Big numbers (stats, forecasts) | Big Shoulders Display | 48px, 800, tabular |
@@ -90,10 +90,15 @@ Rules: sentence case everywhere. Numbers use `en-GB` formatting with thousands s
 
 - **Page**: `max-width: 1440px`, gutter as above, a 12-column grid with 24 px gaps.
 - **Page head**: one column at every width, 44 px between its two parts. First the overline (yellow location tag "Step 4 of 7" plus a micro label), the H1 and a lead paragraph (at most 38em wide, so lines stay readable). Below them, the **routine route map** (see 8.10) as a full-width strip.
-- **H1 size**: `clamp(40px, 5vw, 72px)`, `max-width: 30ch`, balanced wrapping; this replaces the page-title size in section 3. 30ch is the narrowest measure at which Home's live sentence fits in 2 lines at 1440 px (4 at 390 px) for every wording, up to "100 of 100 products".
+- **H1 size**: *superseded; section 3 now holds the page-title size and width.* Why 30ch: it is the narrowest measure at which Home's live sentence fits in 2 lines at 1440 px (4 at 390 px) for every wording, up to "100 of 100 products".
 - **Common splits**: `8 + 4` (chart + reading guide), `6 + 6` (two related pictures), `4 + 4 + 4` (states, small multiples), full width (tables, long charts).
 - **Analysis**: a sticky "aisle index" on the left (230 px) and the content on the right.
-- **Breakpoints**: below 1100 px every split stacks and the aisle index becomes a horizontal scroller. Below 760 px the nav becomes a scrolling row under the brand, section numbers sit above their titles, ledger rows become stock cards, and bar rows put the bar on its own line.
+- **Breakpoints**:
+  - At 1240 px and below, the nav gets tighter: 13 px text, 16 px icons and smaller gaps.
+  - At 1100 px and below, every split stacks and the aisle index becomes a horizontal scroller.
+  - At 1099 px and below, the nav becomes its own scrolling row under the brand. The page itself still never scrolls sideways.
+  - At 760 px and below, nav tabs go back to 14 px text, section numbers sit above their titles, ledger rows become stock cards, and bar rows put the bar on its own line.
+  - At 380 px and below, the brand drops to 26 px and the header gaps tighten, so the header fits.
 - **No horizontal page scroll** at 390, 1100 or 1440 px. Every grid child gets `min-width: 0`.
 
 ---
@@ -102,13 +107,13 @@ Rules: sentence case everywhere. Numbers use `en-GB` formatting with thousands s
 
 | Part | Spec |
 |---|---|
-| Header | Sticky, with a 2 px ink bottom rule. It shrinks from 64 to 50 px after 40 px of scroll. A 2 px yellow **scroll-progress line** runs along the bottom edge. |
+| Header | Sticky, with a 2 px ink bottom rule. It shrinks from 64 to 50 px above 40 px of scroll and grows back below 20 px; the gap between the two is wider than the 14 px the header loses, so it cannot flicker. At 1099 px and below it has two rows, with the nav on the second. A 2 px yellow **scroll-progress line** runs along the bottom edge. |
 | Brand | The shelf logo (two uprights, two yellow boards) and "Shelfwatch". |
-| Nav | Five tabs with icon and label. A yellow 5 px tab on the left **pulls out to fill the tab on hover** (width transition). The current page is ink-filled and has `aria-current="page"`. |
-| Data LED | "Mock data" (amber, steady) or "Live" (green, slow pulse), from `config.js apiBase`. A tooltip names the source. |
+| Nav | Five tabs with icon and label. A yellow 5 px tab on the left **pulls out to fill the tab on hover** (width transition). The current page is ink-filled and has `aria-current="page"`. The focus ring is drawn **inside** the tab (`outline-offset: -3px`), because the scrolling row clips anything drawn outside it. Sizes per width: section 4. |
+| Data LED | "Mock data" (amber, steady) or "Live" (green, slow pulse), from `config.js apiBase`. A tooltip names the source. A third state, red (`.led.down`, `--hi`, steady), means not reachable; the footer health LED uses it. The word always says the state, so colour is never the only signal. |
 | Theme switch | Button "Day shift" (sun) / "Night shift" (moon), `aria-pressed`, stored in `localStorage` with try/catch. |
 | Page head | One column: tag row, H1 and lead, then the route strip (section 4). |
-| Route strip | Full content width. Seven 28 px stations spread evenly (`display: flex; justify-content: space-between`), with the dashed line running behind them from the first station to the last. Labels are centred under their station, except the first (left-aligned) and the last (right-aligned), so the strip meets both page edges; label width `clamp(80px, 10.5vw, 150px)`. "You are here" sits above the current station, aligned the same way, and never wraps. A station that is also on this page has an ink border and a 5 px yellow bottom edge. Below 760 px only the current station keeps its label. |
+| Route strip | Full content width. Seven 28 px stations spread evenly (`display: flex; justify-content: space-between`), with the dashed line running behind them from the first station to the last. Labels are centred under their station, except the first (left-aligned) and the last (right-aligned), so the strip meets both page edges; label width `clamp(80px, 10.5vw, 150px)`. "You are here" sits above the current station, aligned the same way, and never wraps. A station that is also on this page has an ink border and a 5 px yellow bottom edge. At 760 px and below only the current station keeps its label, 150 px wide: left-aligned at the first station, right-aligned at the last, centred at the others. |
 | Disclaimer | Hazard-tape strip with a bold lead-in and the text from `/api/disclaimer` (static fallback). It always shows, with an optional "Why?" disclosure. |
 | Footer | A "packing slip": perforated top edge and four columns (About, Pages, Model and data, System). The System column has an API health LED and the build stamp ("Model ensemble · data to 28 Nov 2011 · forecast week 5 Dec 2011", from `/api/model-info`). Kaggle links appear **only** when `/api/model-info` returns real URLs. |
 | Skip link | "Skip to content", visible on focus. |
@@ -337,6 +342,7 @@ Night shift is the **same palette translated, never inverted**. Wherever Day shi
 - **Intensity runs the same way in both themes**: more products means deeper steel in the matrix, and longer bars mean more.
 - **Yellow on navy turns muddy**, so Night shift highlights with a yellow underline or edge rather than a yellow wash (`--mark` transparent, served and selected rows keep the 4 px yellow edge).
 - The hard shadow becomes a steel slab (`#3A4F63`) so pressables stay visible. Yellow buttons keep a dark border and dark text in both themes.
+- **Print is always Day shift**: the Night tokens sit inside `@media screen`, so a page printed from Night shift uses the Day values.
 - **Test**: put a Day and a Night screenshot of the same page side by side. Every element must be recognisably the same object; only lightness changes.
 
 ## 12. Accessibility checklist
@@ -377,7 +383,7 @@ dashboard/
 ```
 - Every DOM string from the API goes through `textContent` (the kit's `H()`/`S()` helpers do this). No `innerHTML` with data.
 - `data-test="…"` hooks on everything a smoke test touches, so tests do not depend on class names.
-- **Budget**: HTML + CSS + JS (excluding fonts and mock data) ≤ **300 KB** uncompressed, and report the gzip size too. This replaces the old 150 KB line; record it in `CHANGE_REQUESTS.md`.
+- **Budget**: HTML + CSS + JS (excluding fonts, mock data and `design-kit.html`) ≤ **300 KB** uncompressed, and report the gzip size too. This replaces the old 150 KB line; record it in `CHANGE_REQUESTS.md`.
 
 ---
 
