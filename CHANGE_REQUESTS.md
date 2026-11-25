@@ -76,3 +76,37 @@ Rather than silently modifying C10, we propose:
 - `pattern_class` is sourced from `data/processed/product_intelligence.csv` (`smooth`, `erratic`, `intermittent`, `lumpy`) or null if not yet classified.
 - Both fields are already documented in `CONTRACTS.md` (line 136) and `CONTRACTS_ADDENDUM.md` (line 52).
 
+
+---
+
+## CR-005: Stockroom v2 design system
+
+- **Date:** 2026-11-25
+- **Status:** Proposed (Task R0)
+- **Affected Files:** `dashboard/` (pages, `css/`, `js/`), `.agents/rules/04-frontend-rules.md` (150 KB line), `docs/SRS.md` NFR-12 (150 KB) and Section 8.4 (v1 tokens). None of the rules or SRS text is edited by this entry.
+- **Contracts Affected:** None. No file schema or API endpoint changes.
+
+### Proposed Changes
+1. **Size budget:** 150 KB becomes **300 KB uncompressed** for dashboard HTML, CSS and JavaScript (web fonts and `mock/` excluded). The gzip size is reported next to it every time.
+2. **Shadows:** "no shadows" becomes **"no blurred shadows; hard offset shadows on pressables"** (things you can press).
+3. **Monospace:** codes and axes use the **system monospace font** (`ui-monospace, 'Cascadia Mono', Consolas, monospace`). Nothing is downloaded for it.
+4. **New tokens:** the set listed in `dashboard/DESIGN.md` Section 2, which holds the values for both themes:
+   - Surfaces, text and lines: `--bg`, `--pn`, `--pn2`, `--ink`, `--pl`, `--mu`, `--ln`, `--ln2`, `--bin`, `--dot`
+   - Accent and depth: `--y`, `--on-y`, `--ysoft`, `--shadow`
+   - Risk fills: `--hi`, `--me`, `--lo`; risk text: `--hi-t`, `--me-t`, `--lo-t` (the old orange failed AA as text)
+   - Feature groups: `--c-base`, `--c-g1`, `--c-g2`, `--c-g3`, `--c-g4`
+   - Charts: `--hatch`, `--grid`, `--mx-c`, `--mx-on`
+   - Other: `--r`, `--ease`, `--ease-pop`, `--t-fast`, `--t-mid`, `--t-slow`, `--page`, `--hdr-h`
+
+### Sizes Measured (Task R0, bytes)
+
+| Set | Uncompressed | Gzip |
+|---|---|---|
+| Product pages, CSS, JS and `config.js`, before R0 | 242,155 | 72,613 |
+| The same, after R0 (`data-test` hooks added) | 244,758 | 73,229 |
+| `design-kit.html` | 113,351 | 30,889 |
+| Product after R0 plus `design-kit.html` | 358,109 | 104,118 |
+
+### Open Points
+- The product files were **already above 150 KB** before this task.
+- `dashboard/DESIGN.md` Section 13 excludes only fonts and mock data from the budget. Counted that way, `design-kit.html` takes the total **above 300 KB** today. The team must decide whether the kit, `tests/` and `prototype/` count; the proposal is that only files the five pages load count.

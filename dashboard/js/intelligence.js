@@ -112,19 +112,19 @@
       var vals = valuesOf(d.key);
       var rows = vals.map(function (v) {
         var share = total ? v.count / total : 0;
-        return el("li", { class: "cls-row", title: v.value + ": " + v.count + " of " + total + " (" + Math.round(share * 100) + "%)" }, [
-          el("span", { class: "cls-name", text: v.value }),
-          el("span", { class: "cls-track", "aria-hidden": "true" },
-            el("span", { class: "cls-fill", style: "--w:" + (share * 100).toFixed(2) + "%" })),
-          el("span", { class: "cls-count", text: String(v.count) })
+        return el("li", { class: "cls-row", "data-test": "class-row", title: v.value + ": " + v.count + " of " + total + " (" + Math.round(share * 100) + "%)" }, [
+          el("span", { class: "cls-name", "data-test": "class-name", text: v.value }),
+          el("span", { class: "cls-track", "data-test": "class-track", "aria-hidden": "true" },
+            el("span", { class: "cls-fill", "data-test": "class-fill", style: "--w:" + (share * 100).toFixed(2) + "%" })),
+          el("span", { class: "cls-count", "data-test": "class-count", text: String(v.count) })
         ]);
       });
-      return el("div", { class: "cls-group" }, [el("h3", { text: d.label }), el("ul", { class: "cls-rows" }, rows)]);
+      return el("div", { class: "cls-group", "data-test": "class-group" }, [el("h3", { "data-test": "class-title", text: d.label }), el("ul", { class: "cls-rows" }, rows)]);
     });
-    return el("section", { class: "panel", "aria-labelledby": "dist-h" }, [
+    return el("section", { class: "panel", "data-test": "class-panel", "aria-labelledby": "dist-h" }, [
       el("h2", { id: "dist-h", text: "Products by class" }),
-      el("div", { class: "cls-grid" }, groups),
-      el("p", { class: "note cls-note", text: "Counts across all " + fmt(total) + " products, before any filter. A full bar is all " + fmt(total) + " products." })
+      el("div", { class: "cls-grid", "data-test": "class-grid" }, groups),
+      el("p", { class: "note cls-note", "data-test": "class-note", text: "Counts across all " + fmt(total) + " products, before any filter. A full bar is all " + fmt(total) + " products." })
     ]);
   }
 

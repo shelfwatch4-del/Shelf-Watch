@@ -9,15 +9,15 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="page-head"><h1 id="verdict">Running...</h1>
+  <div class="page-head"><h1 data-test="verdict">Running...</h1>
     <p class="lead">Checks Shelf.el child handling in js/common.js. Open through a web server.</p></div>
-  <div class="panel"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="panel"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody data-test="rows"></tbody></table></div>
 </div>
 <script>window.SHELFWATCH = { apiBase: "mock", apiKey: "" };</script>
 <script src="../js/common.js"></script>
 <script>
 (function () {
-  var el = Shelf.el, rows = document.getElementById("rows"), bad = 0, n = 0;
+  var el = Shelf.el, rows = document.querySelector('[data-test="rows"]'), bad = 0, n = 0;
   function check(name, fn) {
     var problem; try { problem = fn(); } catch (e) { problem = "threw: " + e.message; }
     n++; if (problem) bad++;
@@ -25,6 +25,7 @@
     tr.innerHTML = "<td></td><td class='" + (problem ? "fail" : "pass") + "'></td>";
     tr.children[0].textContent = name;
     tr.children[1].textContent = problem ? "FAIL: " + problem : "PASS";
+    tr.dataset.test = "result"; tr.dataset.result = problem ? "fail" : "pass";
     rows.appendChild(tr);
   }
   function want(actual, expected) { return actual === expected ? "" : "expected " + JSON.stringify(expected) + ", got " + JSON.stringify(actual); }
@@ -58,8 +59,8 @@
   });
   check("no children argument", function () { return want(el("div").childNodes.length, 0); });
 
-  document.getElementById("verdict").textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
-  document.getElementById("verdict").className = bad ? "fail" : "pass";
+  document.querySelector('[data-test="verdict"]').textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
+  document.querySelector('[data-test="verdict"]').className = bad ? "fail" : "pass";
 })();
 </script>
 </body>

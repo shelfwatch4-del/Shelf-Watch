@@ -179,7 +179,7 @@
     labelThemeButton(themeBtn);
     themeBtn.addEventListener("click", function () { toggleTheme(themeBtn); });
     var nav = el("nav", { class: "nav", "aria-label": "Main" }, PAGES.map(function (p) {
-      return el("a", { href: p.file, text: p.label });
+      return el("a", { href: p.file, text: p.label, "data-test": "nav-link" });
     }));
     return el("header", { class: "top" }, [
       el("a", { class: "brand", href: "index.html", "aria-label": "Shelfwatch home" }, [logo(), "Shelfwatch"]),

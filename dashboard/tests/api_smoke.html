@@ -15,13 +15,13 @@
 <body>
 <div class="wrap">
   <div class="page-head">
-    <h1 id="verdict">Running...</h1>
+    <h1 data-test="verdict">Running...</h1>
     <p class="lead">Calls every function in js/api.js against dashboard/mock. Open this page through a web server, not as a file.</p>
   </div>
   <div class="panel scroll">
     <table>
       <thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead>
-      <tbody id="rows"></tbody>
+      <tbody data-test="rows"></tbody>
     </table>
   </div>
 </div>
@@ -33,8 +33,8 @@
 <script src="api_smoke.js"></script>
 <script>
   (function () {
-    var rows = document.getElementById("rows");
-    var verdict = document.getElementById("verdict");
+    var rows = document.querySelector('[data-test="rows"]');
+    var verdict = document.querySelector('[data-test="verdict"]');
     function cell(text, cls) {
       var td = document.createElement("td");
       td.textContent = text;
@@ -48,6 +48,7 @@
       tr.appendChild(cell(name));
       tr.appendChild(cell(passed ? "PASS" : "FAIL", passed ? "pass" : "fail"));
       tr.appendChild(cell(detail));
+      tr.dataset.test = "result"; tr.dataset.result = passed ? "pass" : "fail";
       rows.appendChild(tr);
     }).then(function () {
       verdict.textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";

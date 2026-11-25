@@ -94,7 +94,8 @@
   }
 
   function field(id, label, input, hint) {
-    var err = el("p", { class: "ferr", id: id + "-err", role: "alert" });
+    var hook = input.getAttribute("data-test");
+    var err = el("p", { class: "ferr", id: id + "-err", role: "alert", "data-test": hook ? hook + "-err" : null });
     var kids = [el("label", { for: id, text: label }), input];
     if (hint) kids.push(el("small", { class: "hint", id: id + "-hint", text: hint }));
     kids.push(err);
@@ -212,13 +213,13 @@
   function stockSig(i) { return [i.forecast_weekly, i.on_hand, i.on_hand_source, i.risk_level, i.action].join("|"); }
 
   function rowButton(act, label, aria, disabled, why) {
-    return el("button", { type: "button", class: "btn sm", "data-act": act, text: label,
+    return el("button", { type: "button", class: "btn sm", "data-act": act, "data-test": "act-" + act, text: label,
       disabled: disabled, title: disabled ? why : null, "aria-label": disabled && why ? aria + " (unavailable: " + why + ")" : aria });
   }
 
   function stockRow(i) {
     var id = i.product_id, user = isUserSource(i);
-    var tr = el("tr", { dataset: { id: id, sig: stockSig(i) } }, [
+    var tr = el("tr", { "data-test": "stock-row", dataset: { id: id, sig: stockSig(i) } }, [
       el("td", { class: "prod" }, [el("strong", { text: id }), el("small", { text: i.description || names[id] || "" })]),
       el("td", { class: "n", text: fmt(i.forecast_weekly) }),
       el("td", { class: "n", text: fmt(i.on_hand) }),
@@ -266,19 +267,19 @@
     var leadOpts = [];
     for (var n = LEAD_MIN; n <= LEAD_MAX; n++) leadOpts.push(n);
     if (leadOpts.indexOf(lead) < 0) leadOpts.push(lead); // keep a stored value the list cannot show, never change it silently
-    var leadSel = el("select", { id: "e-" + sid + "-lead" }, leadOpts.map(function (n) {
+    var leadSel = el("select", { id: "e-" + sid + "-lead", "data-test": "edit-lead" }, leadOpts.map(function (n) {
       return el("option", { value: n, selected: n === lead, text: n + (n === 1 ? " week" : " weeks") + (n < LEAD_MIN || n > LEAD_MAX ? " (stored)" : "") });
     }));
-    var fOn = field("e-" + sid + "-on", "Stock on hand (units)", el("input", { id: "e-" + sid + "-on", type: "number", step: "1", min: "0", inputmode: "numeric", autocomplete: "off", value: String(onHand) }));
+    var fOn = field("e-" + sid + "-on", "Stock on hand (units)", el("input", { id: "e-" + sid + "-on", "data-test": "edit-on-hand", type: "number", step: "1", min: "0", inputmode: "numeric", autocomplete: "off", value: String(onHand) }));
     var fLead = field("e-" + sid + "-lead", "Lead time", leadSel);
-    var fSl = field("e-" + sid + "-sl", "Service level (0.80 to 0.99)", el("input", { id: "e-" + sid + "-sl", type: "text", inputmode: "decimal", autocomplete: "off", value: String(sl) }));
+    var fSl = field("e-" + sid + "-sl", "Service level (0.80 to 0.99)", el("input", { id: "e-" + sid + "-sl", "data-test": "edit-service", type: "text", inputmode: "decimal", autocomplete: "off", value: String(sl) }));
 
-    var form = el("form", { class: "form", novalidate: true, "aria-label": "Edit stock for " + id }, [
+    var form = el("form", { class: "form", "data-test": "edit-form", novalidate: true, "aria-label": "Edit stock for " + id }, [
       el("div", { class: "fgrid" }, [fOn.wrap, fLead.wrap, fSl.wrap]),
       el("p", { class: "note", text: inv ? "Saving updates your stock entry for this product." : "Saving replaces the simulated stock with the value you enter." }),
       el("div", { class: "fbar" }, [
-        el("button", { type: "submit", class: "btn btn-primary", text: "Save stock" }),
-        el("button", { type: "button", class: "btn", "data-act": "cancel-edit", text: "Cancel" })
+        el("button", { type: "submit", class: "btn btn-primary", "data-test": "save-edit", text: "Save stock" }),
+        el("button", { type: "button", class: "btn", "data-act": "cancel-edit", "data-test": "act-cancel-edit", text: "Cancel" })
       ])
     ]);
 
@@ -300,7 +301,7 @@
       if (e.target.getAttribute("aria-invalid") === "true") form.validate();
     });
 
-    return el("tr", { class: "edit-row", dataset: { edit: id } }, el("td", { colspan: 7 }, form));
+    return el("tr", { class: "edit-row", "data-test": "edit-row", dataset: { edit: id } }, el("td", { colspan: 7 }, form));
   }
 
   function openEdit(id) {
@@ -363,7 +364,7 @@
       var ok = canDo(act, o.status);
       return rowButton(act, OPS[act].label, OPS[act].label + " order " + o.id, !ok, OPS[act].why[o.status] || "Not available for a " + o.status + " order");
     });
-    return el("tr", { dataset: { id: o.id, sig: orderSig(o) } }, [
+    return el("tr", { "data-test": "order-row", dataset: { id: o.id, sig: orderSig(o) } }, [
       el("td", { class: "n", text: String(o.id) }),
       el("td", { class: "prod" }, [el("strong", { text: o.product_id }), el("small", { text: names[o.product_id] || "" })]),
       el("td", { class: "n", text: fmt(o.quantity) }),
@@ -471,12 +472,12 @@
   /* ---------- page ---------- */
 
   function buildKeyPanel() {
-    keyInput = el("input", { id: "api-key", type: "password", autocomplete: "off", spellcheck: "false", "aria-describedby": "api-key-note" });
+    keyInput = el("input", { id: "api-key", "data-test": "api-key", type: "password", autocomplete: "off", spellcheck: "false", "aria-describedby": "api-key-note" });
     keyNote = el("p", { class: "note", id: "api-key-note", text: keyState() });
     var form = el("form", { class: "form keyform", novalidate: true }, [
       el("div", { class: "fld" }, [el("label", { for: "api-key", text: "API key (needed to save changes)" }), keyInput]),
-      el("button", { type: "submit", class: "btn", text: "Save key" }),
-      el("button", { type: "button", class: "btn", text: "Clear key", on: { click: function () {
+      el("button", { type: "submit", class: "btn", "data-test": "save-key", text: "Save key" }),
+      el("button", { type: "button", class: "btn", "data-test": "clear-key", text: "Clear key", on: { click: function () {
         storeKey(""); keyInput.value = ""; keyNote.textContent = keyState(); say("API key cleared.");
       } } })
     ]);
@@ -504,7 +505,7 @@
     stockBody = el("tbody", {});
     stockBody.addEventListener("click", onStockClick);
     stockBody.addEventListener("submit", onStockSubmit);
-    return el("section", { class: "panel", "aria-labelledby": "stock-title" }, [
+    return el("section", { class: "panel", "data-test": "stock-panel", "aria-labelledby": "stock-title" }, [
       stockHead,
       el("p", { class: "note", text: "Forecast is for next week, in units. Edit stock to enter what is really on the shelf; the risk badge updates straight away." }),
       el("div", { class: "scroll" }, el("table", { class: "inv" }, [
@@ -517,14 +518,14 @@
 
   function buildOrdersPanel(products) {
     ordersHead = el("h2", { id: "orders-title", tabindex: "-1", text: "Purchase orders" });
-    productSel = el("select", { id: "o-product" }, [el("option", { value: "", text: "Choose a product..." })].concat(products.map(function (p) {
+    productSel = el("select", { id: "o-product", "data-test": "order-product" }, [el("option", { value: "", text: "Choose a product..." })].concat(products.map(function (p) {
       return el("option", { value: p.product_id, text: p.product_id + " - " + p.description });
     })));
     fProduct = field("o-product", "Product", productSel);
-    qtyField = field("o-qty", "Quantity (units)", el("input", { id: "o-qty", type: "text", inputmode: "numeric", autocomplete: "off" }));
-    noteInput = el("input", { id: "o-note", type: "text", autocomplete: "off" });
+    qtyField = field("o-qty", "Quantity (units)", el("input", { id: "o-qty", "data-test": "order-qty", type: "text", inputmode: "numeric", autocomplete: "off" }));
+    noteInput = el("input", { id: "o-note", "data-test": "order-note", type: "text", autocomplete: "off" });
     var fNote = field("o-note", "Note for the supplier (optional)", noteInput);
-    createBtn = el("button", { type: "submit", class: "btn btn-primary", text: "Create order" });
+    createBtn = el("button", { type: "submit", class: "btn btn-primary", "data-test": "create-order", text: "Create order" });
     createForm = el("form", { class: "form", novalidate: true, "aria-label": "Create purchase order" }, [
       el("div", { class: "fgrid" }, [fProduct.wrap, qtyField.wrap, fNote.wrap]),
       el("div", { class: "fbar" }, [createBtn])
@@ -534,12 +535,12 @@
 
     ordersBody = el("tbody", {});
     ordersBody.addEventListener("click", onOrdersClick);
-    return el("section", { class: "panel", "aria-labelledby": "orders-title" }, [
+    return el("section", { class: "panel", "data-test": "orders-panel", "aria-labelledby": "orders-title" }, [
       ordersHead,
       createForm,
       el("div", { class: "fbar" }, [
         el("h3", { text: "All orders" }),
-        el("button", { type: "button", class: "btn", text: "Export orders to CSV", on: { click: exportCsv } })
+        el("button", { type: "button", class: "btn", "data-test": "export-orders", text: "Export orders to CSV", on: { click: exportCsv } })
       ]),
       el("div", { class: "scroll" }, el("table", { class: "inv" }, [
         el("caption", { class: "sr-only", text: "Purchase orders, newest first" }),
@@ -557,8 +558,8 @@
     res[0].data.forEach(function (p) { names[p.product_id] = p.description; });
     setData(res[1].risk, res[1].inventory, res[1].orders);
 
-    statusEl = el("div", { class: "msg ok", id: "inv-status", role: "status", "aria-live": "polite" });
-    alertEl = el("div", { class: "msg err", id: "inv-alert", role: "alert" });
+    statusEl = el("div", { class: "msg ok", id: "inv-status", "data-test": "inv-status", role: "status", "aria-live": "polite" });
+    alertEl = el("div", { class: "msg err", id: "inv-alert", "data-test": "inv-alert", role: "alert" });
     root.replaceChildren(
       el("div", { class: "livebox" }, [statusEl, alertEl]),
       buildKeyPanel(),
