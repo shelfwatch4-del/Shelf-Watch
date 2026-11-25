@@ -170,7 +170,7 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     { label: "Test error", icon: "target", value: 1234.5, decimals: 1, unit: "%", note: "vs last week", delta: { text: "−0.1 pts", tone: "flat" }, accent: true },
     { label: "Change", value: -1.19, decimals: 2, unit: "pts", delta: { text: "▲ 2 pts", tone: "good" } },
     { label: "No data", value: null, unit: "units", note: "nothing yet" },
-    { label: "At risk", value: 5400, prefix: "£", spark: [3, 5, 2, 8] },
+    { label: "At risk", value: 5400, prefix: "£" },
     { label: "Last change", value: "14:05" }
   ];
   function values(strip) { return all(strip, "stat-value").map(text).join(" | "); }
@@ -260,7 +260,7 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
 
   async function controls() {
     var clicks = 0, buttons = [
-      U.button({ kind: "primary", icon: "pin", text: "Predict", magnetic: true, onClick: function () { clicks++; } }), U.button({ icon: "down", text: "Export CSV" }),
+      U.button({ kind: "primary", icon: "pin", text: "Predict", onClick: function () { clicks++; } }), U.button({ icon: "down", text: "Export CSV" }),
       U.button({ kind: "small", text: "Small" }), U.button({ kind: "ghost", text: "Ghost" }), U.button({ kind: "small", text: "Receive", disabled: true, title: "Approve the order first" })
     ];
     show("Buttons", buttons);

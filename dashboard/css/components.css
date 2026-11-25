@@ -46,7 +46,6 @@
 .delta.good{color:var(--lo-t)} .delta.bad{color:var(--hi-t)} .delta.flat{color:var(--mu)}
 .spark{width:100%;height:28px;margin-top:8px;display:block}
 .spark path{fill:none;stroke:var(--bar);stroke-width:1.5}
-.spark circle{fill:var(--y);stroke:var(--ink);stroke-width:1.5}
 /* Controls (kit 02) */
 .btn{--sh:3px;display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border:2px solid var(--ink);border-radius:var(--r);background:var(--pn);color:var(--ink);
   font:700 14px/1.2 var(--f-body);cursor:pointer;text-decoration:none;box-shadow:var(--sh) var(--sh) 0 var(--shadow);

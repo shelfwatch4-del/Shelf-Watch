@@ -147,6 +147,7 @@ The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does no
 - **`design-kit.html` does not count** (Task R1b, 2026-11-25). No product page loads it; it is a reference document that the footer links to. `dashboard/DESIGN.md` Section 13 says the same.
 - **`tests/` and `prototype/` do not count** (2026-11-25, before Task R3).
 - **The cap is raised by a change request, not met by cutting features** (2026-11-25, before Task R3).
+- **One raise is pre-authorised for Tasks R5 to R10, not used yet** (2026-11-25, before Task R4): to 150 KB gzip and 500 KB uncompressed, through this entry, SRS NFR-12 and `.agents/rules/04-frontend-rules.md`. Only if truly needed, and only after the v1 code each page replaces is deleted and the figures are reported. It does not apply to Task R4. Any further growth needs a new decision.
 
 ### Open Points
 - The product files were **already above 150 KB** before R0.

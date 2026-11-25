@@ -185,7 +185,6 @@ a{color:inherit}
 .delta.good{color:var(--lo-t)} .delta.bad{color:var(--hi-t)} .delta.flat{color:var(--mu)}
 .spark{width:100%;height:28px;margin-top:8px;display:block}
 .spark path{fill:none;stroke:var(--bar);stroke-width:1.5}
-.spark circle{fill:var(--y);stroke:var(--ink);stroke-width:1.5}
 
 /* =====================================================================
    6. CONTROLS
@@ -775,7 +774,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
               <div class="card-body">
                 <p style="font-size:14.5px">No blurred shadows, glass or gradients. Things you can press have a hard pallet shadow: they lift on hover and sink when pressed. Tiles tilt up to 3 degrees towards the pointer. Everything stops when the system asks for reduced motion.</p>
                 <div class="btn-row" style="margin:16px 0 18px">
-                  <button class="btn btn-primary" data-magnetic>Hover and press me</button>
+                  <button class="btn btn-primary">Hover and press me</button>
                   <button class="btn">Secondary</button>
                 </div>
                 <div class="stats">
@@ -807,7 +806,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
             <div class="card-tape"><span class="loc">A2-02</span><h3>Buttons, fields, filters</h3></div>
             <div class="card-body stack">
               <div class="btn-row">
-                <button class="btn btn-primary" data-magnetic><svg class="ic"><use href="#i-pin"/></svg>Predict</button>
+                <button class="btn btn-primary"><svg class="ic"><use href="#i-pin"/></svg>Predict</button>
                 <button class="btn"><svg class="ic"><use href="#i-down"/></svg>Export CSV</button>
                 <button class="btn btn-sm">Small</button>
                 <button class="btn btn-ghost">Ghost</button>
@@ -867,7 +866,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
             <div class="stat accent" data-tilt><span class="lbl micro"><svg class="ic" style="width:14px;height:14px"><use href="#i-pin"/></svg>Served model, test WAPE</span><span class="val"><span data-count="47.9" data-dec="1">47.9</span><small>%</small></span><span class="note"><span class="delta flat">−0.1 pts</span>vs 4-week average</span></div>
             <div class="stat" data-tilt><span class="lbl micro">Features used</span><span class="val"><span data-count="16">16</span></span><span class="note">13 core + 3 last year</span></div>
             <div class="stat" data-tilt><span class="lbl micro">Interval coverage</span><span class="val"><span data-count="82">82</span><small>%</small></span><span class="note"><span class="delta good">▲ 2 pts</span>target 80%</span></div>
-            <div class="stat" data-tilt><span class="lbl micro">Weekly units, last 12 wks</span><span class="val"><span data-count="1205">1,205</span></span><svg class="spark" id="spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+            <div class="stat" data-tilt><span class="lbl micro">Weekly units, last 12 wks</span><span class="val"><span data-count="1205">1,205</span></span></div>
           </div>
           <div class="cols c-8-4">
             <div class="stack">
@@ -1090,7 +1089,7 @@ function perFrame(n,draw,clear){var last=null,queued=false;
 function bindTilt(n,amp){perFrame(n,function(e){if(!FINE.matches||RM.matches)return;var r=n.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;n.style.setProperty('--ry',(x*amp).toFixed(2)+'deg');n.style.setProperty('--rx',(-y*amp).toFixed(2)+'deg')},
   function(){n.style.setProperty('--rx','0deg');n.style.setProperty('--ry','0deg')})}
 $$('[data-tilt]').forEach(function(n){bindTilt(n,6)});
-$$('[data-magnetic]').forEach(function(n){perFrame(n,function(e){if(!FINE.matches||RM.matches)return;var r=n.getBoundingClientRect();n.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5)*8+'px');n.style.setProperty('--my',((e.clientY-r.top)/r.height-.5)*6+'px')},
+$$('.btn-primary').forEach(function(n){perFrame(n,function(e){if(!FINE.matches||RM.matches)return;var r=n.getBoundingClientRect();n.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5)*8+'px');n.style.setProperty('--my',((e.clientY-r.top)/r.height-.5)*6+'px')},
   function(){n.style.setProperty('--mx','0px');n.style.setProperty('--my','0px')})});
 
 /* ---------- swatches ---------- */
@@ -1193,9 +1192,7 @@ $('#dr-close').addEventListener('click',closeDrawer);$('#scrim').addEventListene
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('#drawer').classList.contains('on'))closeDrawer();
   if(e.key==='/'&&!/input|textarea|select/i.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
 
-/* ---------- stat sparkline ---------- */
 var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
-(function(){var sv=$('#spark');sv.append(S('path',{d:sparkPath(HIST,196,26)}));sv.append(S('circle',{cx:196,cy:(26-HIST[11]/(2190*1.1)*26).toFixed(1),r:3}))})();
 
 /* ---------- chart 1: history + forecast + band + scanner ---------- */
 (function(){var host=$('#ch-hist'),W=820,Hh=300,m={l:52,r:140,t:22,b:36};

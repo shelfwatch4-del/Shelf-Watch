@@ -56,15 +56,6 @@
     ]);
   }
 
-  function spark(values) {
-    var w = 196, h = 26, max = Math.max.apply(null, values) * 1.15 || 1, last = values.length - 1;
-    function at(v, i) { return [(last ? i / last * w : w).toFixed(1), (h - v / max * h).toFixed(1)]; }
-    return S("svg", { class: "spark", viewBox: "0 0 200 28", preserveAspectRatio: "none", "aria-hidden": "true" }, [
-      S("path", { d: values.map(function (v, i) { return (i ? "L" : "M") + at(v, i).join(" "); }).join(" ") }),
-      S("circle", { cx: at(values[last], last)[0], cy: at(values[last], last)[1], r: 3 })
-    ]);
-  }
-
   // The drawn number holds its final value and counts up from 0 when revealed. Screen readers and tests get a copy that
   // never moves, which carries the unit. value: a number, or a text such as a time (no count-up). prefix: "£".
   function stat(o) {
@@ -80,8 +71,7 @@
       ]),
       o.note || o.delta ? H("span", { class: "note" }, [
         o.delta ? H("span", { class: "delta " + (o.delta.tone || "flat"), text: o.delta.text }) : null, o.note
-      ]) : null,
-      o.spark && o.spark.length ? spark(o.spark) : null
+      ]) : null
     ]);
   }
 
@@ -225,7 +215,6 @@
       class: ["btn"].concat(parts.filter(function (p) { return has(names, p); }).map(function (p) { return names[p]; })).join(" ")
     }, [o.icon ? icon(o.icon) : null, o.text]);
     if (o.onClick) node.addEventListener("click", o.onClick);
-    if (o.magnetic && Shelf.motion) Shelf.motion.magnetic(node);
     return node;
   }
 

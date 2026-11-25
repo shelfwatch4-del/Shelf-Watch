@@ -130,7 +130,7 @@ Rules: sentence case everywhere. Numbers use `en-GB` formatting with thousands s
 - **Source stamp**: live mode shows "Source · MySQL · `table, table`" with a database icon. Mock mode shows "Sample data · mock mode" on a hatched background. One stamp per card, always in the footer.
 
 ### 6.2 Stat strip [04]
-A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon if useful), a big number that **counts up** once when revealed, a small unit, and a note line with an optional **delta chip** (▲/▼ plus value; `good` uses the low-risk text colour, `bad` the high-risk text colour, `flat` uses muted) or a sparkline. The first or most important tile gets the yellow inset edge (`accent`). Tiles tilt toward the pointer.
+A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon if useful), a big number that **counts up** once when revealed, a small unit, and a note line with an optional **delta chip** (▲/▼ plus value; `good` uses the low-risk text colour, `bad` the high-risk text colour, `flat` uses muted). The first or most important tile gets the yellow inset edge (`accent`). Tiles tilt toward the pointer.
 
 ### 6.3 Controls [02]
 - **Buttons**: primary (yellow, ink border), secondary (panel), small, ghost. Pressables have the hard shadow: they lift 1 px on hover and sink to 0 when pressed. Primary buttons are **magnetic** (move up to 4 px toward the pointer). Disabled buttons drop the shadow and get a `title` with the reason.
