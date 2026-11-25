@@ -1062,11 +1062,15 @@ var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isInte
 $$('.reveal').forEach(function(n){if(RM.matches){n.classList.add('in');$$('[data-count]',n).forEach(countUp)}else io.observe(n)});
 
 /* ---------- pointer: tilt and magnetic ---------- */
-function bindTilt(n,amp){n.addEventListener('pointermove',function(e){if(!FINE.matches||RM.matches)return;var r=n.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;n.style.setProperty('--ry',(x*amp).toFixed(2)+'deg');n.style.setProperty('--rx',(-y*amp).toFixed(2)+'deg')});
-  n.addEventListener('pointerleave',function(){n.style.setProperty('--rx','0deg');n.style.setProperty('--ry','0deg')})}
+/* Calls draw(lastEvent) at most once per frame; a frame still waiting when the pointer leaves draws nothing. */
+function perFrame(n,draw,clear){var last=null,queued=false;
+  n.addEventListener('pointermove',function(e){last=e;if(!queued){queued=true;requestAnimationFrame(function(){queued=false;if(last)draw(last)})}});
+  n.addEventListener('pointerleave',function(){last=null;clear()})}
+function bindTilt(n,amp){perFrame(n,function(e){if(!FINE.matches||RM.matches)return;var r=n.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;n.style.setProperty('--ry',(x*amp).toFixed(2)+'deg');n.style.setProperty('--rx',(-y*amp).toFixed(2)+'deg')},
+  function(){n.style.setProperty('--rx','0deg');n.style.setProperty('--ry','0deg')})}
 $$('[data-tilt]').forEach(function(n){bindTilt(n,6)});
-$$('[data-magnetic]').forEach(function(n){n.addEventListener('pointermove',function(e){if(!FINE.matches||RM.matches)return;var r=n.getBoundingClientRect();n.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5)*8+'px');n.style.setProperty('--my',((e.clientY-r.top)/r.height-.5)*6+'px')});
-  n.addEventListener('pointerleave',function(){n.style.setProperty('--mx','0px');n.style.setProperty('--my','0px')})});
+$$('[data-magnetic]').forEach(function(n){perFrame(n,function(e){if(!FINE.matches||RM.matches)return;var r=n.getBoundingClientRect();n.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5)*8+'px');n.style.setProperty('--my',((e.clientY-r.top)/r.height-.5)*6+'px')},
+  function(){n.style.setProperty('--mx','0px');n.style.setProperty('--my','0px')})});
 
 /* ---------- swatches ---------- */
 function paintSwatches(){var cs=getComputedStyle(root);function fill(id,list){var box=$(id);box.textContent='';list.forEach(function(it){box.append(H('div',{class:'sw'},[H('i',{style:'--c:var('+it[0]+')'}),H('div',{},[H('b',{text:it[1]}),it[0]+' '+cs.getPropertyValue(it[0]).trim()])]))})}
@@ -1193,8 +1197,7 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
   function show(i){var v=i===12?fc.v:HIST[i],px=x(i),py=y(v);scan.setAttribute('x1',px);scan.setAttribute('x2',px);sd.setAttribute('cx',px);sd.setAttribute('cy',py);
     tag.textContent='';tag.append(H('b',{text:num(v)}),' units · '+(i===12?'forecast, ':'week of ')+labels[i]);
     var r=svg.getBoundingClientRect(),k=r.width/W,left=px*k,top=py*k;var flip=left>r.width*.66;tag.style.transform=flip?'translate(calc(-100% - 12px),-50%) scaleX(1)':'translate(12px,-50%)';tag.style.left=left+'px';tag.style.top=top+'px';host.classList.add('scanning')}
-  hit.addEventListener('pointermove',function(e){var r=svg.getBoundingClientRect(),vx=(e.clientX-r.left)*W/r.width;var i=Math.round((vx-m.l)/iw*(labels.length-1));show(Math.max(0,Math.min(12,i)))});
-  hit.addEventListener('pointerleave',function(){host.classList.remove('scanning')});
+  perFrame(hit,function(e){var r=svg.getBoundingClientRect(),vx=(e.clientX-r.left)*W/r.width;var i=Math.round((vx-m.l)/iw*(labels.length-1));show(Math.max(0,Math.min(12,i)))},function(){host.classList.remove('scanning')});
   host.tabIndex=0;var ki=12;host.addEventListener('keydown',function(e){if(e.key==='ArrowLeft'){ki=Math.max(0,ki-1);show(ki)}if(e.key==='ArrowRight'){ki=Math.min(12,ki+1);show(ki)}});
   host.addEventListener('blur',function(){host.classList.remove('scanning')});
 })();
@@ -1285,7 +1288,7 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
   [['A','80% revenue'],['B','next 15%'],['C','last 5%']].forEach(function(r){box.append(H('span',{class:'hy'},[H('b',{text:r[0]}),r[1]]));
     ['X','Y','Z'].forEach(function(c){var n=C[r[0]][c],a=n?Math.round(10+n/mx*70):0,cell=H('button',{class:'mcell'+(n?'':' zero')+(a>45?' dark':''),style:'--a:'+a+'%','aria-pressed':'false',type:'button','aria-label':r[0]+c+': '+n+' products. '+P[r[0]+c]},[H('span',{class:'k',text:r[0]+c}),H('span',{class:'cnt',text:String(n)}),H('span',{class:'pol',text:P[r[0]+c]})]);
       cell.addEventListener('click',function(){var on=cell.getAttribute('aria-pressed')!=='true';$$('.mcell',box).forEach(function(x){x.setAttribute('aria-pressed','false')});cell.setAttribute('aria-pressed',String(on));$('#mx-sel').textContent=on?'Filter: '+r[0]+c+' ('+n+')':'Select a cell to filter'});
-      bindTilt(cell,8);box.append(cell)})})})();
+      bindTilt(cell,6);box.append(cell)})})})();
 
 /* ---------- pictogram: balance scale (heavier side goes down, labels stay level) ---------- */
 (function(){var over=31200,under=28900,ang=Math.max(-10,Math.min(10,(under-over)/(over+under)*80)),W=360,Hh=210,cx=180,cy=40,L=115;

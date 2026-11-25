@@ -27,3 +27,6 @@ models/*.joblib
 
 # Database dumps (scripts/backup_db.bat)
 backups/
+
+# Redesign screenshots stay on disk (dashboard/DESIGN.md section 14)
+docs/screens/after/

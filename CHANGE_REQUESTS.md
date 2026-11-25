@@ -87,7 +87,7 @@ Rather than silently modifying C10, we propose:
 - **Contracts Affected:** None. No file schema or API endpoint changes.
 
 ### Proposed Changes
-1. **Size budget:** 150 KB becomes **300 KB uncompressed** for dashboard HTML, CSS and JavaScript (web fonts and `mock/` excluded). The gzip size is reported next to it every time.
+1. **Size budget:** 150 KB becomes a **hard cap of 400 KB uncompressed and 120 KB gzip** for the dashboard. Only HTML, CSS, JavaScript and `config.js` count. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are web fonts and `mock/`. 1 KB = 1,000 bytes; gzip is the sum of the files compressed one by one at level 9. Both sizes are reported every time. (Set 2026-11-25 before Task R3; the first version of this entry said 300 KB uncompressed.)
 2. **Shadows:** "no shadows" becomes **"no blurred shadows; hard offset shadows on pressables"** (things you can press).
 3. **Monospace:** codes and axes use the **system monospace font** (`ui-monospace, 'Cascadia Mono', Consolas, monospace`). Nothing is downloaded for it.
 4. **New tokens:** the set listed in `dashboard/DESIGN.md` Section 2, which holds the values for both themes:
@@ -122,12 +122,34 @@ Committed files (LF line endings), R0 = commit `411ce9b`, now = R1b. Gzip is the
 
 The R0 table above says 244,758 for the product after R0. The gap of 2,560 bytes is consistent with counting on disk, where some files had Windows line endings (CRLF); use this table for comparisons.
 
+### Sizes before R3 (bytes)
+
+Committed files at `9b9245d` (R2), measured as in the R1b table.
+
+| Type | Files | Bytes | Gzip |
+|---|---|---|---|
+| HTML (five pages) | 5 | 12,357 | 5,416 |
+| CSS | 5 | 38,273 | 11,185 |
+| JS, with `config.js` | 11 | 222,278 | 69,275 |
+| **Product total** | 21 | **272,908** | **85,876** |
+
+How much of the 222,278 bytes of JS is mock data and how much is code:
+
+| Part | Bytes | Share |
+|---|---|---|
+| Mock data (fixture rows) inside the JS | 0 | 0.0% |
+| Mock-only code: the mock adapter, `js/api.js` lines 73 to 415, with a small table of fixed shares | 22,235 | 10.0% |
+| Everything else: page code, labels, icon paths, comments | 200,043 | 90.0% |
+
+The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does not count.
+
 ### Decided
-- **`design-kit.html` does not count** toward the 300 KB budget (Task R1b, 2026-11-25). No product page loads it; it is a reference document that the footer links to. `dashboard/DESIGN.md` Section 13 says the same. The product total is 263,688 bytes, below 300 KB.
+- **`design-kit.html` does not count** (Task R1b, 2026-11-25). No product page loads it; it is a reference document that the footer links to. `dashboard/DESIGN.md` Section 13 says the same.
+- **`tests/` and `prototype/` do not count** (2026-11-25, before Task R3).
+- **The cap is raised by a change request, not met by cutting features** (2026-11-25, before Task R3).
 
 ### Open Points
 - The product files were **already above 150 KB** before R0.
-- Whether `tests/` and `prototype/` count is still open. The proposal is that only files the five pages load count; the tables here leave both out.
 
 ---
 

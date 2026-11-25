@@ -383,14 +383,14 @@ dashboard/
 ```
 - Every DOM string from the API goes through `textContent` (the kit's `H()`/`S()` helpers do this). No `innerHTML` with data.
 - `data-test="…"` hooks on everything a smoke test touches, so tests do not depend on class names.
-- **Budget**: HTML + CSS + JS (excluding fonts, mock data and `design-kit.html`) ≤ **300 KB** uncompressed, and report the gzip size too. This replaces the old 150 KB line; record it in `CHANGE_REQUESTS.md`.
+- **Budget** (CR-005): a hard cap of **400 KB uncompressed and 120 KB gzip**, counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. If the cap is reached, raise it through a change request; do not cut features.
 
 ---
 
 ## 14. Definition of done (per page)
 
 1. Matches the blueprint in §10 and uses only kit components.
-2. Day and night shift checked at 390, 1100 and 1440 px, with screenshots in `docs/screens/after/<page>/`.
+2. Day and night shift checked at 390, 1100 and 1440 px, with screenshots in `docs/screens/after/<page>/`. They stay on disk: the folder is in `.gitignore`, and screenshots are not committed.
 3. No horizontal page scroll, no console errors, no text clipped.
 4. Keyboard-only run-through passes, and reduced motion is checked (DevTools → Rendering → Emulate CSS `prefers-reduced-motion`).
 5. All smoke pages and `pytest -q` pass, with the real output pasted.
