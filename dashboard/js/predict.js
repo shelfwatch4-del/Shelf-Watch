@@ -388,13 +388,25 @@
       { key: "service_level", label: "Service level", min: 80, max: 99, step: 1, value: 95, unit: "%", scale: 0.01, ticks: [80, 90, 99] },
       { key: "initial_stock_weeks", label: "Starting stock, in weeks of sales", min: 0.5, max: 8, step: 0.5, value: 3, unit: "weeks", ticks: [0.5, 4, 8] }
     ];
-    var sliders = {};
+    var sliders = {}, dots = {}, simSeq = 0, basePromise = null;
     var output = el("div", { id: "sim-result", "aria-live": "polite", "data-test": "sim-result" });
 
+    function toParam(d, v) { return Math.round(Number(v) * (d.scale || 1) * 100) / 100; }
     function params() {
       var p = {};
-      defs.forEach(function (d) { p[d.key] = Math.round(Number(sliders[d.key].input.value) * (d.scale || 1) * 100) / 100; });
+      defs.forEach(function (d) { p[d.key] = toParam(d, sliders[d.key].input.value); });
       return p;
+    }
+    // The default settings are the Reset values; "Now" is always the API's answer for them, asked once and kept.
+    var DEF = {};
+    defs.forEach(function (d) { DEF[d.key] = toParam(d, d.value); });
+    function riskBody(p, lead) { return { lead_time_weeks: lead, service_level: p.service_level, initial_stock_weeks: p.initial_stock_weeks }; }
+    function baseline() {
+      if (!basePromise) basePromise = ShelfApi.getRisk(riskBody(DEF, DEF.lead_time_weeks)).then(function (r) { if (!r.ok) basePromise = null; return r; });
+      return basePromise;
+    }
+    function markChanged() {
+      defs.forEach(function (d) { dots[d.key].hidden = Number(sliders[d.key].input.value) === d.value; });
     }
 
     function stackRow(name, s, total) {
@@ -426,31 +438,55 @@
       }));
     }
 
+    function fail(message) { output.removeAttribute("aria-busy"); output.replaceChildren(U.state({ kind: "error", text: message, action: run })); }
+
     async function run() {
+      var mine = ++simSeq, p = params();
+      markChanged();
       output.setAttribute("aria-busy", "true");
-      var r = await ShelfApi.simulate(params());
-      if (r.aborted) return; // a newer slider move replaced this call
+      var base = await baseline();
+      if (base.aborted) base = await baseline();
+      if (mine !== simSeq) return;
+      if (!base.ok) return fail(base.error || "The default settings could not be loaded.");
+      // The risk rule takes the lead time plus any delay (SRS 6.2). /api/risk stops at 4 weeks; beyond that only the
+      // counts are available, from /api/simulate.
+      var eff = p.lead_time_weeks + p.delay_weeks, exact = eff <= 4;
+      var atDefault = defs.every(function (d) { return Number(sliders[d.key].input.value) === d.value; });
+      var cur = atDefault ? base : exact ? await ShelfApi.getRisk(riskBody(p, eff)) : await ShelfApi.simulate(p);
+      if (cur.aborted || mine !== simSeq) return; // a newer slider move replaced this call
+      if (!cur.ok) return fail(cur.error || "The simulation failed.");
+      var was = {}, changed = null;
+      if (exact) {
+        base.data.items.forEach(function (i) { was[i.product_id] = i.risk_level; });
+        changed = cur.data.items.filter(function (i) { return was[i.product_id] && was[i.product_id] !== i.risk_level; })
+          .map(function (i) { return { product_id: i.product_id, from: was[i.product_id], to: i.risk_level }; });
+      }
+      var b = base.data.summary, w = cur.data.summary, total = b.n_high + b.n_medium + b.n_low;
       output.removeAttribute("aria-busy");
-      if (!r.ok) { output.replaceChildren(U.state({ kind: "error", text: r.error || "The simulation failed.", action: run })); return; }
-      var d = r.data, total = d.baseline_summary.n_high + d.baseline_summary.n_medium + d.baseline_summary.n_low;
       output.replaceChildren(
-        el("div", { class: "draw" }, [stackRow("Now", d.baseline_summary, total), stackRow("What-if", d.summary, total)]),
-        changeList(d.baseline_summary, d.summary),
-        el("h4", { class: "pr-sub", "data-test": "changed-count", text: d.changed.length + (d.changed.length === 1 ? " product changed class" : " products changed class") }),
-        chips(d.changed)
+        el("div", { class: "draw" }, [stackRow("Now", b, total), stackRow("What-if", w, total)]),
+        changeList(b, w),
+        changed ? el("h4", { class: "pr-sub", "data-test": "changed-count", text: changed.length + (changed.length === 1 ? " product changed class" : " products changed class") }) : null,
+        changed ? chips(changed) : el("p", { class: "note pr-none", "data-test": "no-list", text: "The list of products is not available when lead time plus delay is more than 4 weeks. The counts above still are." })
       );
     }
 
     var ctls = defs.map(function (d) {
       var s = U.slider({ id: "sim-" + d.key, label: d.label, min: d.min, max: d.max, step: d.step, value: d.value, unit: d.unit, ticks: d.ticks, onInput: run });
       s.input.addEventListener("change", run);
-      sliders[d.key] = s;
+      var dot = el("span", { class: "pr-dot", hidden: true, role: "img", "aria-label": "Changed from the default", title: "Changed from the default", "data-test": "dot" });
+      s.querySelector("label").after(dot);
+      sliders[d.key] = s; dots[d.key] = dot;
       return s;
     });
+    function reset() { defs.forEach(function (d) { sliders[d.key].set(d.value); }); run(); }
+    function show(d) { return (d.unit === "%" ? d.value + "%" : d.value + " " + d.unit); }
+    var caption = "Now = the default settings (lead time " + show(defs[0]) + ", no delay, service level " + show(defs[2]) + ", starting stock " + show(defs[3]) + "). What-if = your sliders.";
 
     run();
-    var left = U.card({ loc: "Assumptions", title: "What if?", source: "Risk rule", body: [el("p", { class: "note", text: "Move a slider to test an assumption across all products. \"Now\" is the same settings with no delay." }), el("div", { class: "pr-sliders" }, ctls)] });
-    var right = U.card({ loc: "Result", title: "Now vs What-if", source: "Risk rule", body: output });
+    var resetBtn = U.button({ kind: "small", icon: "refresh", text: "Reset", test: "sim-reset", onClick: reset });
+    var left = U.card({ loc: "Assumptions", title: "What if?", source: "Risk rule", actions: resetBtn, body: [el("p", { class: "note", text: "Move a slider to test an assumption across all products. A yellow dot marks a slider that is not at its default." }), el("div", { class: "pr-sliders" }, ctls)] });
+    var right = U.card({ loc: "Result", title: "Now vs What-if", source: "Risk rule", body: [el("p", { class: "note pr-cap", "data-test": "sim-caption", text: caption }), output] });
     left.classList.add("pr-4"); right.classList.add("pr-8");
     return el("div", { class: "pr-grid pr-sim", "data-test": "sim" }, [left, right]);
   }

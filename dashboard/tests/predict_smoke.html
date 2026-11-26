@@ -200,20 +200,70 @@
       await until(function () { return ud.querySelector(T("state")); }, "unknown product message");
       check("?product=NOPE says so and does not run", /NOPE/.test(ud.querySelector(T("state")).textContent) && !ud.querySelector('[data-kind="product"]'));
 
-      /* ---- what-if ---- */
+      /* ---- what-if, against the real (mock) API ---- */
       var sliders = $$(T("sim") + " " + T("range"));
-      check("what-if: four sliders", sliders.length === 4);
+      check("what-if: four sliders, Reset, and a caption naming the default settings", sliders.length === 4 && !!$(T("sim-reset")) && /Now = the default settings/.test($(T("sim-caption")).textContent) && /lead time 2 weeks/.test($(T("sim-caption")).textContent) && /no delay/.test($(T("sim-caption")).textContent), $(T("sim-caption")).textContent);
       await until(function () { return $$(T("srow")).length === 2; }, "simulator result");
-      var lead = $("#sim-lead_time_weeks"); lead.value = "4"; lead.dispatchEvent(new w.Event("input", { bubbles: true }));
-      var delay = $("#sim-delay_weeks"); delay.value = "2"; delay.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(700);
-      await until(function () { return $$(T("srow")).length === 2 && !$("#sim-result").hasAttribute("aria-busy"); }, "simulator after a move");
-      var sim = (await w.ShelfApi.simulate({ lead_time_weeks: 4, delay_weeks: 2, service_level: 0.95, initial_stock_weeks: 3 })).data;
-      var rows = $$(T("srow")), count = function (row, lvl) { var s = $(T("seg") + '[data-level="' + lvl + '"]', row); return s.hidden ? 0 : Number(s.textContent.replace(/\D/g, "")); };
-      check("Now vs What-if bars are the API counts", count(rows[0], "HIGH") === sim.baseline_summary.n_high && count(rows[0], "LOW") === sim.baseline_summary.n_low && count(rows[1], "HIGH") === sim.summary.n_high && count(rows[1], "MEDIUM") === sim.summary.n_medium && count(rows[1], "LOW") === sim.summary.n_low, rows.map(function (x) { return x.textContent; }).join(" | "));
+      var rows = $$(T("srow")), count = function (row, lvl) { var g = $(T("seg") + '[data-level="' + lvl + '"]', row); return g.hidden ? 0 : Number(g.textContent.replace(/\D/g, "")); };
+      var sum = function (row) { return { n_high: count(row, "HIGH"), n_medium: count(row, "MEDIUM"), n_low: count(row, "LOW") }; };
+      var DEFS = { lead_time_weeks: 2, service_level: 0.95, initial_stock_weeks: 3 };
+      var baseApi = (await w.ShelfApi.getRisk(DEFS)).data;
+      check("at the defaults Now and What-if are the same API answer, with no changed product", same(sum(rows[0]), sum(rows[1])) && same(sum(rows[0]), { n_high: baseApi.summary.n_high, n_medium: baseApi.summary.n_medium, n_low: baseApi.summary.n_low }) && !!$(T("no-change")), rows.map(function (x) { return x.textContent; }).join(" | "));
+      var lead = $("#sim-lead_time_weeks"); lead.value = "3"; lead.dispatchEvent(new w.Event("input", { bubbles: true }));
+      var delay = $("#sim-delay_weeks"); delay.value = "1"; delay.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(700);
+      await until(function () { return $$(T("srow")).length === 2 && !$("#sim-result").hasAttribute("aria-busy") && $(T("changed-count")); }, "simulator after a move");
+      var curApi = (await w.ShelfApi.getRisk({ lead_time_weeks: 4, service_level: 0.95, initial_stock_weeks: 3 })).data;   // lead 3 + delay 1
+      rows = $$(T("srow"));
+      check("Now is the default answer and What-if the current settings' answer, both from the API", same(sum(rows[0]), { n_high: baseApi.summary.n_high, n_medium: baseApi.summary.n_medium, n_low: baseApi.summary.n_low }) && same(sum(rows[1]), { n_high: curApi.summary.n_high, n_medium: curApi.summary.n_medium, n_low: curApi.summary.n_low }), rows.map(function (x) { return x.textContent; }).join(" | "));
+      var was = {}; baseApi.items.forEach(function (i) { was[i.product_id] = i.risk_level; });
+      var expect = curApi.items.filter(function (i) { return was[i.product_id] !== i.risk_level; }).map(function (i) { return { id: i.product_id, from: was[i.product_id], to: i.risk_level }; });
       var chips = $$(T("chip"));
-      check("every product that changed class is a chip, with its from and to class", chips.length === sim.changed.length && sim.changed.length > 0 && sim.changed.every(function (ch, k) { return chips[k].textContent.indexOf(ch.product_id) >= 0 && new RegExp(RISK[ch.from] + "\\s*→\\s*" + RISK[ch.to]).test(chips[k].textContent); }) && /changed class/.test($(T("changed-count")).textContent), chips.length + " chips of " + sim.changed.length);
+      check("every product whose API class differs between the two answers is a chip, with from and to", chips.length === expect.length && expect.length > 0 && expect.every(function (ch, k) { return chips[k].textContent.indexOf(ch.id) >= 0 && new RegExp(RISK[ch.from] + "\\s*→\\s*" + RISK[ch.to]).test(chips[k].textContent); }) && /changed class/.test($(T("changed-count")).textContent), chips.length + " chips of " + expect.length);
       check("chips link to the product", !!chips.length && /predict\.html\?product=/.test(chips[0].getAttribute("href")));
       check("the change lines show now to what-if with the difference", $$(T("deltas") + " li").length === 3 && /→/.test($(T("deltas")).textContent));
+      check("moved sliders carry a yellow dot, the others do not", $$(T("dot")).map(function (x) { return !x.hidden; }).join() === "true,true,false,false", $$(T("dot")).map(function (x) { return !x.hidden; }).join());
+      $(T("sim-reset")).click(); await wait(400);
+      rows = $$(T("srow"));
+      check("Reset clears the dots, returns the sliders to the defaults and makes both rows match again", $$(T("dot")).every(function (x) { return x.hidden; }) && lead.value === "2" && delay.value === "0" && same(sum(rows[0]), sum(rows[1])) && !!$(T("no-change")));
+
+      /* ---- what-if, against a stub that answers differently for every setting ---- */
+      function installStub() {
+        var calls = []; window.__calls = calls;
+        function cls(i, p) { return ["HIGH", "MEDIUM", "LOW"][(i * 7 + p.lead_time_weeks * 5 + Math.round(p.service_level * 100) + Math.round(p.initial_stock_weeks * 2)) % 3]; }
+        function items(p) { var out = []; for (var i = 0; i < 31; i++) out.push({ product_id: "T" + (100 + i), risk_level: cls(i, p) }); return out; }
+        function summary(list) { var n = function (c) { return list.filter(function (x) { return x.risk_level === c; }).length; }; return { n_high: n("HIGH"), n_medium: n("MEDIUM"), n_low: n("LOW") }; }
+        ShelfApi.getRisk = function (b) { calls.push(["risk", JSON.stringify(b)]); var it = items(b); return Promise.resolve({ ok: true, data: { summary: summary(it), items: it } }); };
+        ShelfApi.simulate = function (b) { calls.push(["simulate", JSON.stringify(b)]); var it = items({ lead_time_weeks: b.lead_time_weeks + b.delay_weeks, service_level: b.service_level, initial_stock_weeks: b.initial_stock_weeks }); return Promise.resolve({ ok: true, data: { summary: summary(it), changed: [] } }); };
+      }
+      var html = await (await fetch("../predict.html")).text();
+      html = html.replace("<head>", '<head><base href="' + new URL("../", location.href).href + '">').replace('<script src="js/predict.js">', "<script>(" + installStub.toString() + ")()<\/script><script src=\"js/predict.js\">");
+      var stubFrame = document.createElement("iframe"); stubFrame.id = "stub"; stubFrame.style.width = "1100px"; stubFrame.srcdoc = html; document.body.appendChild(stubFrame);
+      await loaded(stubFrame);
+      var sw = stubFrame.contentWindow, sd = sw.document, $s = function (q, r) { return (r || sd).querySelector(q); }, $$s = function (q, r) { return Array.prototype.slice.call((r || sd).querySelectorAll(q)); };
+      await until(function () { return $$s(T("srow")).length === 2; }, "stubbed simulator");
+      var DEF_BODY = JSON.stringify(DEFS), defaultCalls = function () { return sw.__calls.filter(function (c) { return c[0] === "risk" && c[1] === DEF_BODY; }).length; };
+      var sr = function () { return $$s(T("srow")); };
+      var scount = function (row, lvl) { var g = $s(T("seg") + '[data-level="' + lvl + '"]', row); return g.hidden ? 0 : Number(g.textContent.replace(/\D/g, "")); };
+      var ssum = function (row) { return [scount(row, "HIGH"), scount(row, "MEDIUM"), scount(row, "LOW")].join("/"); };
+      check("stub: at load the page asks for the default settings once, and nothing else", sw.__calls.length === 1 && defaultCalls() === 1, JSON.stringify(sw.__calls));
+      var nowAtLoad = ssum(sr()[0]);
+      check("stub: Now and What-if match at load", ssum(sr()[1]) === nowAtLoad, nowAtLoad);
+      var moves = [["lead_time_weeks", "3", "lead time"], ["delay_weeks", "1", "delay"], ["service_level", "96", "service level"], ["initial_stock_weeks", "3.5", "starting stock"]];
+      for (var m = 0; m < moves.length; m++) {
+        var sl = $s("#sim-" + moves[m][0]); sl.value = moves[m][1]; sl.dispatchEvent(new sw.Event("input", { bubbles: true }));
+        await until(function () { return ssum(sr()[1]) !== nowAtLoad; }, "What-if row after " + moves[m][2]);
+        var chipsNow = $$s(T("chip")).length;
+        check("stub: moving " + moves[m][2] + " alone changes What-if, Now stays, the list and the dot follow", ssum(sr()[0]) === nowAtLoad && ssum(sr()[1]) !== nowAtLoad && chipsNow === 31 && $$s(T("dot")).filter(function (x) { return !x.hidden; }).length === 1, "now " + ssum(sr()[0]) + " what-if " + ssum(sr()[1]) + " chips " + chipsNow);
+        $s(T("sim-reset")).click();
+        await until(function () { return ssum(sr()[1]) === nowAtLoad && $s(T("no-change")); }, "rows match after Reset");
+        check("stub: Reset after " + moves[m][2] + " restores identical rows and clears the dot", ssum(sr()[0]) === ssum(sr()[1]) && $$s(T("dot")).every(function (x) { return x.hidden; }));
+      }
+      var l4 = $s("#sim-lead_time_weeks"); l4.value = "4"; l4.dispatchEvent(new sw.Event("input", { bubbles: true }));
+      var d2 = $s("#sim-delay_weeks"); d2.value = "2"; d2.dispatchEvent(new sw.Event("input", { bubbles: true }));
+      await until(function () { return $s(T("no-list")); }, "counts-only message");
+      check("stub: lead time plus delay over 4 weeks takes the counts from /api/simulate and says the list is unavailable", sw.__calls.some(function (c) { return c[0] === "simulate"; }) && ssum(sr()[1]) !== nowAtLoad && !$s(T("chip")), JSON.stringify(sw.__calls[sw.__calls.length - 1]));
+      $s(T("sim-reset")).click(); await until(function () { return $s(T("no-change")); }, "rows match after the last Reset");
+      check("stub: the default settings were requested exactly once in the whole session", defaultCalls() === 1, "default calls " + defaultCalls() + " of " + sw.__calls.length);
 
       /* ---- layout and source rules ---- */
       var nd = narrow.contentDocument;

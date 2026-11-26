@@ -251,3 +251,6 @@ table.ex .gtag { white-space: nowrap; gap: 6px; }
 }
 .pr-seg { container-type: inline-size; }
 @container (max-width: 118px) { .pr-w { display: none; } }
+.pr-dot { display: inline-block; flex: none; width: 10px; height: 10px; margin-left: 8px; border-radius: 50%; background: var(--y); border: 1.5px solid var(--ink); }
+.pr-dot[hidden] { display: none; }
+.pr-cap { margin: 0 0 var(--s4); }

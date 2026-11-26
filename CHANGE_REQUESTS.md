@@ -188,3 +188,29 @@ Add one field to the `POST /api/predict` response: `forecast_lead_time` (float),
 
 ### Until Agreed
 The Predict page draws the gauge with on hand and the reorder point only, and leaves out the "needed" mark. `Shelf.pict.binGauge` omits any mark whose value is not passed. When the field exists, Predict passes it as `needed` and nothing else changes.
+
+---
+
+## CR-008: What-if compares against the default settings, not against "no delay"
+
+- **Date:** 2026-11-26
+- **Status:** Proposed (Task R6 follow-up). The team decided the dashboard change; the API change is only proposed.
+- **Affected Spec:** `docs/SRS.md` FR-R-12; `CONTRACTS.md` and `CONTRACTS_ADDENDUM.md` `POST /api/simulate`; `docs/prompts/PROMPTS_BACKEND.md` Task B12; `api/main.py` `post_simulate`; `dashboard/DESIGN.md` Section 10 (Predict)
+
+### What the documents say
+- **SRS FR-R-12:** "`/api/simulate` MUST accept lead time, delay shock, service level and starting stock, and return the new summary with the change against the current settings." It does not say what the current settings are, and it never mentions a "no delay" baseline. SRS 6.2 says the lead time used is the lead time plus any delay shock.
+- **CONTRACTS.md and CONTRACTS_ADDENDUM.md:** `POST /api/simulate` returns `{params, summary, baseline_summary, changed: [{product_id, from, to}]}`. `baseline_summary` is not defined further.
+- **PROMPTS_BACKEND.md Task B12, `api/main.py` and `api/schemas.py`:** `baseline_summary` is "the same call with delay 0". This is where the "no delay" baseline comes from.
+
+### Problem
+With a "same settings, no delay" baseline, only Delay shock changes the Predict comparison. Moving lead time, service level or starting stock moves both rows together and shows no change.
+
+### Decision for the dashboard
+"Now" is the API's answer for the default settings (the Reset values: lead time 2 weeks, delay 0, service level 95%, starting stock 3 weeks), asked once with `POST /api/risk` and kept. "What-if" is the answer for the current sliders. Counts, deltas and the changed-products list come from the API answers only: the list compares the `risk_level` each product has in the two `/api/risk` answers. A caption states the defaults, and a slider that is not at its default shows a yellow dot.
+
+### Limits and what is asked of the API
+1. `/api/risk` takes a lead time of 1 to 4 weeks only, so with lead time plus delay above 4 weeks the dashboard cannot list the changed products. It then takes the counts from `/api/simulate` and says the list is not available.
+2. Proposed: let `POST /api/simulate` take an optional `baseline` object (lead time, delay, service level, starting stock) and compare against it; with no `baseline` it keeps today's delay-0 behaviour. `changed` and `baseline_summary` would then cover the case in point 1 and need no second endpoint.
+
+### Until Agreed
+The behaviour above is in the dashboard. No API, contract or SRS text is changed.
