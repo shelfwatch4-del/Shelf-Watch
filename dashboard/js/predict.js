@@ -82,6 +82,11 @@
     return "No order needed this week.";
   }
 
+  function cartonRow(units) {
+    var row = P.cartons(units);
+    return el("div", { class: "pr-cartons" }, [row, el("p", { class: "hint", "data-test": "carton-caption", text: "1 carton = " + row.per + " units" })]);
+  }
+
   /* ---------- result area ---------- */
 
   var resultBox = el("div", { id: "result", class: "pr-8", "aria-live": "polite" });
@@ -120,7 +125,7 @@
     var result = U.card({
       loc: "Result", title: describe(r.product_id), source: "Forecast model",
       actions: [U.risk(r.risk_level), U.stamp(r.action, { thunk: true })],
-      body: [el("p", { class: "headline", "data-test": "plain", text: sentence(r) }), strip, el("div", { class: "pr-cartons" }, [P.cartons(r.forecast_weekly)])]
+      body: [el("p", { class: "headline", "data-test": "plain", text: sentence(r) }), strip, cartonRow(r.forecast_weekly)]
     });
     result.dataset.kind = "product";
 
@@ -161,7 +166,7 @@
       body: [
         el("p", { class: "headline", "data-test": "plain", text: "Expect about " + fmt(r.forecast_weekly) + " units that week, most likely between " + fmt(r.forecast_p10) + " and " + fmt(r.forecast_p90) + "." }),
         strip,
-        el("div", { class: "pr-cartons" }, [P.cartons(r.forecast_weekly)]),
+        cartonRow(r.forecast_weekly),
         U.callout({ kind: "caution", text: r.notes || "No notes.", summary: "What this forecast did not use", details: features }),
         el("p", { class: "note", text: "Stock advice (risk, days of cover, order quantity) needs a product with stock settings, so it is only shown in the \"Choose product\" tab." })
       ]
@@ -378,7 +383,7 @@
 
   /* ---------- what-if simulator ---------- */
 
-  var LEVELS = [["HIGH", "n_high", "High"], ["MEDIUM", "n_medium", "Medium"], ["LOW", "n_low", "Low"]];
+  var LEVELS = [["HIGH", "n_high", "High", "tri"], ["MEDIUM", "n_medium", "Medium", "dia"], ["LOW", "n_low", "Low", "dot"]];
 
   function buildSimulator() {
     // service_level is shown as a percentage and sent as a fraction.
@@ -412,7 +417,7 @@
     function stackRow(name, s, total) {
       var segs = LEVELS.map(function (l) {
         var n = s[l[1]];
-        return el("b", { class: "grow grow-x pr-seg " + l[0], style: "flex:" + n + " 1 0", hidden: n === 0, "data-test": "seg", dataset: { level: l[0] } }, n ? [el("span", { class: "pr-w", text: l[2] + " " }), U.num(n)] : null);
+        return el("b", { class: "grow grow-x pr-seg " + l[0], style: "flex:" + n + " 1 0", hidden: n === 0, "data-test": "seg", dataset: { level: l[0] } }, n ? [Shelf.icon(l[3], "pr-shape"), el("span", { class: "pr-w", text: l[2] + " " }), U.num(n)] : null);
       });
       return el("div", { class: "pr-srow", "data-test": "srow" }, [
         el("span", { class: "pr-sname", text: name }),

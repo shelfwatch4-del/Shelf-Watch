@@ -123,6 +123,14 @@
       check("Show as table swaps the chart for a table of the same weeks", $$("table tbody tr", $(T("chart-block"))).length >= 9 && /Show chart/.test(asTable.textContent), $$("table tbody tr", $(T("chart-block"))).length + " rows");
       asTable.click();
 
+      /* ---- carton caption, tabs ---- */
+      var cap = $(T("carton-caption"), c);
+      check("the carton row states its unit: 100 from 300 units up, else 10", !!cap && cap.textContent === "1 carton = " + (api.forecast_weekly >= 300 ? 100 : 10) + " units", cap && cap.textContent);
+      var tabs = $$("button", $(T("segmented"), $(T("ticket"))));
+      check("1100 px: the mode tabs do not wrap and stay inside the ticket", w.innerWidth === 1100 && tabs.length === 2 && tabs.every(function (b) {
+        return w.getComputedStyle(b).whiteSpace === "nowrap" && b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height < 40;
+      }) && tabs[1].getBoundingClientRect().right <= $(T("ticket")).getBoundingClientRect().right, tabs.map(function (b) { return b.getBoundingClientRect().width.toFixed(0) + "x" + b.getBoundingClientRect().height.toFixed(0); }).join(" ") + " in " + $(T("ticket")).getBoundingClientRect().width.toFixed(0));
+
       /* ---- session record read by the Analysis page ---- */
       var rec = JSON.parse(w.sessionStorage.getItem("shelfwatch-last-prediction"));
       check("shelfwatch-last-prediction is still written, same shape", rec && same(Object.keys(rec).sort(), ["description", "request", "result", "savedAt"]) && rec.request.product_id === code && rec.request.lead_time_weeks === 1 && typeof rec.request.service_level === "number" && same(Object.keys(rec.result).sort(), Object.keys(api).sort()) && rec.result.risk_level === api.risk_level && !isNaN(Date.parse(rec.savedAt)) && typeof rec.description === "string", JSON.stringify(Object.keys(rec)) + " request " + JSON.stringify(rec.request));
@@ -136,6 +144,41 @@
         badgeText(c, ".risk") === "High" && badgeText(c, ".stamp") === "Order now" && st[3].value === "50.0%" && st[4].value === "4,321 units" && $$(T("chance-on")).length === 10 && $(T("gauge-fill")).getAttribute("class").split(" ").indexOf("HIGH") > 0,
         badgeText(c, ".risk") + " / " + badgeText(c, ".stamp") + " / " + st[3].value + " / " + $$(T("chance-on")).length);
       w.ShelfApi.predict = real;
+
+      /* ---- the HOLD stamp is always visible ---- */
+      // A short frame, so the result card is never scrolled into view.
+      var low = document.createElement("iframe"); low.style.width = "390px"; low.style.height = "120px"; low.src = "../predict.html"; document.body.appendChild(low);
+      await new Promise(function (r) { low.addEventListener("load", r); });
+      var lw = low.contentWindow, ld = low.contentDocument, realLow = lw.ShelfApi.predict;
+      await until(function () { return ld.querySelectorAll("#p-product option").length > 5; }, "short frame built");
+      lw.ShelfApi.predict = async function (b) { var r = await realLow(b); r.data = Object.assign({}, r.data, { action: "HOLD", risk_level: "LOW" }); return r; };
+      ld.querySelector("#p-product").value = code; ld.querySelector(T("predict")).click();
+      await until(function () { return ld.querySelector('[data-kind="product"] .stamp.hold'); }, "HOLD result");
+      await wait(900);
+      var hold = ld.querySelector('[data-kind="product"] .stamp.hold'), holdCard = ld.querySelector('[data-kind="product"]');
+      var seen = function () { var s = lw.getComputedStyle(hold), r = hold.getBoundingClientRect(); return s.opacity === "1" && s.visibility === "visible" && s.display !== "none" && r.width > 40; };
+      check("HOLD stamp: visible although its card was never scrolled into view", !holdCard.classList.contains("in") && holdCard.getBoundingClientRect().top > lw.innerHeight && /Hold/.test(hold.textContent) && seen(), "in " + holdCard.classList.contains("in") + " top " + holdCard.getBoundingClientRect().top.toFixed(0) + " opacity " + lw.getComputedStyle(hold).opacity);
+      // Headless cannot switch the media, so the stylesheet's own rules for it are applied and the animation restarted.
+      var sheets = await Promise.all(["tokens", "base", "components", "charts", "pages"].map(async function (n) { return (await fetch("../css/" + n + ".css")).text(); }));
+      var css = new CSSStyleSheet(); css.replaceSync(sheets.join("\n"));
+      function fileRules(query) {
+        var found = [];
+        Array.prototype.forEach.call(css.cssRules, function walk(rule) {
+          if (rule.media && rule.media.mediaText.indexOf(query) >= 0) Array.prototype.forEach.call(rule.cssRules, function (r) { found.push(r.cssText); });
+          else if (rule.cssRules) Array.prototype.forEach.call(rule.cssRules, walk);
+        });
+        return found;
+      }
+      var queries = [["prefers-reduced-motion", "under reduced motion"], ["print", "when printed"]];
+      for (var q = 0; q < queries.length; q++) {
+        var rules = fileRules(queries[q][0]), extra = ld.createElement("style");
+        extra.textContent = rules.join("\n"); ld.head.appendChild(extra);
+        hold.classList.remove("thunk"); void hold.offsetWidth; hold.classList.add("thunk");
+        var named = lw.getComputedStyle(hold).animationName;
+        check("HOLD stamp: visible at once " + queries[q][1] + ", with no animation", rules.some(function (t) { return /\.stamp\.thunk/.test(t); }) && named === "none" && seen(), "animation " + named + " opacity " + lw.getComputedStyle(hold).opacity);
+        extra.remove();
+      }
+      low.remove();
 
       /* ---- a changed choice refreshes the result without a reload ---- */
       var before = card("product"); setv($("#p-lead"), "3"); $("#p-lead").dispatchEvent(new w.Event("change", { bubbles: true }));
@@ -204,6 +247,11 @@
       var sliders = $$(T("sim") + " " + T("range"));
       check("what-if: four sliders, Reset, and a caption naming the default settings", sliders.length === 4 && !!$(T("sim-reset")) && /Now = the default settings/.test($(T("sim-caption")).textContent) && /lead time 2 weeks/.test($(T("sim-caption")).textContent) && /no delay/.test($(T("sim-caption")).textContent), $(T("sim-caption")).textContent);
       await until(function () { return $$(T("srow")).length === 2; }, "simulator result");
+      var filled = $$(T("seg")).filter(function (g) { return !g.hidden; });
+      var SHAPE = { HIGH: "#i-tri", MEDIUM: "#i-dia", LOW: "#i-dot" };
+      check("what-if bars: all solid, each segment carries its risk shape", filled.length > 2 && filled.every(function (g) {
+        return w.getComputedStyle(g).backgroundImage === "none" && $("use", g) && $("use", g).getAttribute("href") === SHAPE[g.dataset.level];
+      }), filled.map(function (g) { return g.dataset.level + " " + w.getComputedStyle(g).backgroundImage.slice(0, 20); }).join(" | "));
       var rows = $$(T("srow")), count = function (row, lvl) { var g = $(T("seg") + '[data-level="' + lvl + '"]', row); return g.hidden ? 0 : Number(g.textContent.replace(/\D/g, "")); };
       var sum = function (row) { return { n_high: count(row, "HIGH"), n_medium: count(row, "MEDIUM"), n_low: count(row, "LOW") }; };
       var DEFS = { lead_time_weeks: 2, service_level: 0.95, initial_stock_weeks: 3 };

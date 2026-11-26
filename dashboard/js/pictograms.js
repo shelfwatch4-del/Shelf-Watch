@@ -25,7 +25,9 @@
     for (var i = 0; i < Math.min(full, MAX_CARTONS); i++) list.push(carton(1, i));
     if (full > MAX_CARTONS) list.push(H("span", { class: "hint", text: "+ " + num(full - MAX_CARTONS) + " more" }));
     else if (part > 0.01) list.push(carton(part, full));
-    return H("div", { class: "iso", role: "img", "data-test": "pict", "aria-label": num(units) + " units: " + count(full, "carton") + " of " + per + (part > 0.01 ? " and part of one" : "") }, list);
+    var node = H("div", { class: "iso", role: "img", "data-test": "pict", "aria-label": num(units) + " units: " + count(full, "carton") + " of " + per + (part > 0.01 ? " and part of one" : "") }, list);
+    node.per = per; // for a caption beside the row
+    return node;
   }
 
   // chanceGrid(0.18): 4 of 20 squares and node.sentence "About 4 in 20 weeks like this one would run out."
