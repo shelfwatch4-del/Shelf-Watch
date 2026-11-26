@@ -24,6 +24,8 @@ from typing import Callable, Mapping, Sequence
 TESTS_DIR = Path(__file__).resolve().parent
 TIMEOUT_SECONDS = 60
 VIRTUAL_TIME_BUDGET_MS = 40_000  # the page's own timers are fast-forwarded up to this long
+# Added to each page address, so a page knows that frames are not promised (see motion_smoke.html).
+VIRTUAL_TIME_MARK = "#virtual-time"
 RUNNING_TEXT = "Running..."
 VOID_TAGS = frozenset(
     "area base br col embed hr img input link meta source track wbr".split()
@@ -141,7 +143,7 @@ def browser_command(browser: Path, page: Path, profile: Path) -> list[str]:
         f"--virtual-time-budget={VIRTUAL_TIME_BUDGET_MS}",
         "--window-size=1200,900",
         "--dump-dom",
-        page.resolve().as_uri(),
+        page.resolve().as_uri() + VIRTUAL_TIME_MARK,
     ]
 
 

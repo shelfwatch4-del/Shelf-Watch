@@ -299,8 +299,9 @@ The pick list replaces the plain action list. Group headers are stamps with coun
 ### Product intelligence (`intelligence.html`): step 6, set policy
 ```
 [ page head | route map ]
-[ ABC × XYZ MATRIX (hero, click to filter), 7 ] [ demand pattern + lifecycle glyph strips, 5 ]
-[ filter bar: search (/), glyph chips with counts, active-filter pills (✕), Clear ]
+[ ABC × XYZ MATRIX (hero, click to filter), 7 ] [ demand pattern + lifecycle glyph strips, 5  ]
+[   (same height as the card beside it; the   ] [ Filter, in the same card: search (/), glyph  ]
+[    cells grow to fill)                      ] [ chips with counts, pills (✕), Clear         ]
 [ LEDGER: Product | Class | Behaviour | Value groups; barcode codes; glyph chips;   ]
 [ in-cell bars for return rate, export share, revenue share; Forecast →; drawer     ]
 [ drawer: profile sentence, sparkline, class explained, bought-together with lift bars ]

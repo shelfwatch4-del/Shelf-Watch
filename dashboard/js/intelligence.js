@@ -1,4 +1,4 @@
-/* Product intelligence page: the ABC x XYZ matrix, demand pattern and lifecycle strips, filters, a ledger of product
+/* Product intelligence page: the ABC x XYZ matrix, demand pattern and lifecycle strips with the filters, a ledger of product
    profiles and a profile drawer with bought-together companions. Built with the kit (Shelf.ui, Shelf.pict), so
    intelligence.html has body.kit. All data comes from ShelfApi (js/api.js). Classes and lifecycle stages are shown
    exactly as the API sent them: this file counts them and never works one out. */
@@ -164,7 +164,8 @@
     return card;
   }
 
-  function stripsCard() {
+  // The strips and, under them, the filter.
+  function stripsCard(filter) {
     var total = state.rows.length;
     var parts = ["pattern_class", "lifecycle_stage"].map(function (key) {
       var d = dimOf(key), values = valuesOf(d);
@@ -180,13 +181,13 @@
           return el("div", { "data-test": "strip-group" }, [el("h4", { class: "pi-sub", "data-test": "strip-title", text: p.d.label }),
             U.glyphStrip({ label: p.d.label, total: total, items: p.values.map(function (v) { return { node: DRAW[p.d.key](v.value), count: v.count }; }) })]);
         }),
-        el("p", { class: "hint pi-note", "data-test": "strip-note", text: "Counts are over all " + fmt(total) + " products, before any filter. A full bar is all " + fmt(total) + "." })]
+        el("p", { class: "hint pi-note", "data-test": "strip-note", text: "Counts are over all " + fmt(total) + " products, before any filter. A full bar is all " + fmt(total) + "." }), filter]
     });
     card.classList.add("pi-5");
     return card;
   }
 
-  /* ---------- filter bar ---------- */
+  /* ---------- filter (a section of the "How they sell" card) ---------- */
 
   function chipGlyph(key, v) {
     if (key === "pattern_class") return v;                       // the kit draws the bar glyph from the word
@@ -194,7 +195,7 @@
     return DRAW[key](v);                                          // ABC tile, XYZ line and letter
   }
 
-  function filterCard() {
+  function filterSection() {
     ui.search = U.search({ label: "Search products", placeholder: "Code or description", onInput: function (v) { state.query = v; apply(); } });
     ui.search.classList.add("pi-search");
     ui.chips = {};
@@ -210,13 +211,10 @@
       return el("div", { "data-test": "filter-group", dataset: { dim: d.key } }, [el("span", { class: "micro", text: d.label }), ui.chips[d.key]]);
     });
     ui.pills = U.pills({ label: "Active filters", onRemove: removeFilter });
-    var card = U.card({
-      loc: "I2-01", title: "Filter", source: SOURCE,
-      body: [ui.search, el("div", { class: "pi-chips" }, groups),
-        el("div", { class: "pi-active" }, [ui.pills, U.button({ kind: "small", icon: "x", text: "Clear filters", test: "clear", onClick: clearAll })])]
-    });
-    card.classList.add("pi-block");
-    return card;
+    return el("div", { class: "pi-filter", role: "group", "aria-labelledby": "pi-filter-title", "data-test": "filter" }, [
+      el("h4", { class: "pi-sub", id: "pi-filter-title", text: "Filter" }), ui.search, el("div", { class: "pi-chips" }, groups),
+      el("div", { class: "pi-active" }, [ui.pills, U.button({ kind: "small", icon: "x", text: "Clear filters", test: "clear", onClick: clearAll })])
+    ]);
   }
 
   /* ---------- ledger ---------- */
@@ -257,7 +255,7 @@
     var headline = !first.length ? "No revenue share is recorded."
       : first.length > 1 ? listed(first.map(function (r) { return String(r.product_id); })) + " tie for the largest share of revenue, " + pct(best) + " each."
         : text(first[0].description) + " brings in the largest share of revenue: " + pct(best) + ".";
-    var card = U.card({ loc: "I3-01", title: "Product ledger", source: SOURCE, body: [el("p", { class: "headline", "data-test": "ledger-headline", text: headline }), ui.table] });
+    var card = U.card({ loc: "I2-01", title: "Product ledger", source: SOURCE, body: [el("p", { class: "headline", "data-test": "ledger-headline", text: headline }), ui.table] });
     card.classList.add("pi-ledger");
     return card;
   }
@@ -379,8 +377,8 @@
       if (!rows.length) { root.replaceChildren(U.state({ kind: "empty", text: "No product profiles are available yet." })); return; }
       state.rows = rows;
       DIMS.forEach(function (d) { state.filters[d.key] = []; });
-      var matrix = matrixCard(), strips = stripsCard(), filters = filterCard(), table = ledgerCard();
-      root.replaceChildren(el("div", { class: "pi-grid" }, [matrix, strips]), filters, table);
+      var matrix = matrixCard(), strips = stripsCard(filterSection()), table = ledgerCard();
+      root.replaceChildren(el("div", { class: "pi-grid" }, [matrix, strips]), table);
       apply();
       var wanted = new URLSearchParams(window.location.search).get("product");
       if (!wanted) return;

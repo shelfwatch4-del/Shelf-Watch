@@ -105,7 +105,7 @@ def test_edge_is_preferred_then_chrome_then_none() -> None:
 def test_command_opens_the_file_headless(tmp_path: Path) -> None:
     cmd = rs.browser_command(Path("edge.exe"), tmp_path / "a_smoke.html", tmp_path / "profile")
     assert "--allow-file-access-from-files" in cmd
-    assert cmd[-1].startswith("file:///") and cmd[-1].endswith("a_smoke.html")
+    assert cmd[-1].startswith("file:///") and cmd[-1].endswith("a_smoke.html#virtual-time")
     assert rs.TIMEOUT_SECONDS == 60
 
 

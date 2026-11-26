@@ -1200,7 +1200,7 @@ var XYZ={X:'M1 6h20',Y:'M1 6c3-5 5-5 7 0s4 5 6 0 4-5 7 0',Z:'M1 9l3-7 3 9 3-10 3
 function xyz(k){var s=S('svg',{viewBox:'0 0 22 12','aria-hidden':'true'});s.append(S('path',{d:XYZ[k]}));return H('span',{class:'xyz',title:{X:'X: steady sales',Y:'Y: some variation',Z:'Z: erratic sales'}[k]},[s,k])}
 var PAT={smooth:[8,8,8,8],erratic:[4,12,6,10],intermittent:[8,0,8,0],lumpy:[3,0,12,0]};
 function pat(k){var s=S('svg',{viewBox:'0 0 22 14',class:'bars','aria-hidden':'true'});PAT[k].forEach(function(h,i){if(h)s.append(S('rect',{x:i*5.6,y:14-h,width:4,height:h}))});return H('span',{class:'glyph'},[s,k])}
-var LIFE={growing:'M2 12C8 12 12 9 19 3M14 3h5v5',mature:'M2 10c4-6 8-6 12-6h6M17 1l3 3-3 3',declining:'M2 3c6 0 10 3 17 9M14 12h5V7',new:'M3 9h4v4H3zM10 9l7-6M12 3h5v5',inactive:'M2 7h4M9 7h4M16 7h4'};
+var LIFE={growing:'M2 12C8 12 12 9 19 3M14 3h5v5',mature:'M2 10c4-6 8-6 12-6h6M17 1l3 3-3 3',declining:'M2 3c6 0 10 3 17 9M14 12h5V7',new:'M2 7h6v6H2zM11 9l6-6M12 3h5v5',inactive:'M2 7h4M9 7h4M16 7h4'};
 function life(k){var s=S('svg',{viewBox:'0 0 22 14','aria-hidden':'true'});s.append(S('path',{d:LIFE[k],class:'ln'}));return H('span',{class:'glyph'},[s,k])}
 ['X','Y','Z'].forEach(function(k){$('#xyz-demo').append(xyz(k))});
 ['smooth','erratic','intermittent','lumpy'].forEach(function(k){$('#pat-demo').append(pat(k))});

@@ -36,7 +36,11 @@ window.matchMedia = function (q) { return { matches: /reduced-motion/.test(q) ? 
     for (var t = 0; t < (ms || 4000); t += 50) { try { if (fn()) return true; } catch (e) { /* not ready */ } await sleep(50); }
     return false;
   }
-  // The runner's virtual time stops animation frames after a while, so frames come from a timer.
+  // The runner fast-forwards the page's timers (virtual time) and says so in the address. Virtual time does not promise
+  // that any frame is drawn, and both animation frames and IntersectionObserver wait for frames. So under it frames come
+  // from a timer and the observer is a stand-in. Opened by hand, in real time, the real ones are used. The choice never
+  // depends on sampling what the browser happens to do.
+  var VIRTUAL = location.hash === "#virtual-time";
   function timerFrames(w) { w.requestAnimationFrame = function (fn) { return w.setTimeout(fn, 16); }; }
 
   // add("stats in", parent) -> a new 200 x 100 box
@@ -122,20 +126,7 @@ window.matchMedia = function (q) { return { matches: /reduced-motion/.test(q) ? 
     clean();
   }
 
-  // Does the browser run observers here? Under the runner's virtual time it draws only a frame or two, so none fire.
-  async function observersRun() {
-    var seen = [], probe = add("box");
-    var io = new IntersectionObserver(function (e) { seen.push(e[e.length - 1].isIntersecting); });
-    add("gap");
-    io.observe(probe);
-    probe.scrollIntoView(); await sleep(200);
-    window.scrollTo(0, probe.offsetTop + 2000);
-    var fired = await until(function () { return seen.indexOf(true) >= 0 && seen[seen.length - 1] === false; }, 1500);
-    io.disconnect(); clean();
-    return fired;
-  }
-
-  // Stands in for IntersectionObserver where it cannot run: the same geometry and thresholds, checked on a timer.
+  // Stands in for IntersectionObserver under virtual time: the same geometry and thresholds, checked on a timer.
   function StandIn(callback, opts) {
     var items = [], steps = opts.threshold || [0];
     var margin = (opts.rootMargin || "0px").split(" ").map(function (m) { return parseFloat(m) / 100 * (/%/.test(m) ? window.innerHeight : 0); });
@@ -153,10 +144,10 @@ window.matchMedia = function (q) { return { matches: /reduced-motion/.test(q) ? 
     }, 30);
   }
 
-  // Real scrolling, and the real IntersectionObserver wherever it runs.
+  // Real scrolling, with the real IntersectionObserver in real time.
   async function scrolling() {
     media.reduce = false;
-    if (!await observersRun()) { window.IntersectionObserver = StandIn; timerFrames(window); note = " (stand-in observer)"; }
+    if (VIRTUAL) { window.IntersectionObserver = StandIn; timerFrames(window); note = " (stand-in observer)"; }
     add("gap");
     var card = add("card box"), outer = counter(902, undefined, card);
     var inner = add("stats", card), nested = counter(2468, undefined, inner);
@@ -268,7 +259,7 @@ window.matchMedia = function (q) { return { matches: /reduced-motion/.test(q) ? 
 
   (async function () {
     reduced();
-    await scrolling(); // first of the timed parts: it needs real frames, which virtual time stops after a while
+    await scrolling(); // before the next line: in real time it needs the browser's own frames
     timerFrames(window);
     await reducedPointer();
     await counting();

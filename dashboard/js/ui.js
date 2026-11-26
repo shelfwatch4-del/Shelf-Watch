@@ -149,7 +149,7 @@
   function pattern(k) { return has(PATTERNS, k) ? badge("glyph", [patternGlyph(k), k]) : plain(k); }
 
   var LIFE = {
-    "new": "M3 9h4v4H3zM10 9l7-6M12 3h5v5", growing: "M2 12C8 12 12 9 19 3M14 3h5v5", mature: "M2 10c4-6 8-6 12-6h6M17 1l3 3-3 3",
+    "new": "M2 7h6v6H2zM11 9l6-6M12 3h5v5", growing: "M2 12C8 12 12 9 19 3M14 3h5v5", mature: "M2 10c4-6 8-6 12-6h6M17 1l3 3-3 3",
     declining: "M2 3c6 0 10 3 17 9M14 12h5V7", inactive: "M2 7h4M9 7h4M16 7h4"
   };
   function lifecycleGlyph(k) { return has(LIFE, k) ? S("svg", { viewBox: "0 0 22 14", "aria-hidden": "true" }, S("path", { d: LIFE[k], "class": "ln" })) : null; }

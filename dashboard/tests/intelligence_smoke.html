@@ -95,6 +95,15 @@
     var side = Math.abs(rect(card).top - rect(mcard).top) < 1 && rect(card).left > rect(mcard).right;
     if (width > 1100) check("matrix (7 columns) and strips (5) sit side by side" + tag, side && Math.abs(rect(mcard).width / rect(card).width - 7 / 5) < 0.06, rect(mcard).width / rect(card).width);
     else check("matrix and strips stack" + tag, rect(card).top >= rect(mcard).bottom && near(rect(card).left, rect(mcard).left), rect(card).top + " " + rect(mcard).bottom);
+    var filter = t.$(T("filter"));
+    check("the filter is a section of the strips card, under the strips" + tag, filter.closest(T("card")) === card && rect(filter).top >= rect(t.$(T("strip-note"))).bottom - 1 && !!t.$(T("search"), filter) && !!t.$(T("clear"), filter), rect(filter).top);
+    var cardsIn = t.$$(T("card"), t.$(T("page-content")));
+    check("three cards in reading order: matrix, strips with filter, ledger" + tag, cardsIn.length === 3 && cardsIn[0] === mcard && cardsIn[1] === card && !!t.$(T("ledger"), cardsIn[2]) && rect(cardsIn[2]).top >= Math.max(rect(card).bottom, rect(mcard).bottom), cardsIn.length);
+    if (width > 1100) {
+      check("the two top cards have the same top and bottom" + tag, near(rect(mcard).top, rect(card).top) && near(rect(mcard).bottom, rect(card).bottom), rect(mcard).height + " / " + rect(card).height);
+      var last = t.$$(T("cell"), t.$(".matrix")).pop(), hint = t.$(".matrix + .hint");
+      check("the matrix grows to fill its card" + tag, rect(last).height > 104 && rect(mcard).bottom - rect(hint).bottom < 130, rect(last).height + " " + (rect(mcard).bottom - rect(hint).bottom));
+    }
     var counts = {};
     data.forEach(function (r) { var k = r.abc_class + r.xyz_class; counts[k] = (counts[k] || 0) + 1; });
     var cells = t.$$(T("cell"), t.$(".matrix"));
