@@ -7,6 +7,7 @@
   var NARROW = 520, CARTON = "M3 9l12-6 12 6v13l-12 6-12-6z", MAX_CARTONS = 40;
 
   var put = C.put, text = C.text, line = C.line, rect = C.rect, still = C.still;
+  function has(v) { return v !== null && v !== undefined && v !== "" && isFinite(Number(v)); }
   function count(n, one, many) { return num(n) + " " + (n === 1 ? one : many || one + "s"); }
   function onceSeen(host, fn) { if (still()) fn(); else M.once(host, fn); }
 
@@ -41,23 +42,26 @@
 
   // risk is the class the API returned; the three numbers only place the marks. Without a known class the fill is neutral.
   function binGauge(o) {
-    var known = isRisk(o.risk), hand = Number(o.onHand) || 0, need = Number(o.needed) || 0, rop = Number(o.reorderPoint) || 0;
+    // A value the caller leaves out (null or missing) gets no tick and no label; nothing is filled in for it.
+    var known = isRisk(o.risk), hand = Number(o.onHand) || 0, hasNeed = has(o.needed), hasRop = has(o.reorderPoint);
+    var need = hasNeed ? Number(o.needed) : 0, rop = hasRop ? Number(o.reorderPoint) : 0;
     var ax = Shelf.niceTicks(Math.max(hand, need, rop) * 1.05);
     return C.frame(H("div", { class: "gauge" }), {
-      aria: "Stock on hand " + num(o.onHand) + " units, needed before delivery " + num(o.needed) + ", reorder point " + num(o.reorderPoint) + "." + (known ? " " + o.risk.charAt(0) + o.risk.slice(1).toLowerCase() + " risk." : ""),
+      aria: "Stock on hand " + num(o.onHand) + " units" + (hasNeed ? ", needed before delivery " + num(o.needed) : "") + (hasRop ? ", reorder point " + num(o.reorderPoint) : "") + "." + (known ? " " + o.risk.charAt(0) + o.risk.slice(1).toLowerCase() + " risk." : ""),
       height: 250, draw: function (svg, w) {
         var bx = w < 380 ? 46 : 70, bw = w < 380 ? 56 : 90, top = 18, bottom = 218, y = C.linear(0, ax.top, bottom, top), lx = bx + bw;
         ax.ticks.forEach(function (t) { text(svg, bx - 16, y(t) + 4, num(t), "", "end"); });
         rect(svg, bx, top, bw, bottom - top, "g-tank");
         rect(svg, bx + 2, y(hand), bw - 4, Math.max(0, bottom - y(hand) - 1), "g-fill grow" + (known ? " " + o.risk : ""), { "data-test": "gauge-fill" });
-        line(svg, bx - 6, y(need), lx + 6, y(need), "need");
-        rect(svg, bx - 8, y(rop) - 3, bw + 16, 6, "rop");
+        if (hasNeed) line(svg, bx - 6, y(need), lx + 6, y(need), "need");
+        if (hasRop) rect(svg, bx - 8, y(rop) - 3, bw + 16, 6, "rop");
         rect(svg, bx - 12, bottom, bw + 24, 8, "g-base");
         var last = -Infinity;
-        [[rop, "Reorder point · " + num(o.reorderPoint), "forecast + safety stock"], [need, "Needed · " + num(o.needed), "before the delivery"],
-          [hand, "On hand · " + num(o.onHand), need > hand ? "short by " + num(need - hand) : ""]
-        ].sort(function (a, b) { return b[0] - a[0]; }).forEach(function (r, i) {
-          last = Math.max(Math.min(y(r[0]), bottom - (2 - i) * 32), last + 32);
+        var rows = [[hand, "On hand · " + num(o.onHand), hasNeed && need > hand ? "short by " + num(need - hand) : ""]];
+        if (hasRop) rows.push([rop, "Reorder point · " + num(o.reorderPoint), "forecast + safety stock"]);
+        if (hasNeed) rows.push([need, "Needed · " + num(o.needed), "before the delivery"]);
+        rows.sort(function (a, b) { return b[0] - a[0]; }).forEach(function (r, i) {
+          last = Math.max(Math.min(y(r[0]), bottom - (rows.length - 1 - i) * 32), last + 32);
           put(svg, "path", { d: "M" + (lx + 10) + " " + y(r[0]) + "L" + (lx + 28) + " " + last, "class": "lead" });
           text(svg, lx + 34, last - 1, r[1], "t-strong");
           text(svg, lx + 34, last + 13, r[2]);

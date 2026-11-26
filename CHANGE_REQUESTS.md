@@ -148,6 +148,7 @@ The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does no
 - **`tests/` and `prototype/` do not count** (2026-11-25, before Task R3).
 - **The cap is raised by a change request, not met by cutting features** (2026-11-25, before Task R3).
 - **The one pre-authorised raise was USED in Task R5 (2026-11-26):** the cap is now **150 KB gzip and 500 KB uncompressed**. Figures: before R5 119,703 gzip / 382,975 raw bytes (same file set, level 9, per file); after deleting the v1 Home code and building R5, 123,824 gzip / 397,579 raw. Per file (gzip bytes, before to after): `js/home.js` 4,766 to 7,388; `css/pages.css` 2,946 to 3,615; `css/charts.css` 4,917 to 5,376 (the bin base styles moved in from the kit); `index.html` 1,774 to 2,138. The v1 Home code was deleted first and the cap is still exceeded. No further raise exists: any more growth needs a new decision. Original wording: One raise was pre-authorised for Tasks R5 to R10 (2026-11-25, before Task R4): to 150 KB gzip and 500 KB uncompressed, through this entry, SRS NFR-12 and `.agents/rules/04-frontend-rules.md`. Only if truly needed, and only after the v1 code each page replaces is deleted and the figures are reported. It does not apply to Task R4. Any further growth needs a new decision.
+- **Task R6 (2026-11-26), no raise used:** before R6 397,579 raw / 123,824 gzip; after deleting the v1 Predict code and CSS 386,784 / 120,899; after building R6 403,911 / 125,494 (same file set, level 9, per file). Caps unchanged at 500,000 / 150,000.
 
 ### Open Points
 - The product files were **already above 150 KB** before R0.
@@ -170,3 +171,20 @@ The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does no
 
 ### Until Agreed
 The footer shows only fields the contract has: "Model <model_name> · Training data: ends <trained_on> · Test data: from <test_start>".
+
+---
+
+## CR-007: Lead-time demand in `POST /api/predict`
+
+- **Date:** 2026-11-26
+- **Status:** Proposed (Task R6). Nothing is changed by this entry.
+- **Affected Spec:** `CONTRACTS.md` and `CONTRACTS_ADDENDUM.md` (`POST /api/predict` response); `api/schemas.py` `PredictResponse`; `dashboard/DESIGN.md` Section 8.3 (bin gauge)
+
+### Problem
+`DESIGN.md` Section 8.3 draws the bin gauge with three marks: stock on hand, the reorder point and the demand expected before the delivery (`forecast_lead_time`). `POST /api/risk` returns `forecast_lead_time` for each product, but `POST /api/predict` does not. The Predict page can therefore not draw the "needed before the delivery" mark from the API. The frontend must not work it out itself.
+
+### Proposed Changes
+Add one field to the `POST /api/predict` response: `forecast_lead_time` (float), the same value `POST /api/risk` returns for that product under the same lead time and service level. Optional for old clients.
+
+### Until Agreed
+The Predict page draws the gauge with on hand and the reorder point only, and leaves out the "needed" mark. `Shelf.pict.binGauge` omits any mark whose value is not passed. When the field exists, Predict passes it as `needed` and nothing else changes.

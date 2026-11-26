@@ -1,38 +1,20 @@
 /* Predict page: forecast and stock advice for one product, or for the user's own weekly sales,
-   plus a what-if simulator. All data comes from ShelfApi (js/api.js). */
+   plus a what-if simulator. All data comes from ShelfApi (js/api.js). Built with the kit (Shelf.ui, Shelf.charts,
+   Shelf.pict), so predict.html has body.kit. Risk class, action and stockout chance are shown exactly as the API
+   sent them: this file never works them out. */
 (function () {
   "use strict";
 
-  var el = Shelf.el, fmt = Shelf.formatNumber;
-  var SVGNS = "http://www.w3.org/2000/svg";
+  var el = Shelf.el, fmt = Shelf.formatNumber, U = Shelf.ui, P = Shelf.pict, C = Shelf.charts;
   var DEFAULT_TARGET = "2011-12-05";
   var MIN_WEEKS = 8, MAX_WEEKS = 12;
-
-  var ACTIONS = {
-    ORDER_NOW: "Order now", ORDER_SOON: "Order soon", REVIEW_STOP: "Review to stop", HOLD: "Hold"
-  };
-  var RISK_WORDS = { HIGH: "High risk", MEDIUM: "Medium risk", LOW: "Low risk" };
+  var LAST_KEY = "shelfwatch-last-prediction";   // read by the Analysis page ("How to get an output")
 
   var root = document.getElementById("page-content");
   var productNames = {};   // product_id -> description
   var requestId = 0;       // newest request wins; older answers are dropped
 
   /* ---------- small helpers ---------- */
-
-  function svg(tag, attrs, children) {
-    var n = document.createElementNS(SVGNS, tag);
-    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
-    [].concat(children || []).forEach(function (c) { n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
-    return n;
-  }
-
-  function riskIcon(level) {
-    return Shelf.icon(level === "HIGH" ? "tri" : level === "MEDIUM" ? "dia" : "dot", "ico-inline");
-  }
-
-  function riskBadge(level) {
-    return el("span", { class: "badge " + level }, [riskIcon(level), " " + (RISK_WORDS[level] || level)]);
-  }
 
   function describe(id) { return productNames[id] ? id + " " + productNames[id] : id; }
 
@@ -52,12 +34,13 @@
     return { value: n };
   }
 
-  function field(id, label, input, hint) {
-    var err = el("p", { class: "ferr", id: id + "-err", role: "alert" });
-    var kids = [el("label", { for: id, text: label }), input];
+  // A labelled control with its error line. tools: small buttons shown on the label row (the steppers).
+  function field(id, label, input, hint, tools) {
+    var err = el("p", { class: "ferr", id: id + "-err", role: "alert", "data-test": id + "-err" });
+    var kids = [el("div", { class: "pr-lbl" }, [el("label", { for: id, text: label }), tools || null]), input];
     if (hint) kids.push(el("small", { class: "hint", id: id + "-hint", text: hint }));
     kids.push(err);
-    return { wrap: el("div", { class: "fld" }, kids), input: input, err: err };
+    return { wrap: el("div", { class: "field pr-field" }, kids), input: input, err: err };
   }
 
   function setError(f, message) {
@@ -68,71 +51,25 @@
     f.wrap.classList.toggle("bad", !!message);
   }
 
-  /* ---------- SVG chart: recent weeks, forecast point, p10 to p90 band ---------- */
-
-  function buildChart(points, fc, label) {
-    // points: [{label, value|null}] oldest first; fc: {label, value, p10, p90}
-    var W = 560, H = 210, L = 44, R = 16, T = 14, B = 34;
-    var vals = points.map(function (p) { return p.value; }).filter(function (v) { return v !== null; });
-    var scale = Shelf.niceTicks(Math.max.apply(null, vals.concat([fc.p90, fc.value, 1])));
-    var max = scale.top;
-    var n = points.length + 1;
-    function x(i) { return L + (n === 1 ? 0 : (W - L - R) * i / (n - 1)); }
-    function y(v) { return T + (H - T - B) * (1 - v / max); }
-
-    var s = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "chart", role: "img",
-      "aria-label": label + " Forecast " + fmt(fc.value) + " units, likely range " + fmt(fc.p10) + " to " + fmt(fc.p90) + "." });
-    // axes
-    scale.ticks.forEach(function (t) {
-      s.appendChild(svg("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), class: "grid" }));
-      s.appendChild(svg("text", { x: L - 6, y: y(t) + 4, class: "tick", "text-anchor": "end" }, fmt(t)));
-    });
-    // band at the forecast week
-    var fx = x(n - 1);
-    s.appendChild(svg("rect", { x: fx - 9, y: y(fc.p90), width: 18, height: Math.max(1, y(fc.p10) - y(fc.p90)), class: "band" }));
-    // history line, broken where a week has no value
-    var d = "", pen = false;
-    points.forEach(function (p, i) {
-      if (p.value === null) { pen = false; return; }
-      d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(p.value).toFixed(1) + " ";
-      pen = true;
-    });
-    s.appendChild(svg("path", { d: d, class: "hist" }));
-    points.forEach(function (p, i) {
-      if (p.value === null) return;
-      s.appendChild(svg("circle", { cx: x(i), cy: y(p.value), r: 3, class: "dot" }, svg("title", {}, p.label + ": " + fmt(p.value) + " units")));
-    });
-    // dashed link from the last known week to the forecast
-    for (var k = points.length - 1; k >= 0; k--) {
-      if (points[k].value !== null) {
-        s.appendChild(svg("line", { x1: x(k), y1: y(points[k].value), x2: fx, y2: y(fc.value), class: "link" }));
-        break;
-      }
+  // A text input with - and + buttons on its label row. A blank field steps from o.min.
+  function stepper(o) {
+    var input = el("input", { id: o.id, class: "input", type: "text", inputmode: "decimal", autocomplete: "off", value: o.value || "", placeholder: o.placeholder, "data-test": o.id });
+    function bump(dir) {
+      var raw = input.value.trim(), cur = raw === "" ? o.min : Number(raw);
+      if (!isFinite(cur)) cur = o.min;
+      var next = Math.min(o.max, Math.max(o.min, Math.round((cur + dir * o.step) * 1e4) / 1e4));
+      input.value = o.decimals ? next.toFixed(o.decimals) : String(next);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
     }
-    s.appendChild(svg("circle", { cx: fx, cy: y(fc.value), r: 5.5, class: "fc" },
-      svg("title", {}, "Forecast " + fc.label + ": " + fmt(fc.value) + " units (" + fmt(fc.p10) + " to " + fmt(fc.p90) + ")")));
-    // x labels
-    s.appendChild(svg("text", { x: x(0), y: H - 12, class: "tick", "text-anchor": "start" }, points[0].label));
-    s.appendChild(svg("text", { x: fx, y: H - 12, class: "tick", "text-anchor": "end" }, "Forecast: " + fc.label));
-    return el("figure", { class: "chartbox" }, [
-      s,
-      el("figcaption", { class: "legend" }, [
-        el("span", {}, [el("i", { class: "sw sw-line" }), " Weekly units sold"]),
-        el("span", {}, [el("i", { class: "sw sw-fc" }), " Forecast"]),
-        el("span", {}, [el("i", { class: "sw sw-band" }), " Likely range (p10 to p90)"])
-      ])
-    ]);
+    function btn(sign, dir, word) {
+      return el("button", { type: "button", class: "btn btn-sm pr-step", text: sign, "aria-label": word + " " + o.label.toLowerCase(), "data-test": o.id + (dir < 0 ? "-minus" : "-plus"), on: { click: function () { bump(dir); } } });
+    }
+    return field(o.id, o.label, input, o.hint, el("span", { class: "pr-steps" }, [btn("−", -1, "Decrease"), btn("+", 1, "Increase")]));
   }
 
-  /* ---------- result cards ---------- */
-
-  function card(title, value, sub) {
-    return el("div", { class: "rcard" }, [
-      el("span", { class: "rlabel", text: title }),
-      el("span", { class: "num rvalue", text: value }),
-      sub ? el("span", { class: "rsub", text: sub }) : null
-    ]);
-  }
+  // "12 Sep" for the chart axis, where a full date would not fit; the table keeps the year.
+  function shortDate(v) { return Shelf.formatDate(v).replace(/ \d{4}$/, ""); }
 
   function sentence(r) {
     var qty = fmt(r.recommended_order_qty);
@@ -145,115 +82,120 @@
     return "No order needed this week.";
   }
 
-  function coverText(days) { return days >= 999 ? "No demand expected" : fmt(days, 1) + " days"; }
+  /* ---------- result area ---------- */
 
-  function renderProductResult(r, history) {
-    var cards = [
-      card("Forecast, next week", fmt(r.forecast_weekly) + " units", "Likely " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + " units"),
-      card("Days of cover", days(r.days_of_cover), "On hand: " + fmt(r.on_hand) + " units (" + r.on_hand_source + ")"),
-      card("Stockout probability", fmt(r.stockout_probability * 100, 1) + "%", "Before the next delivery arrives"),
-      card("Recommended order", fmt(r.recommended_order_qty) + " units", "Reorder point: " + fmt(r.reorder_point) + " units"),
-      card("Days to reorder", r.days_to_reorder >= 999 ? "Not needed" : fmt(r.days_to_reorder, 1), r.days_to_reorder >= 999 ? "Stock is well above the reorder point" : "Until stock reaches the reorder point"),
-      card("Revenue at risk", "£" + fmt(r.revenue_at_risk), "Sales lost if stock runs out")
-    ];
-    function days(v) { return v >= 999 ? "999+" : fmt(v, 1); }
+  var resultBox = el("div", { id: "result", class: "pr-8", "aria-live": "polite" });
+  var detailBox = el("div", { id: "detail", class: "pr-detail" });
 
-    var pts = (history || []).slice(-12).map(function (h) { return { label: Shelf.formatDate(h.week_start), value: h.units === undefined ? null : h.units }; });
+  function waiting() {
+    return U.state({ kind: "empty", title: "No forecast yet", text: "Choose a product, or enter your own weekly sales, then press Predict." });
+  }
+  function clearResult() { requestId++; resultBox.replaceChildren(waiting()); detailBox.replaceChildren(); }
+  function showResult(result, detail) { resultBox.replaceChildren(result); detailBox.replaceChildren.apply(detailBox, detail || []); }
+  function showError(message, retry) { showResult(U.state({ kind: "error", text: message, action: retry })); }
+  function showLoading() { showResult(U.state({ kind: "loading", title: "Working out the forecast..." })); }
+
+  // The history chart with its "Show as table" alternative. points: [{label, value|null}], next: {label, value, lo, hi}.
+  function forecastChart(points, next, aria, tableLabel) {
+    var rows = points.map(function (p) { return { week: p.full || p.label, units: p.value, lo: null, hi: null }; });
+    rows.push({ week: (next.full || next.label) + " (forecast)", units: next.value, lo: next.lo, hi: next.hi });
+    return C.asTable(C.forecast({ points: points, next: next, unit: "units", aria: aria }), rows, [
+      { key: "week", label: tableLabel, type: "name", sort: false },
+      { key: "units", label: "Units", type: "num", sort: false },
+      { key: "lo", label: "Low (p10)", type: "num", sort: false },
+      { key: "hi", label: "High (p90)", type: "num", sort: false }
+    ], { noun: "weeks", caption: "Weekly units and the forecast" });
+  }
+
+  function productResult(r, history, leadWeeks) {
+    var cover = r.days_of_cover >= 999;
+    var strip = U.statStrip([
+      { label: "Forecast, next week", value: r.forecast_weekly, unit: "units", decimals: 0, accent: true, icon: "pin" },
+      { label: "Likely range (p10 to p90)", value: U.num(r.forecast_p10) + "–" + U.num(r.forecast_p90), note: "Units; most weeks land in this range" },
+      { label: "Days of cover", value: cover ? "999+" : r.days_of_cover, decimals: 1, unit: "days", note: "On hand: " + U.num(r.on_hand) + " units (" + r.on_hand_source + ")" },
+      { label: "Stockout chance", value: r.stockout_probability * 100, decimals: 1, unit: "%", note: "Before the next delivery arrives" },
+      { label: "Recommended order", value: r.recommended_order_qty, unit: "units", note: "Reorder point " + U.num(r.reorder_point) + " · £" + U.num(r.revenue_at_risk) + " at risk" }
+    ]);
+    strip.classList.add("pr-strip");
+    var result = U.card({
+      loc: "Result", title: describe(r.product_id), source: "Forecast model",
+      actions: [U.risk(r.risk_level), U.stamp(r.action, { thunk: true })],
+      body: [el("p", { class: "headline", "data-test": "plain", text: sentence(r) }), strip, el("div", { class: "pr-cartons" }, [P.cartons(r.forecast_weekly)])]
+    });
+    result.dataset.kind = "product";
+
+    var pts = (history || []).slice(-12).map(function (h) { return { label: shortDate(h.week_start), full: Shelf.formatDate(h.week_start), value: h.units === undefined ? null : h.units }; });
+    var next = { label: shortDate(r.week_start), full: Shelf.formatDate(r.week_start), value: r.forecast_weekly, lo: r.forecast_p10, hi: r.forecast_p90 };
     var chart = pts.length
-      ? buildChart(pts, { label: Shelf.formatDate(r.week_start), value: r.forecast_weekly, p10: r.forecast_p10, p90: r.forecast_p90 },
-        "Recent weekly sales for " + describe(r.product_id) + ".")
-      : el("p", { class: "note", text: "The sales history for the chart could not be loaded." });
-
-    return el("section", { class: "panel results", "aria-label": "Forecast result" }, [
-      el("div", { class: "rhead" }, [
-        el("h2", { text: describe(r.product_id) }),
-        el("div", { class: "rbadges" }, [riskBadge(r.risk_level), el("span", { class: "badge action " + r.action, text: ACTIONS[r.action] || r.action })])
-      ]),
-      el("p", { class: "plain", text: sentence(r) }),
-      el("div", { class: "rgrid" }, cards),
-      chart
-    ]);
+      ? forecastChart(pts, next, "Recent weekly sales for " + describe(r.product_id) + ". Forecast " + fmt(r.forecast_weekly) + " units, likely range " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + ".", "Week of")
+      : U.state({ kind: "empty", title: "No sales history", text: "The sales history for the chart could not be loaded." });
+    var chartCard = U.card({
+      loc: "Forecast", title: "Recent weeks and next week", source: "weekly_sales",
+      body: [el("p", { class: "headline", text: "Next week: about " + fmt(r.forecast_weekly) + " units, most likely " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + "." }), chart]
+    });
+    chartCard.classList.add("pr-8");
+    // Only values the API returned go to the gauge. /api/predict has no "needed before delivery" value, so that tick is left out (CR-007).
+    var side = U.card({
+      loc: "Stock", title: "Stock against the rule", source: "Risk rule",
+      body: [P.binGauge({ onHand: r.on_hand, reorderPoint: r.reorder_point, risk: r.risk_level }), el("div", { class: "pr-chance" }, [P.chanceGrid(r.stockout_probability)])]
+    });
+    side.classList.add("pr-4");
+    var road = U.card({
+      loc: "Delivery", title: "Will stock last until the delivery?", source: "Risk rule",
+      body: [P.leadRoad({ daysCover: r.days_of_cover, leadDays: leadWeeks * 7 })]
+    });
+    road.classList.add("pr-12");
+    return { result: result, detail: [chartCard, side, road] };
   }
 
-  function renderCustomResult(r, units, target) {
+  function customResult(r, units, target) {
+    var strip = U.statStrip([
+      { label: "Forecast", value: r.forecast_weekly, unit: "units", decimals: 0, accent: true, icon: "pin", note: "For the week of " + Shelf.formatDate(target) },
+      { label: "Low end (p10)", value: r.forecast_p10, unit: "units", note: "Only 1 week in 10 sells less" },
+      { label: "High end (p90)", value: r.forecast_p90, unit: "units", note: "Only 1 week in 10 sells more" }
+    ]);
+    strip.classList.add("pr-strip");
+    var features = r.features_used && r.features_used.length ? el("p", { class: "note", text: "Inputs used: " + r.features_used.join(", ") }) : null;
+    var result = U.card({
+      loc: "Result", title: "Forecast for " + Shelf.formatDate(target), source: "Forecast model",
+      body: [
+        el("p", { class: "headline", "data-test": "plain", text: "Expect about " + fmt(r.forecast_weekly) + " units that week, most likely between " + fmt(r.forecast_p10) + " and " + fmt(r.forecast_p90) + "." }),
+        strip,
+        el("div", { class: "pr-cartons" }, [P.cartons(r.forecast_weekly)]),
+        U.callout({ kind: "caution", text: r.notes || "No notes.", summary: "What this forecast did not use", details: features }),
+        el("p", { class: "note", text: "Stock advice (risk, days of cover, order quantity) needs a product with stock settings, so it is only shown in the \"Choose product\" tab." })
+      ]
+    });
+    result.dataset.kind = "custom";
     var pts = units.map(function (u, i) { return { label: "Week " + (i + 1), value: u }; });
-    return el("section", { class: "panel results", "aria-label": "Forecast result" }, [
-      el("div", { class: "rhead" }, [el("h2", { text: "Forecast for " + Shelf.formatDate(target) })]),
-      el("p", { class: "plain", text: "Expect about " + fmt(r.forecast_weekly) + " units that week, most likely between " + fmt(r.forecast_p10) + " and " + fmt(r.forecast_p90) + "." }),
-      el("div", { class: "rgrid" }, [
-        card("Forecast", fmt(r.forecast_weekly) + " units", "Likely " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + " units"),
-        card("Low end (p10)", fmt(r.forecast_p10) + " units", "Only 1 week in 10 sells less"),
-        card("High end (p90)", fmt(r.forecast_p90) + " units", "Only 1 week in 10 sells more")
-      ]),
-      buildChart(pts, { label: Shelf.formatDate(target), value: r.forecast_weekly, p10: r.forecast_p10, p90: r.forecast_p90 }, "The weeks you entered."),
-      el("div", { class: "notes" }, [
-        el("h3", { text: "What this forecast did not use" }),
-        el("p", { text: r.notes || "No notes." }),
-        r.features_used && r.features_used.length ? el("p", { class: "note", text: "Inputs used: " + r.features_used.join(", ") }) : null
-      ]),
-      el("p", { class: "note", text: "Stock advice (risk, days of cover, order quantity) needs a product with stock settings, so it is only shown in the \"Choose a product\" tab." })
-    ]);
-  }
-
-  /* ---------- page skeleton and tabs ---------- */
-
-  var resultBox = el("div", { id: "result", "aria-live": "polite" });
-
-  function showResult(node) { resultBox.replaceChildren(node); }
-
-  function showError(message, retry) { showResult(Shelf.renderState({ error: message }, retry)); }
-
-  var tabs = {}, panels = {};
-
-  function selectTab(name, focus) {
-    Object.keys(tabs).forEach(function (k) {
-      var on = k === name;
-      tabs[k].setAttribute("aria-selected", on ? "true" : "false");
-      tabs[k].tabIndex = on ? 0 : -1;
-      panels[k].hidden = !on;
+    var chartCard = U.card({
+      loc: "Forecast", title: "The weeks you entered", source: "Your input",
+      body: [forecastChart(pts, { label: shortDate(target), full: Shelf.formatDate(target), value: r.forecast_weekly, lo: r.forecast_p10, hi: r.forecast_p90 }, "The weeks you entered. Forecast " + fmt(r.forecast_weekly) + " units, likely range " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + ".", "Week")]
     });
-    resultBox.replaceChildren();
-    if (focus) tabs[name].focus();
-  }
-
-  function buildTabs() {
-    var list = el("div", { class: "tabs", role: "tablist", "aria-label": "Forecast mode" });
-    [["product", "Choose a product"], ["custom", "Enter your own sales"]].forEach(function (t) {
-      var b = el("button", { type: "button", role: "tab", id: "tab-" + t[0], "aria-controls": "panel-" + t[0], class: "tab", text: t[1],
-        on: { click: function () { selectTab(t[0]); } } });
-      tabs[t[0]] = b; list.appendChild(b);
-    });
-    list.addEventListener("keydown", function (e) {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      var names = Object.keys(tabs), cur = names.indexOf(document.activeElement && document.activeElement.id.replace("tab-", ""));
-      if (cur < 0) return;
-      selectTab(names[(cur + (e.key === "ArrowRight" ? 1 : names.length - 1)) % names.length], true);
-      e.preventDefault();
-    });
-    return list;
+    chartCard.classList.add("pr-12");
+    return { result: result, detail: [chartCard] };
   }
 
   /* ---------- mode 1: choose a product ---------- */
 
   function buildProductPanel(products) {
-    var select = el("select", { id: "p-product", name: "product" },
+    var select = el("select", { id: "p-product", class: "select", name: "product", "data-test": "p-product" },
       [el("option", { value: "", text: "Choose a product..." })].concat(products.map(function (p) {
         return el("option", { value: p.product_id, text: p.product_id + " - " + p.description });
       })));
     var fProduct = field("p-product", "Product", select);
-    var fStock = field("p-stock", "Stock on hand (units, optional)", el("input", { id: "p-stock", type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "Leave blank to use the saved value" }));
-    var fLead = field("p-lead", "Lead time", el("select", { id: "p-lead" }, [1, 2, 3, 4].map(function (n) {
-      return el("option", { value: n, text: n + (n === 1 ? " week" : " weeks"), selected: n === 1 });
-    })));
-    var fService = field("p-service", "Service level (0.80 to 0.99)", el("input", { id: "p-service", type: "text", inputmode: "decimal", value: "0.95", autocomplete: "off" }));
-    var button = el("button", { type: "submit", class: "btn btn-primary", text: "Predict" });
-    var form = el("form", { id: "form-product", novalidate: true, class: "form" }, [
-      el("div", { class: "fgrid" }, [fProduct.wrap, fStock.wrap, fLead.wrap, fService.wrap]),
-      el("div", { class: "fbar" }, [button])
+    var tag = el("div", { class: "pr-tag", "data-test": "p-code" });
+    var fStock = stepper({ id: "p-stock", label: "Stock on hand (units, optional)", min: 0, max: 1e9, step: 10, placeholder: "Leave blank to use the saved value" });
+    var fLead = stepper({ id: "p-lead", label: "Lead time", min: 1, max: 4, step: 1, value: "1", hint: "1 to 4 weeks" });
+    var fService = stepper({ id: "p-service", label: "Service level", min: 0.8, max: 0.99, step: 0.01, decimals: 2, value: "0.95", hint: "0.80 to 0.99" });
+    var button = U.button({ kind: "primary", text: "Predict", test: "predict" });
+    button.type = "submit";
+    var form = el("form", { id: "form-product", novalidate: true, class: "form pr-form", "data-test": "form-product" }, [
+      fProduct.wrap, tag, fStock.wrap, el("div", { class: "pr-two" }, [fLead.wrap, fService.wrap]), el("div", { class: "pr-bar" }, [button])
     ]);
 
     function validate() {
-      var ok = true, body = { lead_time_weeks: Number(fLead.input.value) };
+      var ok = true, body = {};
       if (!select.value) { setError(fProduct, "Choose a product"); ok = false; } else setError(fProduct, "");
       body.product_id = select.value;
       var stock = fStock.input.value.trim();
@@ -262,6 +204,10 @@
         var s = parseNonNegative(stock, "Stock on hand");
         if (s.error) { setError(fStock, s.error); ok = false; } else { setError(fStock, ""); body.on_hand = s.value; }
       }
+      var lt = parseNonNegative(fLead.input.value, "Lead time");
+      if (lt.error) { setError(fLead, lt.error); ok = false; }
+      else if (lt.value !== Math.floor(lt.value) || lt.value < 1 || lt.value > 4) { setError(fLead, "Use a whole number from 1 to 4"); ok = false; }
+      else { setError(fLead, ""); body.lead_time_weeks = lt.value; }
       var sl = parseNonNegative(fService.input.value, "Service level");
       if (sl.error) { setError(fService, sl.error); ok = false; }
       else if (sl.value < 0.8 || sl.value > 0.99) { setError(fService, "Use a value from 0.80 to 0.99"); ok = false; }
@@ -275,30 +221,33 @@
       var body = validate();
       if (!body) {
         var first = form.querySelector('[aria-invalid="true"]'); if (first) first.focus();
-        resultBox.replaceChildren();
+        clearResult();
         return;
       }
       var mine = ++requestId;
       button.disabled = true;
-      showResult(Shelf.renderState({ loading: "Working out the forecast..." }));
+      showLoading();
       var out = await Promise.all([ShelfApi.predict(body), ShelfApi.getForecast(body.product_id)]);
       if (mine !== requestId) return;
       button.disabled = false;
       ran = true;
       if (!out[0].ok) return showError(out[0].error || "The forecast could not be made.", run);
       // Remembered for the Analysis page ("How to get an output"); lasts for this browser tab only.
-      try { window.sessionStorage.setItem("shelfwatch-last-prediction", JSON.stringify({ request: body, result: out[0].data, description: out[1].ok ? out[1].data.description : null, savedAt: new Date().toISOString() })); } catch (e) { /* storage blocked */ }
-      showResult(renderProductResult(out[0].data, out[1].ok ? out[1].data.history : null));
+      try { window.sessionStorage.setItem(LAST_KEY, JSON.stringify({ request: body, result: out[0].data, description: out[1].ok ? out[1].data.description : null, savedAt: new Date().toISOString() })); } catch (e) { /* storage blocked */ }
+      var view = productResult(out[0].data, out[1].ok ? out[1].data.history : null, body.lead_time_weeks);
+      showResult(view.result, view.detail);
     }
 
+    function paintTag() { tag.replaceChildren(select.value ? U.code(select.value) : ""); }
+    select.addEventListener("change", paintTag);
     form.addEventListener("submit", function (e) { e.preventDefault(); run(); });
     // Live feedback while typing, and a refresh when a choice changes after a first result.
-    [fStock, fService].forEach(function (f) { f.input.addEventListener("input", function () { if (f.err.textContent) validate(); }); });
-    [select, fLead.input, fStock.input, fService.input].forEach(function (c) {
+    [fStock, fLead, fService].forEach(function (f) { f.input.addEventListener("input", function () { if (f.err.textContent) validate(); }); });
+    [select, fStock.input, fLead.input, fService.input].forEach(function (c) {
       c.addEventListener("change", function () { if (ran) run(); });
     });
 
-    return { form: form, select: select, run: run };
+    return { form: form, select: select, run: run, paintTag: paintTag };
   }
 
   /* ---------- mode 2: enter your own sales ---------- */
@@ -307,31 +256,40 @@
     var values = [];
     var prices = [];
     for (var i = 0; i < MIN_WEEKS; i++) { values.push(""); prices.push(""); }
-    var grid = el("div", { class: "weeks" });
-    var weeksErr = el("p", { class: "ferr", id: "weeks-err", role: "alert" });
-    var addBtn = el("button", { type: "button", class: "btn", text: "Add week" });
-    var removeBtn = el("button", { type: "button", class: "btn", text: "Remove week" });
-    var count = el("span", { class: "note", "aria-live": "polite" });
-    var fDate = field("c-date", "Forecast for the week of", el("input", { id: "c-date", type: "date", value: DEFAULT_TARGET }));
-    var button = el("button", { type: "submit", class: "btn btn-primary", text: "Predict" });
-    var fields = [], priceFields = [];
+    var grid = el("div", { class: "pr-weeks" });
+    var weeksErr = el("p", { class: "ferr", id: "weeks-err", role: "alert", "data-test": "weeks-err" });
+    var addBtn = U.button({ kind: "small", text: "Add week", test: "add-week" });
+    var removeBtn = U.button({ kind: "small", text: "Remove week", test: "remove-week" });
+    var count = el("span", { class: "note", "aria-live": "polite", "data-test": "week-count" });
+    var fDate = field("c-date", "Forecast for the week of", el("input", { id: "c-date", class: "input", type: "date", value: DEFAULT_TARGET, "data-test": "c-date" }));
+    var button = U.button({ kind: "primary", text: "Predict", test: "predict-custom" });
+    button.type = "submit";
+    var fields = [], priceFields = [], minis = [];
 
     function renderWeeks() {
+      minis = values.map(function () { return el("i"); });
       fields = values.map(function (v, i) {
-        var f = field("c-week-" + i, "Week " + (i + 1) + (i === 0 ? " (oldest)" : i === values.length - 1 ? " (latest)" : ""),
-          el("input", { id: "c-week-" + i, type: "text", inputmode: "decimal", autocomplete: "off", value: v, "data-i": i }));
-        return f;
+        return field("c-week-" + i, "Week " + (i + 1) + (i === 0 ? " (oldest)" : i === values.length - 1 ? " (latest)" : ""),
+          el("input", { id: "c-week-" + i, class: "input", type: "text", inputmode: "decimal", autocomplete: "off", value: v, "data-i": i, "data-test": "c-week" }));
       });
       priceFields = prices.map(function (v, i) {
         return field("c-price-" + i, "Price in week " + (i + 1) + " (optional)",
-          el("input", { id: "c-price-" + i, type: "text", inputmode: "decimal", autocomplete: "off", value: v, "data-p": i }));
+          el("input", { id: "c-price-" + i, class: "input", type: "text", inputmode: "decimal", autocomplete: "off", value: v, "data-p": i, "data-test": "c-price" }));
       });
       grid.replaceChildren.apply(grid, fields.map(function (f, i) {
-        return el("div", { class: "week" }, [f.wrap, priceFields[i].wrap]);
+        return el("div", { class: "pr-week" }, [el("div", { class: "pr-mini", "aria-hidden": "true", "data-test": "mini" }, minis[i]), f.wrap, priceFields[i].wrap]);
       }));
       addBtn.disabled = values.length >= MAX_WEEKS;
       removeBtn.disabled = values.length <= MIN_WEEKS;
       count.textContent = values.length + " weeks (enter " + MIN_WEEKS + " to " + MAX_WEEKS + ")";
+      paintMinis();
+    }
+
+    // Each bar shows its week against the largest week entered so far; a blank or invalid week shows no bar.
+    function paintMinis() {
+      var nums = fields.map(function (f) { var p = parseNonNegative(f.input.value, ""); return p.error ? 0 : p.value; });
+      var top = Math.max.apply(null, nums.concat([0]));
+      minis.forEach(function (m, i) { m.style.setProperty("--h", top > 0 ? (nums[i] / top * 100).toFixed(1) + "%" : "0%"); });
     }
 
     function syncValues() {
@@ -366,27 +324,28 @@
       var v = validate();
       if (!v) {
         var first = form.querySelector('[aria-invalid="true"]'); if (first) first.focus();
-        resultBox.replaceChildren();
+        clearResult();
         return;
       }
       var body = { recent_units: v.units, target_week: v.target };
       body.recent_prices = v.prices; // null unless the user entered a price for every week
       var mine = ++requestId;
       button.disabled = true;
-      showResult(Shelf.renderState({ loading: "Working out the forecast..." }));
+      showLoading();
       var r = await ShelfApi.predictCustom(body);
       if (mine !== requestId) return;
       button.disabled = false;
       if (!r.ok) return showError(r.error || "The forecast could not be made.", run);
-      showResult(renderCustomResult(r.data, v.units, v.target));
+      var view = customResult(r.data, v.units, v.target);
+      showResult(view.result, view.detail);
     }
 
-    var form = el("form", { id: "form-custom", novalidate: true, class: "form" }, [
+    var form = el("form", { id: "form-custom", novalidate: true, class: "form pr-form", "data-test": "form-custom" }, [
       el("p", { class: "note", text: "Enter units sold in each week, oldest first. At least " + MIN_WEEKS + " and at most " + MAX_WEEKS + " weeks. Prices are optional: fill in all weeks or leave them all blank." }),
-      el("div", { class: "fgrp", role: "group", "aria-describedby": "weeks-err" }, [grid, weeksErr]),
-      el("div", { class: "fbar" }, [addBtn, removeBtn, count]),
-      el("div", { class: "fgrid" }, [fDate.wrap]),
-      el("div", { class: "fbar" }, [button])
+      el("div", { role: "group", "aria-label": "Weekly units", "aria-describedby": "weeks-err" }, [grid, weeksErr]),
+      el("div", { class: "pr-bar" }, [addBtn, removeBtn, count]),
+      fDate.wrap,
+      el("div", { class: "pr-bar" }, [button])
     ]);
 
     addBtn.addEventListener("click", function () {
@@ -400,9 +359,10 @@
       fields[fields.length - 1].input.focus();
     });
     form.addEventListener("submit", function (e) { e.preventDefault(); run(); });
-    // Re-check a field as soon as it is edited, but only once it has shown an error.
+    // Re-check a field as soon as it is edited, but only once it has shown an error. The mini bars follow every keystroke.
     form.addEventListener("input", function (e) {
       var t = e.target;
+      if (t.dataset.i !== undefined) paintMinis();
       if (t === fDate.input || t.dataset.i !== undefined || t.dataset.p !== undefined) {
         var f = t === fDate.input ? fDate : t.dataset.i !== undefined ? fields[Number(t.dataset.i)] : priceFields[Number(t.dataset.p)];
         var anyErr = f && f.err.textContent;
@@ -418,110 +378,131 @@
 
   /* ---------- what-if simulator ---------- */
 
+  var LEVELS = [["HIGH", "n_high", "High"], ["MEDIUM", "n_medium", "Medium"], ["LOW", "n_low", "Low"]];
+
   function buildSimulator() {
+    // service_level is shown as a percentage and sent as a fraction.
     var defs = [
-      { key: "lead_time_weeks", label: "Lead time (weeks)", min: 1, max: 4, step: 1, value: 2, show: function (v) { return v + (v === 1 ? " week" : " weeks"); } },
-      { key: "delay_weeks", label: "Delay shock (extra weeks)", min: 0, max: 2, step: 1, value: 0, show: function (v) { return v === 0 ? "No delay" : "+" + v + (v === 1 ? " week" : " weeks"); } },
-      { key: "service_level", label: "Service level", min: 0.8, max: 0.99, step: 0.01, value: 0.95, show: function (v) { return Math.round(v * 100) + "%"; } },
-      { key: "initial_stock_weeks", label: "Starting stock, in weeks of sales", min: 0.5, max: 8, step: 0.5, value: 3, show: function (v) { return fmt(v, 1) + " weeks"; } }
+      { key: "lead_time_weeks", label: "Lead time", min: 1, max: 4, step: 1, value: 2, unit: "weeks", ticks: [1, 2, 3, 4] },
+      { key: "delay_weeks", label: "Delay shock (extra weeks)", min: 0, max: 2, step: 1, value: 0, unit: "weeks", ticks: [0, 1, 2] },
+      { key: "service_level", label: "Service level", min: 80, max: 99, step: 1, value: 95, unit: "%", scale: 0.01, ticks: [80, 90, 99] },
+      { key: "initial_stock_weeks", label: "Starting stock, in weeks of sales", min: 0.5, max: 8, step: 0.5, value: 3, unit: "weeks", ticks: [0.5, 4, 8] }
     ];
-    var inputs = {};
-    var ctls = defs.map(function (d) {
-      var out = el("output", { id: "sim-" + d.key + "-out", text: d.show(d.value) });
-      var inp = el("input", { type: "range", id: "sim-" + d.key, min: d.min, max: d.max, step: d.step, value: d.value, "aria-describedby": "sim-" + d.key + "-out" });
-      inputs[d.key] = { def: d, input: inp, out: out };
-      return el("div", { class: "ctl" }, [el("label", { for: "sim-" + d.key, text: d.label }), out, inp]);
-    });
-    var output = el("div", { id: "sim-result", "aria-live": "polite" });
+    var sliders = {};
+    var output = el("div", { id: "sim-result", "aria-live": "polite", "data-test": "sim-result" });
 
     function params() {
       var p = {};
-      defs.forEach(function (d) { p[d.key] = Number(inputs[d.key].input.value); });
+      defs.forEach(function (d) { p[d.key] = Math.round(Number(sliders[d.key].input.value) * (d.scale || 1) * 100) / 100; });
       return p;
     }
 
-    function counts(base, sim) {
-      function tile(level, b, s) {
-        var diff = s - b;
-        return el("div", { class: "simtile " + level }, [
-          riskBadge(level),
-          el("span", { class: "num", text: fmt(s) }),
-          el("span", { class: "rsub", text: "Now: " + fmt(b) + (diff === 0 ? ", no change" : ", " + (diff > 0 ? "+" : "") + fmt(diff)) })
-        ]);
-      }
-      return el("div", { class: "simtiles" }, [
-        tile("HIGH", base.n_high, sim.n_high), tile("MEDIUM", base.n_medium, sim.n_medium), tile("LOW", base.n_low, sim.n_low)
+    function stackRow(name, s, total) {
+      var segs = LEVELS.map(function (l) {
+        var n = s[l[1]];
+        return el("b", { class: "grow grow-x pr-seg " + l[0], style: "flex:" + n + " 1 0", hidden: n === 0, "data-test": "seg", dataset: { level: l[0] } }, n ? [el("span", { class: "pr-w", text: l[2] + " " }), U.num(n)] : null);
+      });
+      return el("div", { class: "pr-srow", "data-test": "srow" }, [
+        el("span", { class: "pr-sname", text: name }),
+        el("div", { class: "pr-stack", role: "img", "aria-label": name + ": " + LEVELS.map(function (l) { return U.num(s[l[1]]) + " " + l[2].toLowerCase(); }).join(", ") + " of " + U.num(total) + " products" }, segs)
       ]);
     }
 
-    function changedList(changed) {
+    function changeList(base, sim) {
+      return el("ul", { class: "pr-deltas", "data-test": "deltas" }, LEVELS.map(function (l) {
+        var diff = sim[l[1]] - base[l[1]];
+        return el("li", {}, [U.risk(l[0]), el("span", { text: " " + U.num(base[l[1]]) + " → " + U.num(sim[l[1]]) }),
+          el("span", { class: "delta " + (diff === 0 ? "flat" : (l[0] === "LOW") === (diff > 0) ? "good" : "bad"), text: diff === 0 ? "no change" : (diff > 0 ? "+" : "−") + U.num(Math.abs(diff)) })]);
+      }));
+    }
+
+    function chips(changed) {
       if (!changed.length) return el("p", { class: "note", text: "No product changes class under these assumptions." });
-      var rows = changed.map(function (c) {
-        return el("tr", {}, [
-          el("td", {}, el("a", { href: "predict.html?product=" + encodeURIComponent(c.product_id), text: describe(c.product_id) })),
-          el("td", {}, [riskBadge(c.from === undefined ? c.from_risk : c.from), " → ", riskBadge(c.to === undefined ? c.to_risk : c.to)])
+      return el("div", { class: "pr-chips", tabindex: "0", role: "group", "aria-label": "Products that changed class", "data-test": "chips" }, changed.map(function (c) {
+        var from = c.from === undefined ? c.from_risk : c.from, to = c.to === undefined ? c.to_risk : c.to;
+        return el("a", { class: "pr-chip", href: "predict.html?product=" + encodeURIComponent(c.product_id), "data-test": "chip", "aria-label": describe(c.product_id) + " changed from " + from + " to " + to + " risk" }, [
+          el("b", { text: c.product_id }), el("span", { class: "pr-cname", text: productNames[c.product_id] || "" }), U.risk(from), " → ", U.risk(to)
         ]);
-      });
-      return el("div", { class: "scroll" }, el("table", {}, [
-        el("caption", { class: "sr-only", text: "Products whose risk class changed" }),
-        el("thead", {}, el("tr", {}, [el("th", { scope: "col", text: "Product" }), el("th", { scope: "col", text: "Class change" })])),
-        el("tbody", {}, rows)
-      ]));
+      }));
     }
 
     async function run() {
-      var p = params();
       output.setAttribute("aria-busy", "true");
-      var r = await ShelfApi.simulate(p);
+      var r = await ShelfApi.simulate(params());
       if (r.aborted) return; // a newer slider move replaced this call
       output.removeAttribute("aria-busy");
-      if (!r.ok) { output.replaceChildren(Shelf.renderState({ error: r.error || "The simulation failed." }, run)); return; }
-      var d = r.data;
+      if (!r.ok) { output.replaceChildren(U.state({ kind: "error", text: r.error || "The simulation failed.", action: run })); return; }
+      var d = r.data, total = d.baseline_summary.n_high + d.baseline_summary.n_medium + d.baseline_summary.n_low;
       output.replaceChildren(
-        counts(d.baseline_summary, d.summary),
-        el("h3", { class: "sim-sub", text: d.changed.length + (d.changed.length === 1 ? " product changed class" : " products changed class") }),
-        changedList(d.changed)
+        el("div", { class: "draw" }, [stackRow("Now", d.baseline_summary, total), stackRow("What-if", d.summary, total)]),
+        changeList(d.baseline_summary, d.summary),
+        el("h4", { class: "pr-sub", "data-test": "changed-count", text: d.changed.length + (d.changed.length === 1 ? " product changed class" : " products changed class") }),
+        chips(d.changed)
       );
     }
 
-    defs.forEach(function (d) {
-      var i = inputs[d.key];
-      i.input.addEventListener("input", function () { i.out.textContent = d.show(Number(i.input.value)); run(); });
-      i.input.addEventListener("change", run);
+    var ctls = defs.map(function (d) {
+      var s = U.slider({ id: "sim-" + d.key, label: d.label, min: d.min, max: d.max, step: d.step, value: d.value, unit: d.unit, ticks: d.ticks, onInput: run });
+      s.input.addEventListener("change", run);
+      sliders[d.key] = s;
+      return s;
     });
 
     run();
-    return el("section", { class: "panel", "aria-labelledby": "sim-title" }, [
-      el("h2", { id: "sim-title", text: "What if?" }),
-      el("p", { class: "note", text: "Move a slider to test an assumption across all products. \"Now\" is the same settings with no delay." }),
-      el("div", { class: "simctls" }, ctls),
-      output
-    ]);
+    var left = U.card({ loc: "Assumptions", title: "What if?", source: "Risk rule", body: [el("p", { class: "note", text: "Move a slider to test an assumption across all products. \"Now\" is the same settings with no delay." }), el("div", { class: "pr-sliders" }, ctls)] });
+    var right = U.card({ loc: "Result", title: "Now vs What-if", source: "Risk rule", body: output });
+    left.classList.add("pr-4"); right.classList.add("pr-8");
+    return el("div", { class: "pr-grid pr-sim", "data-test": "sim" }, [left, right]);
   }
 
   /* ---------- start ---------- */
 
   async function start() {
-    root.replaceChildren(Shelf.renderState({ loading: "Loading products..." }));
+    root.replaceChildren(U.state({ kind: "loading", title: "Loading products..." }));
     var res = await ShelfApi.getProducts();
-    if (!res.ok) { root.replaceChildren(Shelf.renderState({ error: res.error || "Products could not be loaded." }, start)); return; }
+    if (!res.ok) { root.replaceChildren(U.state({ kind: "error", text: res.error || "Products could not be loaded.", action: start })); return; }
     res.data.forEach(function (p) { productNames[p.product_id] = p.description; });
 
     var prod = buildProductPanel(res.data);
     var cust = buildCustomPanel();
-    panels.product = el("div", { id: "panel-product", role: "tabpanel", "aria-labelledby": "tab-product" }, prod.form);
-    panels.custom = el("div", { id: "panel-custom", role: "tabpanel", "aria-labelledby": "tab-custom", hidden: true }, cust.form);
+    var panels = {
+      product: el("div", { id: "panel-product", role: "group", "aria-labelledby": "mode-label", "data-test": "panel-product" }, prod.form),
+      custom: el("div", { id: "panel-custom", role: "group", "aria-labelledby": "mode-label", hidden: true, "data-test": "panel-custom" }, cust.form)
+    };
+    var order = ["product", "custom"];
+    var seg = U.segmented({
+      label: "Forecast mode", value: "product",
+      options: [{ value: "product", label: "Choose product" }, { value: "custom", label: "Enter your own sales" }],
+      onChange: function (name) { selectTab(name); }
+    });
+    function selectTab(name) {
+      seg.set(name);
+      order.forEach(function (k) { panels[k].hidden = k !== name; });
+      clearResult();
+    }
+    // Left and Right switch between the two modes, as in a tab list.
+    seg.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      var cur = order.indexOf(seg.querySelector('[aria-pressed="true"]').dataset.value);
+      var next = (cur + (e.key === "ArrowRight" ? 1 : order.length - 1)) % order.length;
+      selectTab(order[next]);
+      seg.children[next].focus();
+      e.preventDefault();
+    });
 
-    root.replaceChildren(
-      el("div", { class: "panel" }, [buildTabs(), panels.product, panels.custom]),
-      resultBox,
-      buildSimulator()
-    );
-    selectTab("product");
+    var ticket = U.card({
+      loc: "Order ticket", title: "Forecast and order", source: "Forecast model",
+      body: [el("p", { class: "sr", id: "mode-label", text: "Forecast mode" }), seg, panels.product, panels.custom]
+    });
+    ticket.classList.add("pr-4");
+    ticket.dataset.test = "ticket";
+
+    resultBox.replaceChildren(waiting());
+    root.replaceChildren(el("div", { class: "pr-grid" }, [ticket, resultBox, detailBox]), buildSimulator());
 
     var wanted = new URLSearchParams(window.location.search).get("product");
     if (wanted) {
-      if (Object.prototype.hasOwnProperty.call(productNames, wanted)) { prod.select.value = wanted; prod.run(); }
+      if (Object.prototype.hasOwnProperty.call(productNames, wanted)) { prod.select.value = wanted; prod.paintTag(); prod.run(); }
       else showError("Product " + wanted + " was not found. Choose one from the list.");
     }
   }

@@ -92,7 +92,7 @@ def test_find_pages_is_sorted_and_filtered(tmp_path: Path) -> None:
 
 def test_every_repo_smoke_page_is_found() -> None:
     names = {p.stem for p in rs.find_pages()}
-    assert {"analysis_smoke", "api_smoke", "common_smoke", "intelligence_smoke", "inventory_smoke", "ui_smoke", "charts_smoke", "home_smoke"} <= names
+    assert {"analysis_smoke", "api_smoke", "common_smoke", "intelligence_smoke", "inventory_smoke", "ui_smoke", "charts_smoke", "home_smoke", "predict_smoke"} <= names
 
 
 def test_edge_is_preferred_then_chrome_then_none() -> None:

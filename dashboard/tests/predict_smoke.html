@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Predict smoke test | Shelfwatch</title>
+<style>body{font:14px system-ui}.pass{color:#1F8F5F}.fail{color:#D93A2F;font-weight:700}iframe{height:900px;border:1px solid #888}#wide{width:1100px}#narrow{width:390px}</style>
+</head>
+<body>
+<h1 data-test="verdict">Running...</h1>
+<ul data-test="out"></ul>
+<iframe id="wide" data-test="frame" src="../predict.html"></iframe>
+<iframe id="narrow" data-test="frame-narrow" src="../predict.html?product=85123A"></iframe>
+<iframe id="preset" data-test="frame-preset" src="../predict.html?product=85123A" style="width:1100px"></iframe>
+<iframe id="unknown" data-test="frame-unknown" src="../predict.html?product=NOPE" style="width:1100px"></iframe>
+<script>
+  // Drives predict.html in mock mode: both modes, validation, the numbers the API sent, the route map, the placeholder,
+  // keyboard use, the session record that Analysis reads, the what-if simulator, and the source rules.
+  function T(name) { return '[data-test="' + name + '"]'; }
+  var out = document.querySelector(T("out")), fails = 0, pageErrors = [];
+  function check(name, ok, detail) {
+    var li = document.createElement("li");
+    li.className = ok ? "pass" : "fail";
+    li.dataset.test = "result"; li.dataset.result = ok ? "pass" : "fail";
+    li.textContent = (ok ? "PASS " : "FAIL ") + name + (ok ? (detail ? " [" + detail + "]" : "") : " :: " + detail);
+    out.appendChild(li);
+    if (!ok) fails++;
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function until(fn, label) {
+    for (var i = 0; i < 120; i++) { try { if (fn()) return true; } catch (e) {} await wait(50); }
+    check("waited for " + label, false, "timeout"); return false;
+  }
+  function loaded(frame) {
+    return new Promise(function (resolve) {
+      if (frame.contentDocument && frame.contentDocument.readyState === "complete" && frame.contentWindow.Shelf) resolve();
+      else frame.addEventListener("load", resolve);
+    });
+  }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+
+  async function run() {
+    try {
+      var wide = document.querySelector(T("frame")), narrow = document.querySelector(T("frame-narrow"));
+      var preset = document.querySelector(T("frame-preset")), unknown = document.querySelector(T("frame-unknown"));
+      await Promise.all([loaded(wide), loaded(narrow), loaded(preset), loaded(unknown)]);
+      var w = wide.contentWindow, d = w.document, U = w.Shelf.ui;
+      [w, narrow.contentWindow, preset.contentWindow, unknown.contentWindow].forEach(function (fw) {
+        fw.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.message)) pageErrors.push(e.message); });
+      });
+      var $ = function (s, r) { return (r || d).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
+      function setv(input, v) { input.value = v; input.dispatchEvent(new w.Event("input", { bubbles: true })); } // no change event: no auto-run
+      function press(node, key) { node.dispatchEvent(new w.KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true })); }
+      function card(kind) { return $('#result [data-kind="' + kind + '"]'); }
+      async function predict(kind, button, old) {
+        button.click();
+        return until(function () { var c = card(kind); return c && c !== old; }, kind + " result");
+      }
+      function stats(c) { return $$(T("stat"), c).map(function (s) { return { label: $(".lbl", s).textContent, value: $(T("stat-value"), s).textContent }; }); }
+      function badgeText(c, sel) { return $(sel, c).textContent.trim(); }
+
+      await until(function () { return $$("#p-product option").length > 5 && $(T("segmented")); }, "page built");
+      var code = $$("#p-product option")[1].value, body = { product_id: code, lead_time_weeks: 1, service_level: 0.95 };
+
+      /* ---- route map ---- */
+      var lis = $$(T("route") + " > li");
+      var at = function (i) { return lis[i - 1] && $("a", lis[i - 1]).getAttribute("aria-label"); };
+      check("route map: station 2 is current, 3 and 5 are marked, 1 and 4 are not",
+        lis.length === 7 && lis[1].getAttribute("aria-current") === "step" && lis[1].dataset.test === "route-current" &&
+        lis[2].dataset.test === "route-also" && lis[4].dataset.test === "route-also" &&
+        [0, 3, 5, 6].every(function (i) { return lis[i].dataset.test === "route-station"; }) && /^Step 3/.test(at(3)) && /^Step 5/.test(at(5)),
+        lis.map(function (l) { return l.dataset.test; }).join());
+
+      /* ---- placeholder is not clipped at 1100 px ---- */
+      var stock = $("#p-stock"), cs = w.getComputedStyle(stock), PH = "Leave blank to use the saved value";
+      var ctx = document.createElement("canvas").getContext("2d");
+      ctx.font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+      var textW = ctx.measureText(stock.placeholder).width;
+      var room = stock.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      check("1100 px: the long placeholder fits in the stock field", w.innerWidth === 1100 && stock.placeholder === PH && textW <= room, "text " + textW.toFixed(1) + " px in " + room.toFixed(1) + " px at " + w.innerWidth);
+      var ncs = $("#p-stock", narrow.contentDocument), nroom = ncs.clientWidth - 2 * parseFloat(narrow.contentWindow.getComputedStyle(ncs).paddingLeft);
+      check("390 px: the long placeholder fits too", narrow.contentWindow.innerWidth === 390 && textW <= nroom + 1, "text " + textW.toFixed(1) + " px in " + nroom.toFixed(1) + " px");
+
+      /* ---- blocked input in product mode ---- */
+      var btn = $(T("predict")), form = $("#form-product");
+      btn.click(); await wait(150);
+      check("no product: blocked with a message and aria-invalid, no result", $("#p-product").getAttribute("aria-invalid") === "true" && /Choose a product/.test($("#p-product-err").textContent) && !card("product") && d.activeElement === $("#p-product"), $("#p-product-err").textContent);
+      $("#p-product").value = code;
+      var cases = [["0.79", false], ["1.00", false], ["abc", false], ["0.80", true], ["0.99", true]], svc = $("#p-service"), prevCard = null;
+      for (var i = 0; i < cases.length; i++) {
+        setv(svc, cases[i][0]); btn.click(); await wait(cases[i][1] ? 400 : 150);
+        var blocked = svc.getAttribute("aria-invalid") === "true" && $("#p-service-err").textContent.length > 0;
+        check("service level " + JSON.stringify(cases[i][0]) + (cases[i][1] ? " is accepted" : " is blocked with a message"),
+          cases[i][1] ? !blocked && !!card("product") : blocked && !card("product"), $("#p-service-err").textContent || "no error");
+        if (cases[i][1]) { prevCard = card("product"); }
+      }
+      setv($("#p-lead"), "5"); btn.click(); await wait(150);
+      check("lead time 5 is blocked", $("#p-lead").getAttribute("aria-invalid") === "true" && !card("product"), $("#p-lead-err").textContent);
+      setv($("#p-lead"), "1"); setv($("#p-stock"), "-3"); btn.click(); await wait(150);
+      check("negative stock is blocked", $("#p-stock").getAttribute("aria-invalid") === "true" && !card("product"), $("#p-stock-err").textContent);
+      setv($("#p-stock"), ""); setv(svc, "0.95");
+
+      /* ---- steppers ---- */
+      setv(svc, "0.95"); $(T("p-service-plus")).click(); var up = svc.value; setv(svc, "0.80"); $(T("p-service-minus")).click(); var low = svc.value;
+      setv(svc, "0.99"); $(T("p-service-plus")).click(); var high = svc.value; setv(svc, "0.95");
+      check("steppers: + steps up, and both ends stay inside 0.80 to 0.99", up === "0.96" && low === "0.80" && high === "0.99", up + " " + low + " " + high);
+      $(T("p-stock-plus")).click(); var s1 = stock.value; setv(stock, ""); $(T("p-stock-minus")).click(); var s2 = stock.value; setv(stock, "");
+      check("stock stepper steps by 10 and never below 0", s1 === "10" && s2 === "0", s1 + " " + s2);
+
+      /* ---- product mode: the numbers are the API's ---- */
+      var api = (await w.ShelfApi.predict(body)).data;
+      var c1 = await predict("product", btn, prevCard);
+      var c = card("product");
+      var st = stats(c), labels = st.map(function (s) { return s.label; }).join("|");
+      check("result strip: forecast, range, cover, stockout chance, recommended order", st.length === 5 && /Forecast/.test(st[0].label) && /range/i.test(st[1].label) && /cover/i.test(st[2].label) && /Stockout/.test(st[3].label) && /Recommended/.test(st[4].label), labels);
+      check("forecast, chance and order are the API values as sent", st[0].value === U.num(api.forecast_weekly) + " units" && st[3].value === U.num(api.stockout_probability * 100, 1) + "%" && st[4].value === U.num(api.recommended_order_qty) + " units" && st[1].value === U.num(api.forecast_p10) + "–" + U.num(api.forecast_p90), st.map(function (s) { return s.value; }).join(" | "));
+      var RISK = { HIGH: "High", MEDIUM: "Medium", LOW: "Low" }, STAMP = { ORDER_NOW: "Order now", ORDER_SOON: "Order soon", REVIEW_STOP: "Review to stop", HOLD: "Hold" };
+      check("risk badge and stamp are the API risk_level and action", badgeText(c, ".risk") === RISK[api.risk_level] && badgeText(c, ".stamp") === STAMP[api.action], badgeText(c, ".risk") + " / " + badgeText(c, ".stamp") + " for " + api.risk_level + " / " + api.action);
+      check("chance grid: round(p x 20) squares, and the gauge fill carries the API class", $$(T("chance-on"), d.body).length === Math.round(api.stockout_probability * 20) && $(T("gauge-fill")).getAttribute("class").split(" ").indexOf(api.risk_level) > 0, $$(T("chance-on")).length + " squares, gauge " + $(T("gauge-fill")).getAttribute("class"));
+      check("stamp plays its thunk on the new result", $(".stamp", c).classList.contains("thunk"));
+      check("chart, side gauge and delivery road are all drawn", !!$(T("pin")) && !!$(T("band")) && !!$(T("road-stock")) && $$(".chance-box").length === 1 && $$(T("truck")).length === 1);
+      check("gauge shows only values the API returned (no 'Needed' tick)", !/Needed/.test($(".gauge").textContent) && /On hand/.test($(".gauge").textContent) && /Reorder point/.test($(".gauge").textContent));
+      var asTable = $(T("as-table")); asTable.click(); await wait(100);
+      check("Show as table swaps the chart for a table of the same weeks", $$("table tbody tr", $(T("chart-block"))).length >= 9 && /Show chart/.test(asTable.textContent), $$("table tbody tr", $(T("chart-block"))).length + " rows");
+      asTable.click();
+
+      /* ---- session record read by the Analysis page ---- */
+      var rec = JSON.parse(w.sessionStorage.getItem("shelfwatch-last-prediction"));
+      check("shelfwatch-last-prediction is still written, same shape", rec && same(Object.keys(rec).sort(), ["description", "request", "result", "savedAt"]) && rec.request.product_id === code && rec.request.lead_time_weeks === 1 && typeof rec.request.service_level === "number" && same(Object.keys(rec.result).sort(), Object.keys(api).sort()) && rec.result.risk_level === api.risk_level && !isNaN(Date.parse(rec.savedAt)) && typeof rec.description === "string", JSON.stringify(Object.keys(rec)) + " request " + JSON.stringify(rec.request));
+
+      /* ---- nothing recomputed: a changed answer shows as changed ---- */
+      var real = w.ShelfApi.predict;
+      w.ShelfApi.predict = async function (b) { var r = await real(b); r.data = Object.assign({}, r.data, { risk_level: "HIGH", action: "ORDER_NOW", stockout_probability: 0.5, days_of_cover: 3.5, recommended_order_qty: 4321 }); return r; };
+      var c2 = await predict("product", btn, card("product"));
+      c = card("product"); st = stats(c);
+      check("a made-up answer is shown as sent: High, Order now, 50.0%, 10 of 20 squares, gauge HIGH, order 4,321",
+        badgeText(c, ".risk") === "High" && badgeText(c, ".stamp") === "Order now" && st[3].value === "50.0%" && st[4].value === "4,321 units" && $$(T("chance-on")).length === 10 && $(T("gauge-fill")).getAttribute("class").split(" ").indexOf("HIGH") > 0,
+        badgeText(c, ".risk") + " / " + badgeText(c, ".stamp") + " / " + st[3].value + " / " + $$(T("chance-on")).length);
+      w.ShelfApi.predict = real;
+
+      /* ---- a changed choice refreshes the result without a reload ---- */
+      var before = card("product"); setv($("#p-lead"), "3"); $("#p-lead").dispatchEvent(new w.Event("change", { bubbles: true }));
+      await until(function () { var x = card("product"); return x && x !== before; }, "refresh after a change");
+      check("changing lead time refreshes the result in place", $("#p-lead").value === "3" && !!card("product"));
+      setv($("#p-lead"), "1");
+
+      /* ---- keyboard ---- */
+      var seg = $(T("segmented")), segBtns = $$("button", seg);
+      check("tabs are real buttons in the tab order, one pressed", segBtns.length === 2 && segBtns.every(function (b) { return b.tabIndex === 0; }) && segBtns[0].getAttribute("aria-pressed") === "true" && segBtns[1].getAttribute("aria-pressed") === "false");
+      segBtns[0].focus(); press(segBtns[0], "ArrowRight"); await wait(100);
+      check("ArrowRight moves to 'Enter your own sales', focus follows, product panel hides, result clears", segBtns[1].getAttribute("aria-pressed") === "true" && d.activeElement === segBtns[1] && $(T("panel-product")).hidden && !$(T("panel-custom")).hidden && !card("product"));
+      press(segBtns[1], "ArrowLeft"); await wait(100);
+      check("ArrowLeft goes back", segBtns[0].getAttribute("aria-pressed") === "true" && d.activeElement === segBtns[0] && !$(T("panel-product")).hidden);
+      var order = ["p-product", "p-stock-minus", "p-stock-plus", "p-stock", "p-lead-minus", "p-lead-plus", "p-lead", "p-service-minus", "p-service-plus", "p-service", "predict"];
+      var focusable = $$("input, select, button", form).filter(function (n) { return !n.disabled && n.tabIndex >= 0; }).map(function (n) { return n.dataset.test || n.id; });
+      check("form: every control is reachable, in reading order, with a submit button", same(focusable, order) && $(T("predict")).type === "submit", focusable.join());
+      var reached = order.every(function (t) { var n = $(T(t)); n.focus(); return d.activeElement === n; });
+      check("form: each control takes focus", reached);
+      var sub = 0; form.addEventListener("submit", function () { sub++; }); setv($("#p-product"), code); $("#p-product").value = code;
+      $("#p-product").focus(); btn.focus(); btn.click(); await wait(200);
+      check("pressing the focused Predict button submits the form", sub === 1);
+
+      /* ---- custom mode ---- */
+      segBtns[1].click(); await wait(100);
+      var cbtn = $(T("predict-custom")), weeks = function () { return $$(T("c-week")); };
+      check("custom tab opens with 8 week fields and no result", weeks().length === 8 && !$(T("panel-custom")).hidden && !card("product") && !card("custom"));
+      cbtn.click(); await wait(150);
+      check("empty weeks are blocked: every field has aria-invalid and a message", weeks().every(function (n) { return n.getAttribute("aria-invalid") === "true"; }) && $$(".pr-field .ferr").filter(function (e) { return e.textContent; }).length >= 8 && d.activeElement === weeks()[0] && !card("custom"));
+      var units = [120, 80, 100, 140, 60, 90, 110, 130];
+      weeks().forEach(function (n, k) { setv(n, String(units[k])); });
+      var minis = $$(T("mini") + " i").map(function (m) { return m.style.getPropertyValue("--h"); });
+      check("mini bars follow the typing: the biggest week is full height, others in proportion", minis[3] === "100.0%" && minis[4] === "42.9%" && minis[0] === "85.7%", minis.join(" "));
+      setv(weeks()[4], "280"); var m2 = $$(T("mini") + " i").map(function (m) { return m.style.getPropertyValue("--h"); });
+      check("a bar updates at once when its week changes (and the others rescale)", m2[4] === "100.0%" && m2[3] === "50.0%", m2.join(" "));
+      setv(weeks()[4], "60");
+      setv(weeks()[2], "abc"); cbtn.click(); await wait(150);
+      check("a non-number is blocked under its own field", weeks()[2].getAttribute("aria-invalid") === "true" && /number/i.test($("#c-week-2-err").textContent) && !card("custom"), $("#c-week-2-err").textContent);
+      setv(weeks()[2], "100"); setv($("#c-price-0"), "2.5"); cbtn.click(); await wait(150);
+      check("prices are all or none: one price alone is blocked", !card("custom") && $$("[data-test=c-price]").some(function (n) { return n.getAttribute("aria-invalid") === "true"; }));
+      setv($("#c-price-0"), "");
+      var apiC = (await w.ShelfApi.predictCustom({ recent_units: units, target_week: "2011-12-05", recent_prices: null })).data;
+      await predict("custom", cbtn, null);
+      var cc = card("custom"), cst = stats(cc);
+      check("custom result: forecast and range are the API's, with cartons", cst[0].value === U.num(apiC.forecast_weekly) + " units" && cst[1].value === U.num(apiC.forecast_p10) + " units" && cst[2].value === U.num(apiC.forecast_p90) + " units" && !!$(".iso", cc), cst.map(function (s) { return s.value; }).join(" | "));
+      var caution = $(".callout.caution", cc);
+      check("the notes about unused feature groups are a caution callout, text as sent", !!caution && caution.textContent.indexOf(apiC.notes) >= 0, caution && caution.textContent.slice(0, 80));
+      check("custom mode shows no risk badge or stamp", !$(".risk", cc) && !$(".stamp", cc));
+      $(T("add-week")).click(); await wait(50); var nine = weeks().length; var removeB = $(T("remove-week"));
+      removeB.click(); await wait(50);
+      check("Add week / Remove week change the field count within 8 to 12", nine === 9 && weeks().length === 8 && removeB.disabled);
+      for (var a = 0; a < 6; a++) $(T("add-week")).click();
+      check("the add button stops at 12 weeks", weeks().length === 12 && $(T("add-week")).disabled);
+      for (var r = 0; r < 4; r++) removeB.click();
+      segBtns[0].click(); await wait(100);
+
+      /* ---- ?product= in the other frames ---- */
+      var pd = preset.contentDocument;
+      await until(function () { return pd.querySelector('[data-kind="product"]'); }, "preset result");
+      check("?product=85123A preselects the product and runs it", pd.querySelector("#p-product").value === "85123A" && !!pd.querySelector('[data-kind="product"]') && /85123A/.test(pd.querySelector('[data-kind="product"] h3').textContent));
+      var ud = unknown.contentDocument;
+      await until(function () { return ud.querySelector(T("state")); }, "unknown product message");
+      check("?product=NOPE says so and does not run", /NOPE/.test(ud.querySelector(T("state")).textContent) && !ud.querySelector('[data-kind="product"]'));
+
+      /* ---- what-if ---- */
+      var sliders = $$(T("sim") + " " + T("range"));
+      check("what-if: four sliders", sliders.length === 4);
+      await until(function () { return $$(T("srow")).length === 2; }, "simulator result");
+      var lead = $("#sim-lead_time_weeks"); lead.value = "4"; lead.dispatchEvent(new w.Event("input", { bubbles: true }));
+      var delay = $("#sim-delay_weeks"); delay.value = "2"; delay.dispatchEvent(new w.Event("input", { bubbles: true })); await wait(700);
+      await until(function () { return $$(T("srow")).length === 2 && !$("#sim-result").hasAttribute("aria-busy"); }, "simulator after a move");
+      var sim = (await w.ShelfApi.simulate({ lead_time_weeks: 4, delay_weeks: 2, service_level: 0.95, initial_stock_weeks: 3 })).data;
+      var rows = $$(T("srow")), count = function (row, lvl) { var s = $(T("seg") + '[data-level="' + lvl + '"]', row); return s.hidden ? 0 : Number(s.textContent.replace(/\D/g, "")); };
+      check("Now vs What-if bars are the API counts", count(rows[0], "HIGH") === sim.baseline_summary.n_high && count(rows[0], "LOW") === sim.baseline_summary.n_low && count(rows[1], "HIGH") === sim.summary.n_high && count(rows[1], "MEDIUM") === sim.summary.n_medium && count(rows[1], "LOW") === sim.summary.n_low, rows.map(function (x) { return x.textContent; }).join(" | "));
+      var chips = $$(T("chip"));
+      check("every product that changed class is a chip, with its from and to class", chips.length === sim.changed.length && sim.changed.length > 0 && sim.changed.every(function (ch, k) { return chips[k].textContent.indexOf(ch.product_id) >= 0 && new RegExp(RISK[ch.from] + "\\s*→\\s*" + RISK[ch.to]).test(chips[k].textContent); }) && /changed class/.test($(T("changed-count")).textContent), chips.length + " chips of " + sim.changed.length);
+      check("chips link to the product", !!chips.length && /predict\.html\?product=/.test(chips[0].getAttribute("href")));
+      check("the change lines show now to what-if with the difference", $$(T("deltas") + " li").length === 3 && /→/.test($(T("deltas")).textContent));
+
+      /* ---- layout and source rules ---- */
+      var nd = narrow.contentDocument;
+      await until(function () { return nd.querySelector('[data-kind="product"]'); }, "390 px result");
+      check("no horizontal scroll at 390 with a result open", nd.documentElement.scrollWidth <= nd.documentElement.clientWidth, nd.documentElement.scrollWidth + " > " + nd.documentElement.clientWidth);
+      check("no horizontal scroll at 1100", d.documentElement.scrollWidth <= d.documentElement.clientWidth, d.documentElement.scrollWidth + " > " + d.documentElement.clientWidth);
+      var src = await (await fetch("../js/predict.js")).text();
+      check("predict.js: no innerHTML, outerHTML, insertAdjacentHTML, document.write, eval or inline handlers", src.length > 5000 && !/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bon[a-z]+=/.test(src), src.length + " bytes");
+      check("predict.js: no risk class, chance or action is worked out", !/risk_level\s*(=|[<>])[^=]|stockout_probability\s*[<>]|\.action\s*=[^=]/.test(src.replace(/\/\*[\s\S]*?\*\//g, "")));
+      check("body has the kit class and the icons used exist", d.body.classList.contains("kit") && Array.prototype.every.call(d.querySelectorAll("use"), function (u) { return d.querySelector(u.getAttribute("href")); }));
+      check("no script errors", !pageErrors.length, pageErrors.join("; "));
+    } catch (e) {
+      check("no exceptions", false, e && e.stack || e);
+    }
+    document.querySelector(T("verdict")).textContent = fails ? fails + " FAILED" : "ALL PASSED";
+    document.title = fails ? "FAILED" : "PASSED";
+  }
+  run();
+</script>
+</body>
+</html>

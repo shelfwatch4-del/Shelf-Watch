@@ -208,8 +208,6 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
 .chart .fc { fill: var(--y); stroke: var(--ink); stroke-width: 2; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px var(--s4); font-size: 13px; color: var(--mu); margin-top: 4px; }
 .sw-line { border-top: 2px solid var(--bar); }
-.sw-fc { width: 10px; height: 10px; border-radius: 50%; background: var(--y); border: 2px solid var(--ink); }
-.sw-band { height: 10px; background: var(--y); opacity: .55; border: 1px solid var(--ink); }
 .abars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .abar { display: grid; grid-template-columns: minmax(8em, 15em) minmax(0, 1fr) 6em; gap: var(--s2); align-items: center; }
 .abar-label { font-size: 14px; overflow-wrap: anywhere; }
