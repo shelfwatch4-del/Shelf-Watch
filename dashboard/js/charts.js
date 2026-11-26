@@ -183,7 +183,7 @@
   function shown(kids) { var node = H("div", { class: "reveal" }, kids); if (M) M.reveal(node); return node; }
   function bar(i, width, cls) { return H("b", { class: "grow grow-x" + (cls ? " " + cls : ""), style: delay(i) + ";--w:" + Math.max(0, Math.min(100, width)).toFixed(2) + "%", "data-test": "bar" }); }
 
-  function scaleRow(list) { return H("div", { class: "scale-note", "aria-hidden": "true" }, list.map(function (t) { return H("span", { text: t }); })); }
+  function scaleRow(list) { return H("div", { class: "scale-note", "aria-hidden": "true", "data-test": "scale" }, list.map(function (t) { return H("span", { text: t }); })); }
 
   // hbars({rows: [{label, sub, value, text, group, notServed, key}], unit, decimals, max, scaleLabel, legend: [{key, label}], aria})
   function hbars(o) {
@@ -211,7 +211,8 @@
   }
 
   // diverging({rows: [{label, sub, delta, value, gain, served}], unit, decimals, valueUnit, heads: [name, value, gain], aria}).
-  // delta below zero is better and goes right. gain: yes | flat | worse | reference, decided by the caller.
+  // delta below zero is better and goes right. gain: yes | flat | worse | reference, decided by the caller. served: true, or
+  // the words for the flag when "Served" alone would say too much.
   function diverging(o) {
     var max = maxOf(values(o.rows, "delta").map(Math.abs)) || 1, d = dec(o, 2), heads = o.heads || ["", "", ""];
     function micro(t) { return H("span", { class: "micro", text: t }); }
@@ -219,8 +220,8 @@
       H("div", { class: "div-row hd" }, [micro(heads[0]), H("div", { class: "axis-ends" }, ["← worse", "0", "better →"].map(function (t) { return H("span", { text: t }); })), micro(heads[1]), micro(heads[2])])
     ].concat(o.rows.map(function (r, i) {
       var v = missing(r.delta) ? 0 : Number(r.delta), w = Math.abs(v) / max * 27, side = v > 0 ? "right" : "left"; // 27%: room for the label
-      return H("div", { class: r.served ? "div-row served" : "div-row", "data-test": "div-row" }, [
-        H("span", { class: "nm" }, [r.label, r.served ? [" ", U.flag("Served")] : null, r.sub ? H("small", { text: r.sub }) : null]),
+      return H("div", { class: r.served ? "div-row served" : "div-row", "data-test": "div-row", "data-mark": r.served ? "served" : null }, [
+        H("span", { class: "nm" }, [r.label, r.served ? [" ", U.flag(r.served === true ? "Served" : r.served)] : null, r.sub ? H("small", {}, r.sub) : null]),
         H("div", { class: "dtrack" }, [v ? bar(i, w, v < 0 ? "better" : "worse grow-l") : null, H("em", { style: side + ":calc(50% + " + w.toFixed(2) + "% + 6px)", text: signed(r.delta, d, o.unit) })]),
         H("span", { class: "wape", text: unitText(r.value, d, o.valueUnit) }), H("span", { class: "g" }, r.gain ? U.gain(r.gain) : null)
       ]);
@@ -229,7 +230,8 @@
 
   function lane(svg, narrow, l, cy, label, cls) { return narrow ? text(svg, 0, cy - 12, label, cls) : text(svg, l - 10, cy + 4, label, cls, "end"); }
 
-  // lollipop({rows: [{label, value, role: "served" | "baseline"}], unit, decimals, aria}): lower is better.
+  // lollipop({rows: [{label, value, role: "served" | "baseline"}], unit, decimals, lane, aria}): lower is better. lane: the
+  // width kept for the names on a wide chart (also in beeswarm).
   // The bracket joins the served model and the best baseline when they are less than 0.5 apart.
   function lollipop(o) {
     var rows = o.rows.filter(function (r) { return !missing(r.value); }).slice().sort(function (a, b) { return a.value - b.value; });
@@ -238,7 +240,7 @@
     var s = find("served"), b = find("baseline"), gap = s < 0 || b < 0 ? Infinity : Math.round(Math.abs(rows[s].value - rows[b].value) * 1e6) / 1e6;
     return withNote(chart({
       aria: o.aria, height: function (w) { return 10 + rows.length * (w < NARROW ? 42 : 30) + 30; }, draw: function (svg, w, h) {
-        var narrow = w < NARROW, rh = narrow ? 42 : 30, l = narrow ? 4 : 150, x = linear(ax.lo, ax.hi, l, w - 110), ends = [], mid = function (i) { return 10 + rh * i + (narrow ? 30 : 15); };
+        var narrow = w < NARROW, rh = narrow ? 42 : 30, l = narrow ? 4 : o.lane || 150, x = linear(ax.lo, ax.hi, l, w - 110), ends = [], mid = function (i) { return 10 + rh * i + (narrow ? 30 : 15); };
         gridX(svg, x, 10, h - 30, ax, o.unit);
         rows.forEach(function (r, i) {
           var key = i === s || i === b, cy = mid(i);
@@ -278,24 +280,26 @@
     }), axisNote(ax, o, o.unit || "units"));
   }
 
-  // beeswarm({rows: [{group, value, best, label}], unit, decimals, aria}): one lane per group, the best trial flagged.
+  // beeswarm({rows: [{group, value, best, label, flag}], unit, decimals, lane, aria}): one lane per group, the best trial
+  // flagged with its value, or with the words in flag.
   function beeswarm(o) {
     var rows = o.rows.filter(function (r) { return !missing(r.value); }), names = [], all = values(rows, "value"), d = dec(o, 1);
     rows.forEach(function (r) { if (names.indexOf(r.group) < 0) names.push(r.group); });
     var ax = span(Math.min.apply(null, all.concat(all.length ? [] : 0)), all.length ? Math.max.apply(null, all) : 1);
     return withNote(chart({
-      aria: o.aria, height: names.length * 72 + 30, draw: function (svg, w, h) {
-        var narrow = w < NARROW, l = narrow ? 12 : 130, x = linear(ax.lo, ax.hi, l, w - 24);
+      // A lane holds the flag above the dots (they stack up to 36 px each way); on a narrow chart also the name above that.
+      aria: o.aria, height: function (w) { return names.length * (w < NARROW ? 124 : 96) + 30; }, draw: function (svg, w, h) {
+        var narrow = w < NARROW, l = narrow ? 12 : o.lane || 130, x = linear(ax.lo, ax.hi, l, w - 24);
         gridX(svg, x, 4, h - 30, ax, o.unit);
         names.forEach(function (g, k) {
-          var cy = 72 * k + 42, placed = [];
-          text(svg, narrow ? 0 : l - 14, narrow ? cy - 30 : cy + 4, g, "ax strong", narrow ? "start" : "end");
+          var cy = narrow ? 124 * k + 80 : 96 * k + 56, placed = [];
+          text(svg, narrow ? 0 : l - 14, narrow ? cy - 66 : cy + 4, g, "ax strong", narrow ? "start" : "end");
           rows.filter(function (r) { return r.group === g; }).sort(function (a, b) { return (b.best ? 1 : 0) - (a.best ? 1 : 0); }).forEach(function (r) {
             var px = x(r.value), dy = 0, s = 1;
             while (s < 8 && placed.some(function (p) { return Math.hypot(p[0] - px, p[1] - dy) < 10; })) { dy = (s % 2 ? 1 : -1) * Math.ceil(s / 2) * 9; s += 1; }
             placed.push([px, dy]);
             put(put(svg, "circle", { cx: px, cy: cy + dy, r: r.best ? 7 : 4.5, "class": "fade " + (r.best ? "best" : "mark"), "data-test": r.best ? "best" : "dot" }), "title", {}, r.label || unitText(r.value, d, o.unit));
-            if (r.best) text(svg, Math.max(44, Math.min(w - 50, px)), cy - 14, "Best " + unitText(r.value, d, o.unit), "annot fade", "middle");
+            if (r.best) { var half = r.flag ? 70 : 44; text(svg, Math.max(half, Math.min(w - half, px)), cy - 46, r.flag || "Best " + unitText(r.value, d, o.unit), "annot fade", "middle"); }
           });
         });
       }

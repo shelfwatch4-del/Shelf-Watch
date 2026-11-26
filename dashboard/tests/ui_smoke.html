@@ -529,7 +529,11 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     document.body.classList.remove("kit");
     var without = getComputedStyle(card).borderTopStyle + getComputedStyle(btn).borderTopWidth;
     document.body.classList.add("kit");
-    check("gate: the kit rules apply only under body.kit", withKit === "solid2px" && without === "none1px", withKit + " " + without);
+    // No other rules style a button any more, so without the kit it has no pallet shadow.
+    document.body.classList.remove("kit");
+    var shadow = getComputedStyle(btn).boxShadow;
+    document.body.classList.add("kit");
+    check("gate: the kit rules apply only under body.kit", withKit === "solid2px" && /^none/.test(without) && shadow === "none", withKit + " " + without + " " + shadow);
     stage.replaceChildren();
     var pages = ["index", "predict", "intelligence", "inventory", "analysis"], found = [];
     for (var i = 0; i < pages.length; i++) {

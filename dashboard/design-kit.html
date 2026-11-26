@@ -278,7 +278,15 @@ a{color:inherit}
 .stamp{--c:var(--ink);display:inline-flex;align-items:center;gap:8px;padding:7px 12px 6px;border:2.5px solid var(--c);outline:1px solid var(--c);outline-offset:2px;
   color:var(--c);font:800 18px/1 var(--f-display);letter-spacing:.14em;text-transform:uppercase;transform:rotate(-2.5deg);white-space:nowrap}
 .stamp.now{--c:var(--hi-t)} .stamp.soon{--c:var(--me-t)} .stamp.stop{--c:var(--mu);border-style:dashed} .stamp.hold{--c:var(--lo-t)}
+.stamp.pass,.stamp.fail{--c:var(--ink)} .stamp.fail{border-style:dashed}
+.stamp .ic{width:16px;height:16px}
 .stamp.sm{font-size:13px;padding:4px 8px 3px;border-width:1.5px;outline:0;transform:none;letter-spacing:.1em}
+/* Split timeline: segments as long as their weeks; the test weeks are hatched. */
+.weeks{display:flex;gap:2px;list-style:none;margin:0 0 12px;padding:0}
+.weeks li{display:grid;gap:2px;align-content:start;min-width:7em;padding:8px;border:2px solid var(--bar);border-bottom-width:6px;background:var(--bin);color:var(--ink);font-size:13px}
+.weeks .seg-train{background:var(--bar);color:var(--pn)}
+.weeks .seg-test{padding-left:24px;background:repeating-linear-gradient(-45deg,var(--bar) 0 3px,transparent 3px 7px) 0 0/14px 100% no-repeat var(--pn)}
+@media (max-width:760px){.weeks{flex-direction:column}}
 .stamp.thunk{animation:thunk .45s var(--ease-pop) both}
 @media (prefers-reduced-motion:reduce){.stamp.thunk{animation:none;opacity:1}}
 @media print{.stamp.thunk{animation:none;opacity:1}}
@@ -1153,7 +1161,7 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
         </div>
       </section>
 
-      <div class="cols c-6-6" style="margin:-32px 0 56px"><div class="card reveal"><div class="card-tape"><span class="loc">A7-08</span><h3>Shelf bin</h3></div><div class="card-body" id="bins" style="padding-top:70px"></div></div></div>
+      <div class="cols c-6-6" style="margin:-32px 0 56px"><div class="card reveal"><div class="card-tape"><span class="loc">A7-08</span><h3>Shelf bin</h3></div><div class="card-body" id="bins" style="padding-top:70px"></div></div><div class="card reveal"><div class="card-tape"><span class="loc">A7-09</span><h3>Split timeline and check stamp</h3></div><div class="card-body"><ol class="weeks"><li class="seg-train" style="flex-grow:34"><strong>Train</strong><span>34 weeks</span></li><li class="seg-val" style="flex-grow:9"><strong>Validation</strong><span>9 weeks</span></li><li class="seg-test" style="flex-grow:8"><strong>Test</strong><span>8 weeks</span></li></ol><div class="btn-row" style="gap:16px"><span class="stamp pass"><svg class="ic"><use href="#i-check"/></svg>Passed</span><span class="stamp fail"><svg class="ic"><use href="#i-x"/></svg>Overlap found</span></div></div></div></div>
 
       <!-- ============================== 08 STATES ============================== -->
       <section class="sec" id="s8">

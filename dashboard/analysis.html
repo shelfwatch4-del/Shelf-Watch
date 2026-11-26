@@ -19,7 +19,7 @@ document.documentElement.dataset.theme=t})();
 <link rel="stylesheet" href="css/charts.css">
 <link rel="stylesheet" href="css/pages.css">
 </head>
-<body data-page="analysis">
+<body class="kit" data-page="analysis">
 <a class="skip" href="#main" data-test="skip-link">Skip to content</a>
 <div id="shell-top"></div>
 <div class="wrap">
@@ -33,7 +33,7 @@ document.documentElement.dataset.theme=t})();
       </div>
       <nav id="shell-route" aria-label="Weekly routine"></nav>
     </div>
-    <div id="page-content"></div>
+    <div id="page-content" data-test="page-content"></div>
   </main>
 </div>
 <div id="shell-foot"></div>
@@ -41,8 +41,11 @@ document.documentElement.dataset.theme=t})();
 <script src="js/icons.js"></script>
 <script src="js/motion.js"></script>
 <script src="js/api.js"></script>
-<script src="js/common.js"></script>
 <script src="js/labels.js"></script>
+<script src="js/common.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/pictograms.js"></script>
 <script src="js/analysis.js"></script>
 </body>
 </html>

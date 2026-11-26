@@ -33,8 +33,16 @@
       var w = this.contentWindow, d = w.document;
       var $ = function (s, r) { return (r || d).querySelector(s); };
       var $$ = function (s, r) { return [].slice.call((r || d).querySelectorAll(s)); };
-      // Data rows plus the scale row under them: the same set the old class selector matched.
-      var BARS = T("bar-row") + "," + T("bar-scale");
+      // The card of a pane whose title starts with `title`.
+      var cardOf = function (id, title) { return $$(T("card"), pane(id)).filter(function (c) { return c.querySelector("h3,h2").textContent.indexOf(title) === 0; })[0]; };
+      var status = function (id) { return $$(T("section-btn"))[IDS.indexOf(id)].dataset.status; };
+      var stats = function (id) { return $$(T("stat-value"), $(T("band"), pane(id))).map(function (s) { return s.textContent; }); };
+      // A band: its number, a takeaway sentence and 3 or 4 stats that say what the API says.
+      var bandCheck = function (id, n, want) {
+        var b = $(T("band"), pane(id)), got = b ? stats(id) : [];
+        check("band " + n + ": number, takeaway and stats from the API", !!b && b.textContent.indexOf("0" + n) === 0 && $(T("takeaway"), b).textContent.length > 20 && got.length >= 3 && got.length <= 4 && got.join(" | ") === want.join(" | "), got.join(" | ") + " :: wanted " + want.join(" | "));
+      };
+      var n0 = function (v, dp) { return Number(v).toLocaleString("en-GB", { minimumFractionDigits: dp || 0, maximumFractionDigits: dp || 0 }); };
       var IDS = ["lineage", "features", "tuning", "evaluation", "backtest", "explain", "output", "log"];
       var pane = function (id) { return $(T("pane-" + id)); };
       var open = async function (id, ready) {
@@ -63,7 +71,15 @@
       };
       var lum = function (c) { var v = c.match(/[\d.]+/g).slice(0, 3).map(function (x) { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
       var ratio = function (a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      var api = w.ShelfApi;
+      check("kit: the page has body.kit and the kit scripts", d.body.classList.contains("kit") && !!(w.Shelf.ui && w.Shelf.charts && w.Shelf.pict));
+      check("index: 8 numbered sections, each with a status", $$(T("section-btn")).every(function (b, i) { return b.textContent.indexOf("0" + (i + 1)) === 0 && !!b.dataset.status; }));
+      check("index: the opened section reads loaded, an unopened one does not", status("lineage") === "loaded" && status("log") === "idle", status("lineage") + " " + status("log"));
+      var lin = (await api.getLineage()).data, plist = (await api.getProducts()).data;
+      bandCheck("lineage", 1, [n0(lin.datasets[0].rows_raw), n0(lin.funnel[lin.funnel.length - 1].rows_remaining), n0(plist.length), n0(lin.split.n_weeks)]);
+      check("lineage: one funnel step per cleaning step, with the square-root note", $$(T("funnel-step"), pane("lineage")).length === lin.funnel.length && /square-root scale/.test(pane("lineage").textContent));
       var segs = $$(T("tl-seg"), pane("lineage"));
+      check("lineage: the test weeks are hatched and the overlap check is a pass stamp", /repeating-linear-gradient/.test(w.getComputedStyle(segs[2]).backgroundImage) && $(T("overlap-stamp"), pane("lineage")).textContent === "Passed");
       check("timeline: train, validation and test, no group or risk colour in either theme", segs.map(function (s) { return s.dataset.kind; }).join() === "train,val,test" && bothThemes(function () {
         var bad = tokens(RESERVED);
         return segs.every(function (s) { var c = w.getComputedStyle(s); return bad.indexOf(c.backgroundColor) < 0 && bad.indexOf(c.borderTopColor) < 0 && !bad.some(function (b) { return c.backgroundImage.indexOf(b) >= 0; }); });
@@ -72,54 +88,102 @@
         var panel = tokens(["--pn"])[0];
         return segs.every(function (s) { var c = w.getComputedStyle(s); return ratio(c.borderTopColor, panel) >= 3 && ratio(c.color, c.backgroundColor) >= 4.5; });
       }));
-      check("lineage: 2 datasets, funnel bars, overlap badge", $$(T("dataset-card"), pane("lineage")).length === 2 && $$(BARS, pane("lineage")).length >= 3 && /Passed/.test(pane("lineage").textContent));
-      check("every lineage card ends with the mock-mode source line", $$(T("card"), pane("lineage")).every(function (c) { return /^Sample data \(mock mode\)$/.test($(T("source-note"), c).textContent); }));
+      check("lineage: 2 datasets, funnel bars, overlap badge", $$(T("dataset-card"), pane("lineage")).length === 2 && $$(T("funnel-step"), pane("lineage")).length >= 3 && /Passed/.test($(T("overlap-stamp"), pane("lineage")).textContent));
+      check("every lineage card ends with the mock-mode source line", $$(T("card"), pane("lineage")).every(function (c) { return /^Sample data · mock mode$/.test($(T("source"), c).textContent); }));
 
       await open("features", function (p) { return $$(T("card"), p).length === 3; });
-      check("features: bars, legend, ablation table", $$(BARS, pane("features")).length > 5 && !!$(T("legend"), pane("features")) && $$(T("table-row"), pane("features")).length >= 10);
-      var ft = pane("features");
-      await until(function () { return !!ft.querySelector(T("banner") + '[data-tone="alert"]'); }, "served-set banner");
-      check("features: method caption and scaling note", /Ridge regression was refitted/.test(ft.textContent) && !/gain_importance/.test(ft.textContent) && /share one scale/.test(ft.textContent) && /30%/.test(ft.querySelector(T("bar-ends")).textContent));
+      var ft = pane("features"), impCard = cardOf("features", "Feature importance"), ablCard = cardOf("features", "Ablation");
+      var rows = function () { return $$(T("div-row"), ft); };
+      check("features: bars, legend, ablation rows", $$(T("hbar"), ft).length > 5 && !!$(T("chips"), impCard) && rows().length >= 10);
+      await until(function () { return !!$(T("banner"), ft); }, "served-set banner");
+      check("features: method caption and scaling note", /Ridge regression was refitted/.test($(T("guide"), impCard).textContent) && !/gain_importance/.test(ft.textContent) && /share one scale/.test($(T("guide"), impCard).textContent) && /30%/.test($(T("scale"), impCard).textContent));
       var chips = $$(T("group-chip"), ft).map(function (c) { return c.textContent; });
       check("features: chip counts come from the served set (13 base + 3 g3)", chips.length === 2 && /base.*13 features in the served set/.test(chips[0]) && /g3.*3 features in the served set/.test(chips[1]), chips.join(" | "));
-      check("ablation: opens on ridge (raw)", ft.querySelector(T("ablation-run")).value === "ridge (raw)" && /ridge \(raw\) run/.test(ft.textContent));
+      check("ablation: opens on ridge (raw)", $(T("ablation-run"), ft).value === "ridge (raw)" && /ridge \(raw\) run/.test(ft.textContent));
       check("features: served-group mark, never '1 features'", /used by the served model/.test(ft.textContent) && !/\b1 features\b/.test(ft.textContent));
-      var ban = ft.querySelector(T("banner") + '[data-tone="alert"]');
+      var ban = $(T("banner"), ft);
       check("features: banner counts rows outside the served set and their share", !!ban && /^2 of the 15 rows/.test(ban.textContent) && /23\.4%/.test(ban.textContent) && /Month of the year \(month\)/.test(ban.textContent), ban && ban.textContent);
-      check("features: one merged banner, not two", $$(T("banner"), ft).length === 1, $$(T("banner"), ft).length);
-      check("features: amber tag on exactly the 2 rows outside the served set", $$(T("bar-row") + " " + T("tag-outside"), ft).length === 2 && /month/.test(ban.textContent) && /week_of_year/.test(ban.textContent));
+      check("features: one merged banner, not two", $$(T("banner"), ft).length === 1 && $$(T("callout"), impCard).length === 1 && $(T("callout"), impCard).contains(ban), $$(T("callout"), impCard).length);
+      var outside = $$(T("hbar") + " " + T("badge"), ft).filter(function (b) { return b.textContent === "Not in served set"; });
+      check("features: amber tag on exactly the 2 rows outside the served set", outside.length === 2 && /month/.test(ban.textContent) && /week_of_year/.test(ban.textContent), outside.length);
       check("features: chart is retitled", /Feature importance \(stored run\)/.test(ft.textContent));
-      check("ablation: run selector and labelled runs", ft.querySelector(T("ablation-run")).options.length === 5 && /\(raw\)/.test(ft.querySelector(T("ablation-run")).textContent));
-      check("ablation: no -0.00, flat rows labelled, served tag", !/-0\.00/.test(ft.textContent) && /no meaningful change/.test(ft.textContent) && /served (groups|model)/.test(ft.textContent));
-      var tagged = $$(T("table-row") + '[data-mark="served"]', ft);
-      check("ablation: served tag is on base+g3_no_calendar only, with a raw name line", tagged.length === 1 && /base\+g3_no_calendar/.test(tagged[0].textContent) && !!tagged[0].querySelector(T("internal-name")) && /without month and week of year/.test(tagged[0].textContent), tagged.map(function (t) { return t.textContent; }).join(" | "));
-      check("ablation: no horizontal scroll at 1100px", $$(T("table-scroll"), ft).every(function (e) { return e.scrollWidth <= e.clientWidth + 1; }));
+      var note = $(T("callout"), impCard).querySelector("p");
+      check("features: the visible note says it is a refit, names what is extra and what is missing", note.getBoundingClientRect().height > 0 && /refit on 15 core features/.test(note.textContent) && /includes month and week_of_year, which are not served/.test(note.textContent) && /lacks the 3 yoy features \(yoy_mean_5w, yoy_seasonal_index, yoy_available\)/.test(note.textContent), note.textContent);
+      var outsideGuide = impCard.cloneNode(true); $(T("guide"), outsideGuide).remove();
+      check("features: the method text sits in closed Method details, not in the card body", !/Ridge regression|coefficient times/.test(outsideGuide.textContent) && !$(T("guide"), impCard).querySelector("details").open);
+      var legend = $(T("chip"), impCard), list = $(T("hbar"), impCard).parentNode;
+      legend.click();
+      check("features: a legend highlight dims other rows, never the whole list", w.getComputedStyle(list).opacity === "1" && list.classList.contains("dim") && $$(T("hbar"), list).some(function (r) { return r.classList.contains("hot"); }), w.getComputedStyle(list).opacity);
+      legend.click();
+      check("ablation: run selector and labelled runs", $(T("ablation-run"), ft).options.length === 5 && /\(raw\)/.test($(T("ablation-run"), ft).textContent));
+      check("ablation: no -0.00, flat rows labelled, served tag", !/[-−]0\.00/.test(ft.textContent) && /No real change/.test(ablCard.textContent) && /Served (groups|model)/.test(ablCard.textContent));
+      var tagged = $$(T("div-row") + '[data-mark="served"]', ft);
+      check("ablation: served tag is on base+g3_no_calendar only, with a raw name line", tagged.length === 1 && /base\+g3_no_calendar/.test(tagged[0].textContent) && !!$(T("internal-name"), tagged[0]) && /without month and week of year/.test(tagged[0].textContent), tagged.map(function (t) { return t.textContent; }).join(" | "));
+      var gains = rows().filter(function (r) { return $(T("badge"), r.lastChild); });
+      check("ablation: every row has a gain badge that follows the 0.10 pt rule", gains.length === rows().length && gains.filter(function (r) { return r.lastChild.textContent === "Reference"; }).length === 1 && gains.every(function (r) {
+        var word = r.lastChild.textContent, em = r.querySelector("em"), v = parseFloat(em.textContent.replace("−", "-"));
+        return word === "Reference" || (v < -0.1 ? word === "Yes" : v > 0.1 ? word === "Worse" : Math.abs(v) < 0.1 ? /No real change/.test(word) : true);
+      }), gains.map(function (r) { return r.lastChild.textContent; }).join());
+      var why = $$(T("callout"), ablCard).filter(function (c) { return /improve at least 4 of 5 folds/.test(c.querySelector("p").textContent); })[0];
+      check("ablation: the selection rule is a fair callout, visible", !!why && why.classList.contains("fair") && why.getBoundingClientRect().height > 0);
+      check("ablation: no horizontal scroll at 1100px", $$(T("card"), ft).every(function (e) { return e.scrollWidth <= e.clientWidth + 1; }) && d.documentElement.scrollWidth <= w.innerWidth);
       check("labels: variability and holidays", /Variability of weekly units, last 4 weeks/.test(ft.textContent) && !/Week-to-week swing/.test(ft.textContent) && /Holidays and trading days/.test(ft.textContent));
-      check("ablation: bias in units, headline from data", /Bias \(units\)/.test(ft.textContent) && /Best gain: /.test(ft.textContent));
-      ft.querySelector(T("ablation-run")).value = "lightgbm (raw)"; ft.querySelector(T("ablation-run")).dispatchEvent(new w.Event("change"));
-      check("ablation: all_groups rows have readable labels", /All groups, without month and week of year/.test(ft.textContent) && $$(T("table-row"), ft).map(function (tr) { return tr.cells[0]; }).some(function (td) { return /^All groups(?!,)/.test(td.textContent); }));
+      var sentence = /Best gain: /.test(ft.textContent), inRows = rows().slice(1).every(function (r) { return /bias [+\-]?[\d.,]+ units/.test(r.textContent); });
+      $(T("as-table"), ablCard).click();
+      check("ablation: bias in units, headline from data", inRows && /Bias \(units\)/.test($(T("ledger"), ablCard).textContent) && sentence);
+      var pickRun = $(T("ablation-run"), ft);
+      pickRun.value = "lightgbm (raw)"; pickRun.dispatchEvent(new w.Event("change"));
+      check("ablation: all_groups rows have readable labels", /All groups, without month and week of year/.test(ft.textContent) && rows().some(function (r) { return /^All groups(?!,)/.test(r.textContent); }));
       check("ablation: second run switches table", /lightgbm \(raw\) run/.test(ft.textContent) && /54\.56%/.test(ft.textContent));
+      var info = (await api.getModelInfo()).data;
+      bandCheck("features", 2, ["16", String(info.feature_groups.length), "23.4%"]);
 
-      await open("tuning", function (p) { return $(T("chart"), p); });
-      check("tuning: best trial marked with text", /Best trial #\d+/.test(pane("tuning").textContent) && $$(T("best-trial"), pane("tuning")).length === 6);
-      check("tuning: axis note and served-model sentence", /axis starts at [\d.]+%, the lowest value shown/.test(pane("tuning").textContent) && /lowest validation WAPE of the \d+ models compared/.test(pane("tuning").textContent) && /FR-M-7/.test(pane("tuning").textContent));
+      var realTuning = api.getTuning;
+      api.getTuning = function () { return Promise.resolve({ ok: false, error: "Stubbed failure." }); };
+      await open("tuning", function (p) { return $(T("retry"), p); });
+      var wasError = status("tuning") === "error" && /Stubbed failure/.test(pane("tuning").textContent);
+      api.getTuning = realTuning;
+      $(T("retry"), pane("tuning")).click();
+      await until(function () { return $(T("chart"), pane("tuning")); }, "tuning after retry");
+      check("index: an error status with Retry, then loaded", wasError && status("tuning") === "loaded", wasError + " " + status("tuning"));
+      check("tuning: best trial marked with text", /Best trial #\d+/.test(pane("tuning").textContent) && $$(T("best"), pane("tuning")).length === 6);
+      check("tuning: axis note and served-model sentence", /Axis starts at [\d.]+%, not zero/.test(pane("tuning").textContent) && /Lower WAPE is better/.test(pane("tuning").textContent) && /lowest validation WAPE of the \d+ models compared/.test(pane("tuning").textContent) && /FR-M-7/.test(pane("tuning").textContent));
+      var tun = (await api.getTuning()).data;
+      bandCheck("tuning", 3, [n0(tun.trials.length), n0(tun.candidates.length), n0(Math.min.apply(null, tun.candidates.map(function (c) { return c.best_mean_val_wape; })) * 100, 2) + "%"]);
 
       await open("evaluation", function (p) { return $$(T("card"), p).length >= 6; });
-      var ev = pane("evaluation");
-      check("evaluation: WAPE as percent, bias signed", /%/.test($(T("metrics-table"), ev).textContent) && /[+-]\d/.test($(T("metrics-table"), ev).textContent));
+      var ev = pane("evaluation"), metrics = $.bind(null, T("metrics-table"), ev);
+      var split = function (v) { $$(T("segmented") + ' button', ev).filter(function (b) { return b.dataset.value === v; })[0].click(); };
+      var scoreboard = function () { return cardOf("evaluation", "Scoreboard").textContent; };
+      check("evaluation: WAPE as percent, bias signed", /%/.test(metrics().textContent) && /[+-]\d/.test(metrics().textContent));
       check("evaluation: Under-forecasting sentence", /Under-forecasting leads to stockouts\./.test(ev.textContent));
       check("evaluation: coverage against 80% target", /80%/.test(ev.textContent));
-      $$(T("split-tab"), ev).filter(function (b) { return b.dataset.split === "val"; })[0].click();
-      check("evaluation (validation): headline says the served model is clearly better", /differ by 2\.08 pts WAPE; the served model is better/.test(ev.textContent));
-      check("evaluation: legend and tags for the two shaded rows", /served model/.test($(T("legend"), ev).textContent) && /best baseline/.test($(T("legend"), ev).textContent) && !!$(T("table-row") + '[data-mark="served"]', ev) && !!$(T("table-row") + '[data-mark="baseline"]', ev));
-      check("evaluation: bias shown in units, small-sample tag, ABC line", /bias \+96\.8 units/.test(ev.textContent) && /small sample/.test(ev.textContent) && /first 80% of revenue, B = the next 15%, C = the last 5%/.test(ev.textContent));
-      var tracks = $$(T("bar-track"), ev).filter(function (t) { return !t.closest(T("bar-scale")); });
-      var fills = $$(T("bar-fill"), ev).map(function (f) { return parseFloat(f.style.getPropertyValue("--w")); });
-      check("evaluation: scale ends printed, only the maximum fills a track", $$(T("bar-ends"), ev).length >= 5 && fills.every(function (v) { return v <= 100; }) && fills.filter(function (v) { return v >= 99.9; }).length <= 5);
-      check("evaluation: volume and ABC columns share one scale", /70%/.test($$(T("bar-ends"), ev)[1].textContent) && $$(T("bar-ends"), ev)[1].textContent === $$(T("bar-ends"), ev)[2].textContent);
+      check("evaluation: balance shown with its sentence once, coverage has a target mark", $$(T("beam"), ev).length === 1 && ev.textContent.match(/Under-forecasting leads to stockouts\./g).length === 1 && $$(T("target"), ev).length >= 1);
+      var tieOnTest = $$(T("tie"), ev).length;
+      var met = (await api.getEvaluation()).data;
+      var test = met.metrics.filter(function (m) { return m.split === "test"; }), served = test.filter(function (m) { return m.model_name === info.model_name; })[0];
+      var baseline = test.filter(function (m) { return /^(naive|moving_avg)/.test(m.model_name); }).sort(function (a, b) { return a.WAPE - b.WAPE; })[0];
+      var coverage = met.coverage.filter(function (c) { return c.split === "test"; })[0];
+      bandCheck("evaluation", 4, [n0(served.WAPE * 100, 1) + "%", n0(baseline.WAPE * 100, 1) + "%", n0(Math.abs(served.WAPE - baseline.WAPE) * 100, 2) + " pts", n0(coverage.coverage * 100, 1) + "%"]);
+      var lowRight = ["MAE", "RMSE", "WAPE", "bias"].every(function (key) {
+        var marked = $$(T("row"), metrics()).filter(function (r) { return r.querySelector(T("cell") + '[data-key="' + key + '"] ' + T("lowest")); });
+        if (key === "bias") return !marked.length;
+        var low = test.reduce(function (a, b) { return b[key] < a[key] ? b : a; });
+        return marked.length === 1 && marked[0].dataset.id === low.model_name;
+      });
+      check("evaluation: 'lowest' marks the smallest MAE, RMSE and WAPE, never a bias", lowRight);
+      split("val");
+      check("evaluation: the tie bracket is on test and not on validation", tieOnTest === 1 && $$(T("tie"), ev).length === 0, tieOnTest + " " + $$(T("tie"), ev).length);
+      check("evaluation (validation): headline says the served model is clearly better", /differ by 2\.08 pts WAPE; the served model is better/.test(scoreboard()));
+      check("evaluation: legend and tags for the two shaded rows", /served model/.test($(T("legend"), ev).textContent) && /best baseline/.test($(T("legend"), ev).textContent) && /served model/.test($(T("row") + '[data-mark="served"]', ev).textContent) && /best baseline/.test($(T("row") + '[data-mark="baseline"]', ev).textContent));
+      check("evaluation: bias shown in units, small-sample tag, ABC line", /bias \+96\.8 units/.test(ev.textContent) && !!$(T("small-sample"), ev) && /first 80% of revenue, B = the next 15%, C = the last 5%/.test(ev.textContent));
+      var segCard = cardOf("evaluation", "Error by"), scales = $$(T("scale"), segCard).map(function (s) { return s.textContent; });
+      var fills = $$(T("bar"), ev).map(function (f) { return parseFloat(f.style.getPropertyValue("--w")); });
+      check("evaluation: scale ends printed, only the maximum fills a track", scales.length === 3 && $$(T("scale"), ev).length >= 4 && fills.every(function (v) { return v <= 100; }) && fills.filter(function (v) { return v >= 99.9; }).length <= 3);
+      check("evaluation: volume and ABC columns share one scale", /70%/.test(scales[1]) && scales[0] === scales[1] && scales[1] === scales[2], scales.join(" | "));
       check("validation switch redraws metrics", /Metrics \(validation\)/.test(ev.textContent));
-      $$(T("split-tab"), ev).filter(function (b) { return b.dataset.split === "test"; })[0].click();
-      check("evaluation (test): headline says effectively tied", /differ by 0\.10 pts WAPE: effectively tied/.test(ev.textContent));
+      split("test");
+      check("evaluation (test): headline says effectively tied", /differ by 0\.10 pts WAPE: effectively tied/.test(scoreboard()) && /effectively tied/.test($(T("takeaway"), ev).textContent));
 
       await open("backtest", function (p) { return $(T("bt-product"), p) && $$(T("table-row"), p).length > 4; });
       await until(function () { return $(T("chart"), pane("backtest")); }, "replay chart");
@@ -157,6 +221,7 @@
       w.sessionStorage.setItem("shelfwatch-last-prediction", "");
       await open("lineage", function () { return true; });
       await open("output", function (p) { return /No prediction has been made/.test(p.textContent); });
+      check("index: a section without data reads empty", status("output") === "empty", status("output"));
       check("output: empty state without a prediction", !!$(T("predict-link") + '[href="predict.html"]', pane("output")));
       var r = await w.ShelfApi.predict({ product_id: "85123A", lead_time_weeks: 1, service_level: 0.95, on_hand: null });
       w.sessionStorage.setItem("shelfwatch-last-prediction", JSON.stringify({ request: { product_id: "85123A", lead_time_weeks: 1, service_level: 0.95, on_hand: null }, result: r.data, description: "TEST", savedAt: "2011-12-01T10:00:00Z" }));
@@ -174,8 +239,9 @@
       await open("lineage", function () { return true; });
       for (var i = 0; i < IDS.length; i++) {
         var txt = pane(IDS[i]).textContent;
-        check("source line in mock mode: " + IDS[i], /Sample data \(mock mode\)/.test(txt) && !/MySQL tables/.test(txt) && !/Source:/.test(txt), txt.match(/.{0,30}(MySQL tables|Source:).{0,30}/));
+        check("source line in mock mode: " + IDS[i], (i < 4 ? /Sample data · mock mode/ : /Sample data \(mock mode\)/).test(txt) && !/MySQL/.test(txt) && !/Source:/.test(txt), txt.match(/.{0,30}(MySQL tables|Source:).{0,30}/));
       }
+      check("metrics are MAE, RMSE, WAPE and bias, never MAPE", !/MAPE/i.test(d.body.textContent) && /MAE/.test(pane("evaluation").textContent) && /RMSE/.test(pane("evaluation").textContent));
       var bad = d.body.textContent.match(/.{0,20}(undefined|NaN|\[object).{0,20}/);
       check("no placeholder text left behind", !bad, bad && bad[0]);
     } catch (e) {

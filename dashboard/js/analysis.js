@@ -1,10 +1,11 @@
 /* Analysis page: eight sections that show where the numbers come from. Each section loads when it is
    first opened. All data comes from ShelfApi (js/api.js); a missing part gets an empty state, never a
-   made-up number. Every card ends with the "Source:" caption the API sends. */
+   made-up number. Every card carries its source stamp. */
 (function () {
   "use strict";
 
   var el = Shelf.el, fmt = Shelf.formatNumber, root = document.getElementById("page-content");
+  var U = Shelf.ui, C = Shelf.charts, P = Shelf.pict;
   var SVGNS = "http://www.w3.org/2000/svg";
   var LAST_KEY = "shelfwatch-last-prediction";
   var LOG_REFRESH_MS = 10000;
@@ -13,6 +14,8 @@
 
   function missing(v) { return v === null || v === undefined || v === "" || (typeof v === "number" && !isFinite(v)); }
   function pct(v, d) { return missing(v) ? "n/a" : fmt(Number(v) * 100, d == null ? 1 : d) + "%"; }
+  // A share (0..1) as the percentage number the kit charts draw.
+  function per(v) { return missing(v) ? null : Number(v) * 100; }
   function signed(v, d) {
     if (missing(v)) return "n/a";
     var n = Number(v);
@@ -31,6 +34,7 @@
   var IS_MOCK = (window.SHELFWATCH || {}).apiBase === "mock";
   function arr(v) { return Array.isArray(v) ? v : []; }
   function byKey(list, key) { return arr(list).slice().sort(function (a, b) { return Number(b[key]) - Number(a[key]); }); }
+  function lowestOf(list, key) { return list.reduce(function (m, r) { return !missing(r[key]) && (!m || r[key] < m[key]) ? r : m; }, null); }
 
   function svg(tag, attrs, kids) {
     var n = document.createElementNS(SVGNS, tag);
@@ -43,10 +47,21 @@
   }
   function lin(d0, d1, r0, r1) { var span = d1 - d0 || 1; return function (v) { return r0 + (v - d0) / span * (r1 - r0); }; }
 
-  // The caption a card ends with. `key` picks a per-block caption, else the whole-response one.
-  function sourceNote(data, key) {
+  // The source the API sends for a card. `key` picks a per-block one, else the whole-response one.
+  function sourceOf(data, key) {
     var s = data && ((data.sources && key && data.sources[key]) || data.source);
-    return typeof s === "string" && s ? el("p", { class: "note src", "data-test": "source-note", text: IS_MOCK ? "Sample data (mock mode)" : "Source: " + s }) : null;
+    return typeof s === "string" && s ? s : null;
+  }
+
+  // A kit card (sections 1 to 4). No source from the API means no stamp.
+  function kcard(loc, title, data, key, body) {
+    return U.card({ loc: loc, title: title, body: body, source: sourceOf(data, key) || false });
+  }
+
+  // The caption and card of sections 5 to 8.
+  function sourceNote(data, key) {
+    var s = sourceOf(data, key);
+    return s ? el("p", { class: "note src", "data-test": "source-note", text: IS_MOCK ? "Sample data (mock mode)" : "Source: " + s }) : null;
   }
 
   function card(title, kids, data, key, id) {
@@ -55,37 +70,30 @@
     return el("section", { class: "panel acard", "data-test": "card", "aria-labelledby": id || null }, [h, kids, sourceNote(data, key)]);
   }
 
-  function empty(text) { return Shelf.renderState({ empty: text }); }
+  function empty(text) { return U.state({ kind: "empty", text: text }); }
+  function loading(text) { return U.state({ kind: "loading", text: text }); }
+  function failed(message, retry) { return U.state({ kind: "error", text: typeof message === "string" ? message : "Check that the API is running, then try again.", action: retry }); }
+  function headline(text) { return el("p", { class: "headline", "data-test": "headline", text: text }); }
+  function hint(text) { return el("p", { class: "hint", text: text }); }
 
-  // Bars share ONE scale per list: the track ends at the next round number above the largest value, and that
-  // end is printed under the list. A track is full only when its value is that maximum.
-  // barList(rows, fmtTop) where each row is {label, value, text, opts}.
-  function barList(rows, fmtTop, scaleTop) {
-    var top = scaleTop || Shelf.roundMax(rows.reduce(function (m, r) { return Math.max(m, Number(r.value) || 0); }, 0));
-    return el("ul", { class: "abars" }, rows.map(function (r) { return barRow(r.label, (Number(r.value) || 0) / top, r.text, r.opts); }).concat(
-      el("li", { class: "abar abar-scale", "data-test": "bar-scale" }, [el("span", {}), el("span", { class: "abar-ends", "data-test": "bar-ends" }, [el("span", { text: "0" }), el("span", { text: fmtTop(top) })]), el("span", {})])));
-  }
-
-  // A horizontal bar row: label, track with fill (0..1 of the track), value text. `cls` colours the fill.
-  function barRow(label, share, valueText, opts) {
-    opts = opts || {};
-    var s = Math.max(0, Math.min(1, share || 0));
-    return el("li", { class: "abar", "data-test": "bar-row", title: opts.title || null }, [
-      el("span", { class: "abar-label" }, [label, opts.sub ? el("small", { text: opts.sub }) : null]),
-      el("span", { class: "abar-track", "data-test": "bar-track", "aria-hidden": "true" },
-        [el("span", { class: "abar-fill " + (opts.cls || ""), "data-test": "bar-fill", style: "--w:" + (s * 100).toFixed(2) + "%;" + (opts.color ? "--c:" + opts.color : "") }),
-          opts.mark != null ? el("span", { class: "abar-mark", style: "left:" + (Math.max(0, Math.min(1, opts.mark)) * 100).toFixed(2) + "%" }) : null]),
-      el("span", { class: "abar-val num", text: valueText })
+  // The band that opens sections 1 to 4: outlined number, title, takeaway sentence, stat strip.
+  function band(n, title, takeaway, stats) {
+    return el("div", { class: "an-band", "data-test": "band" }, [
+      el("div", { class: "an-band-h" }, [
+        el("span", { class: "an-no", "aria-hidden": "true", text: "0" + n }),
+        el("div", {}, [el("h2", { text: title }), el("p", { "data-test": "takeaway", text: takeaway })])
+      ]),
+      U.statStrip(stats)
     ]);
   }
 
   // heads: strings, or {t, l:1} for a left-aligned column. Cells: text, {t, n:1} numeric, or {node, l:1} left-aligned.
-  // `test` is the data-test hook of the table; a row's `mark` ("served" or "baseline") becomes data-mark.
+  // `test` is the data-test hook of the table.
   function table(heads, rows, cls, test) {
     return el("div", { class: "scroll", "data-test": "table-scroll" }, el("table", { class: cls || "", "data-test": test || "table" }, [
       el("thead", {}, el("tr", {}, heads.map(function (h) { return el("th", { scope: "col", class: h && h.l ? "l" : null, "data-test": "head-cell", "data-align": h && h.l ? "left" : null, text: h && h.t !== undefined ? h.t : h }); }))),
       el("tbody", {}, rows.map(function (r) {
-        return el("tr", { class: r.cls || null, "data-test": "table-row", "data-mark": r.mark || null }, r.cells.map(function (c) { return el("td", { class: c && c.l ? "l" : c && c.n ? "n" : null, "data-test": "cell", "data-align": c && c.l ? "left" : null }, c && c.node ? c.node : (c && c.t !== undefined ? c.t : c)); }));
+        return el("tr", { "data-test": "table-row" }, r.cells.map(function (c) { return el("td", { class: c && c.l ? "l" : c && c.n ? "n" : null, "data-test": "cell", "data-align": c && c.l ? "left" : null }, c && c.node ? c.node : (c && c.t !== undefined ? c.t : c)); }));
       }))
     ]));
   }
@@ -93,7 +101,15 @@
   function kvList(pairs) {
     var shown = pairs.filter(function (p) { return !missing(p[1]); });
     if (!shown.length) return null;
-    return el("dl", { class: "kv" }, shown.map(function (p) { return [el("dt", { text: p[0] }), el("dd", { text: String(p[1]) })]; }));
+    return el("dl", { class: "an-kv" }, shown.map(function (p) { return [el("dt", { text: p[0] }), el("dd", { text: String(p[1]) })]; }));
+  }
+
+  // A file docket or spec sheet: a name, an optional tag and label/value facts.
+  function sheet(name, tag, facts, test) {
+    return el("article", { class: "ocard", "data-test": test }, [
+      el("div", { class: "ocard-h" }, [el("h4", { class: "ocard-name", text: name }), tag ? el("span", { class: "an-tag", text: tag }) : null]),
+      facts.length ? el("dl", {}, facts.map(function (f) { return el("div", {}, [el("dt", { text: f[0] }), el("dd", { text: String(f[1]) })]); })) : hint("No values stored.")
+    ]);
   }
 
   var productsPromise = null;
@@ -111,16 +127,23 @@
     return sel;
   }
 
-  function field(label, input, hint) {
-    return el("div", { class: "fld" }, [el("label", { for: input.id, text: label }), input, hint ? el("span", { class: "hint", text: hint }) : null]);
+  function field(label, input, note) {
+    return el("div", { class: "fld" }, [el("label", { for: input.id, text: label }), input, note ? el("span", { class: "hint", text: note }) : null]);
   }
 
-  // Runs `fill(body)` (async, returns nodes or throws a message) inside a section with loading and retry states.
+  // A labelled kit select (sections 2 and 4).
+  function kfield(label, input, note) {
+    return el("div", { class: "an-field" }, [el("label", { for: input.id, text: label }), input, note ? hint(note) : null]);
+  }
+
+  // Runs `work()` (async, returns nodes or throws a message) inside a section with loading and retry states.
   function loadInto(body, loadingText, work) {
     var run = function () {
-      Shelf.replace(body, Shelf.renderState({ loading: loadingText }));
-      work().then(function (nodes) { if (nodes !== undefined) Shelf.replace(body, nodes); }, function (err) {
-        Shelf.replace(body, Shelf.renderState({ error: (err && err.message) || true }, run));
+      mark(body, "loading");
+      Shelf.replace(body, loading(loadingText));
+      work().then(function (nodes) { if (nodes !== undefined) Shelf.replace(body, nodes); markContent(body); }, function (err) {
+        mark(body, "error");
+        Shelf.replace(body, failed(err && err.message, run));
       });
     };
     run();
@@ -132,34 +155,34 @@
 
   function lineage(body) {
     loadInto(body, "Loading the data lineage...", function () {
-      return ShelfApi.getLineage().then(function (r) {
-        var d = need(r), out = [];
-        var ds = arr(d.datasets);
-        out.push(card("The two datasets", ds.length ? el("div", { class: "dgrid" }, ds.map(function (s) {
-          return el("div", { class: "dcard", "data-test": "dataset-card" }, [
-            el("h3", { text: txt(s.name) }),
-            el("span", { class: "badge", text: txt(s.role) }),
-            el("p", { class: "num dnum", text: num(s.rows_raw) }),
-            el("p", { class: "note", text: "raw rows" }),
-            el("p", { class: "note", text: shortDate(s.date_min) + " to " + shortDate(s.date_max) })
-          ]);
-        })) : empty("No dataset records are stored."), d, "datasets"));
-
-        var fun = arr(d.funnel);
-        out.push(card("Cleaning funnel: rows remaining after each step", fun.length
-          ? barList(fun.map(function (f) { return { label: txt(f.step), value: f.rows_remaining, text: num(f.rows_remaining), opts: { sub: f.note || null } }; }), function (t) { return num(t); })
-          : empty("No cleaning steps are stored."), d, "funnel"));
-
-        out.push(card("Train, validation and test weeks", timeline(d.split), d, "split"));
-
-        var o = d.overlap_check;
-        out.push(card("Overlap check", o ? el("div", {}, [
-          el("p", { class: "plain" }, [el("span", { class: "badge " + (o.ok ? "ok-b" : "bad-b"), text: o.ok ? "Passed" : "Overlap found" }),
-            " " + (o.ok ? "No week appears in both the prior-year data and the demand weeks, so a feature never reads the target year." : "Some weeks appear in both the prior-year data and the demand weeks.")]),
-          kvList([["Shared weeks", num(o.shared_weeks)], ["Prior-year weeks", num(o.prior_year_weeks)], ["Demand weeks", num(o.demand_weeks)],
-            ["Raw files overlap", missing(o.raw_overlap_days) ? null : num(o.raw_overlap_days) + " days" + (o.raw_overlap_from ? " (" + shortDate(o.raw_overlap_from) + " to " + shortDate(o.raw_overlap_to) + ")" : "")]])
-        ]) : empty("No overlap check result is stored."), d, "overlap_check"));
-        return out;
+      return Promise.all([ShelfApi.getLineage(), products()]).then(function (res) {
+        var d = need(res[0]), plist = res[1].ok ? arr(res[1].data) : [];
+        var ds = arr(d.datasets), fun = arr(d.funnel), split = d.split || {}, o = d.overlap_check;
+        var main = ds.filter(function (s) { return s.role === "primary"; })[0] || ds[0] || {}, first = fun[0], last = fun[fun.length - 1];
+        var takeaway = first && last ? num(first.rows_remaining) + " rows at \"" + first.step + "\" become " + num(last.rows_remaining) + " after \"" + last.step + "\"" + (o ? "; the overlap check " + (o.ok ? "passed." : "found shared weeks.") : ".") : "No cleaning steps are stored.";
+        return [
+          band(1, "Data and lineage", takeaway, [
+            { label: "Raw rows", value: main.rows_raw, note: main.name, accent: true },
+            { label: "Modelling rows", value: last && last.rows_remaining, note: last && last.step },
+            { label: "Products", value: plist.length || null, note: "in the product list" },
+            { label: "Weeks", value: split.n_weeks, note: missing(split.first_week) ? null : shortDate(split.first_week) + " to " + shortDate(split.last_week) }
+          ]),
+          kcard("A1-01", "The two datasets", d, "datasets", ds.length ? el("div", { class: "an-sheets" }, ds.map(function (s) {
+            return sheet(txt(s.name), txt(s.role), [["Raw rows", num(s.rows_raw)], ["Period", shortDate(s.date_min) + " to " + shortDate(s.date_max)]], "dataset-card");
+          })) : empty("No dataset records are stored.")),
+          kcard("A1-02", "Cleaning funnel", d, "funnel", fun.length
+            ? [headline("Rows remaining after each of the " + fun.length + " cleaning steps."), P.funnel(fun.map(function (f) { return { label: txt(f.step), sub: f.note || null, value: f.rows_remaining }; }))]
+            : empty("No cleaning steps are stored.")),
+          kcard("A1-03", "Train, validation and test weeks", d, "split", timeline(d.split)),
+          kcard("A1-04", "Overlap check", d, "overlap_check", o ? [
+            el("div", { class: "an-check" }, [
+              el("span", { class: "stamp " + (o.ok ? "pass" : "fail"), "data-test": "overlap-stamp" }, [Shelf.icon(o.ok ? "check" : "x"), o.ok ? "Passed" : "Overlap found"]),
+              headline(o.ok ? "No week appears in both the prior-year data and the demand weeks, so a feature never reads the target year." : "Some weeks appear in both the prior-year data and the demand weeks.")
+            ]),
+            kvList([["Shared weeks", num(o.shared_weeks)], ["Prior-year weeks", num(o.prior_year_weeks)], ["Demand weeks", num(o.demand_weeks)],
+              ["Raw files overlap", missing(o.raw_overlap_days) ? null : num(o.raw_overlap_days) + " days" + (o.raw_overlap_from ? " (" + shortDate(o.raw_overlap_from) + " to " + shortDate(o.raw_overlap_to) + ")" : "")]])
+          ] : empty("No overlap check result is stored."))
+        ];
       });
     });
   }
@@ -168,51 +191,35 @@
     var parts = ["train", "val", "test"].filter(function (k) { return split && split[k] && Number(split[k].n_weeks) > 0; });
     if (!parts.length) return empty("The week split is not stored yet.");
     var names = { train: "Train", val: "Validation", test: "Test" };
-    return el("div", {}, [
-      split.rule ? el("p", { class: "note", text: "Rule: " + split.rule }) : null,
-      el("ol", { class: "tl" }, parts.map(function (k) {
+    return [
+      headline("In date order: " + parts.map(function (k) { return num(split[k].n_weeks) + " " + names[k].toLowerCase() + " weeks"; }).join(", ") + "."),
+      el("ol", { class: "weeks" }, parts.map(function (k) {
         var p = split[k];
-        return el("li", { class: "tl-seg tl-" + k, "data-test": "tl-seg", "data-kind": k, style: "flex-grow:" + Number(p.n_weeks) }, [
+        return el("li", { class: "seg-" + k, "data-test": "tl-seg", "data-kind": k, style: "flex-grow:" + Number(p.n_weeks) }, [
           el("strong", { text: names[k] }),
           el("span", { text: num(p.n_weeks) + " weeks" }),
           el("small", { text: shortDate(p.first_week) + " to " + shortDate(p.last_week) })
         ]);
       })),
-      arr(split.closed_weeks).length ? el("p", { class: "note", text: "Closed weeks (shop shut, no sales): " + split.closed_weeks.map(shortDate).join(", ") }) : null
-    ]);
+      split.rule ? hint("Rule: " + split.rule) : null,
+      arr(split.closed_weeks).length ? hint("Closed weeks (shop shut, no sales): " + split.closed_weeks.map(shortDate).join(", ")) : null
+    ];
   }
 
   /* ---------- 2. features ---------- */
 
-  // Written from src/explain.py (generate_feature_importance_csv -> compute_feature_importance), the script that stores these rows.
-  var IMPORTANCE_METHOD = "How to read this: a Ridge regression was refitted on the training weeks, using the 15 core features rather than the served feature list, " +
-    "and blended 80/20 with the 4-week moving average, the same weighting the served ensemble uses. Each bar is that feature's share of the average absolute " +
-    "contribution to the forecast over the held-out test weeks (coefficient times the standardised value, scaled by the blend weights). The bars add up to 100% and share one scale, printed under the chart.";
-
   var MEANINGFUL_PTS = 0.10;   // a WAPE change smaller than this many percentage points is "no meaningful change"
 
-  // A group keeps the same colour on every page section: base, g1..g4 are fixed, anything else follows.
   var GROUP_ORDER = ["base", "g1", "g2", "g3", "g4"];
-  function groupColors(list) {
-    var order = [], map = {};
-    list.forEach(function (g) { if (order.indexOf(g) < 0) order.push(g); });
-    order.sort(function (a, b) { var x = GROUP_ORDER.indexOf(a), y = GROUP_ORDER.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || (a < b ? -1 : 1); });
-    order.forEach(function (g) {
-      var i = GROUP_ORDER.indexOf(g);
-      map[g] = "var(--g" + (((i < 0 ? GROUP_ORDER.length + order.indexOf(g) : i)) % 6 + 1) + ")";
-    });
-    return { order: order, map: map };
-  }
+  function groupColour(g) { return GROUP_ORDER.indexOf(g) < 0 ? "var(--bar)" : "var(--c-" + g + ")"; }
   // Display labels (js/labels.js) are a view layer: the internal name stays as a tooltip and small grey text.
-  var LB = window.ShelfLabels || { feature: function () { return null; }, groupMeaning: function () { return null; }, groupShort: function () { return null; }, setName: function () { return null; }, group: function () { return null; }, featureNode: function (n) { return document.createTextNode(n); } };
+  var LB = window.ShelfLabels;
   function groupText(g) { return LB.groupMeaning(g) || String(g); }
   // Colour chip plus a short group name; the full meaning and the internal code are in the tooltip.
   function groupTag(g) {
     var name = missing(g) ? "n/a" : String(g), meaning = LB.groupMeaning(name), short = LB.groupShort(name) || meaning || name;
-    return el("span", { class: "gtag", "data-test": "group-tag", title: meaning ? meaning + " [" + name + "]" : name }, [el("i", { class: "sw-box", "data-test": "group-swatch", style: "background:" + groupColors([name]).map[name] }), short]);
+    return el("span", { class: "gtag", "data-test": "group-tag", title: meaning ? meaning + " [" + name + "]" : name }, [el("i", { class: "sw-box", "data-test": "group-swatch", style: "background:" + groupColour(name) }), short]);
   }
-  // "base+g3" -> "Recent sales and product history + Same period last year"
-  function comboText(name) { return String(name).split("+").map(function (p) { return LB.groupMeaning(p.trim()) || p.trim(); }).join(" + "); }
 
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
@@ -230,11 +237,13 @@
   function features(body) {
     loadInto(body, "Loading the feature analysis...", function () {
       return Promise.all([ShelfApi.getFeatureAnalysis(), ShelfApi.getModelInfo(), servedFeatures()]).then(function (res) {
-        var d = need(res[0]), info = res[1].ok ? res[1].data : null, servedList = res[2], out = [];
+        var d = need(res[0]), info = res[1].ok ? res[1].data : null, servedList = res[2];
         var served = servedList ? servedList.map(function (f) { return f.name; }) : null;
         var servedGroups = info && Array.isArray(info.feature_groups) ? info.feature_groups : null;
         var imp = byKey(d.importance, "gain_importance");
-        var gc = groupColors(imp.map(function (i) { return i.group || "base"; }).concat(arr(d.groups).map(function (g) { return g.group; })));
+        var offRows = served ? imp.filter(function (i) { return served.indexOf(i.feature) < 0; }) : [];
+        function total(list) { return list.reduce(function (t, i) { return t + (Number(i.gain_importance) || 0); }, 0); }
+        var offShare = total(imp) > 0 ? total(offRows) / total(imp) : 0;
 
         // Chip counts come from the served feature list (feature_list.json, via explain) when it is available;
         // the importance file only covers the features it happened to score, so it is the fallback.
@@ -244,50 +253,79 @@
           servedList.forEach(function (f) { counts[f.group] = (counts[f.group] || 0) + 1; });
           chipGroups = Object.keys(counts).map(function (g) { return { group: g, count: counts[g] }; });
           arr(d.groups).forEach(function (g) { if (!(g.group in counts)) chipGroups.push({ group: g.group, count: 0 }); });
-          chipGroups.sort(function (a, b) { var x = GROUP_ORDER.indexOf(a.group), y = GROUP_ORDER.indexOf(b.group); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+          chipGroups.sort(function (a, b) { return GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group); });
         }
-        chipGroups.forEach(function (c) { if (!gc.map[c.group]) gc.map[c.group] = groupColors([c.group]).map[c.group]; });
-        out.push(card("Feature groups", chipGroups.length ? el("div", {}, [
-          el("ul", { class: "chips" }, chipGroups.map(function (g) {
-            var used = servedGroups ? servedGroups.indexOf(g.group) >= 0 : null;
-            return el("li", { class: "chip", "data-test": "group-chip", style: "--c:" + gc.map[g.group], title: g.group }, [el("strong", { text: groupText(g.group) }), el("small", { class: "lbl-id", text: g.group }), el("small", { text: plural(g.count, "feature", "features") + (servedList ? " in the served set" : "") }),
-              used === null ? null : el("small", { class: used ? "tagok" : "", text: used ? "used by the served model" : "not used by the served model" })]);
-          })),
-          servedGroups ? el("p", { class: "note", text: "The served model (" + txt(info.model_name) + ") uses these groups: " + servedGroups.map(function (g) { return groupText(g) + " (" + g + ")"; }).join(", ") + "." }) : null
-        ]) : empty("No feature groups are stored."), d, "groups"));
+        var takeaway = !imp.length ? "No feature importance is stored."
+          : !served ? "The served feature list is not available, so the stored importance chart cannot be compared with it."
+          : offRows.length ? pct(offShare, 1) + " of the importance in the stored chart belongs to features the served model does not use."
+          : "Every feature in the stored importance chart is in the served set.";
 
-        var inSet = served ? function (f) { return served.indexOf(f) >= 0; } : null;
-        var outside = inSet ? imp.filter(function (i) { return !inSet(i.feature); }).map(function (i) { return i.feature; }) : [];
-        var noRow = served ? served.filter(function (f) { return !imp.some(function (i) { return i.feature === f; }); }) : [];
-        var totalImp = imp.reduce(function (t, i) { return t + (Number(i.gain_importance) || 0); }, 0);
-        var offRows = inSet ? imp.filter(function (i) { return !inSet(i.feature); }) : [];
-        var offShare = totalImp > 0 ? offRows.reduce(function (t, i) { return t + (Number(i.gain_importance) || 0); }, 0) / totalImp : 0;
-        function featText(f) { var l = LB.feature(f); return l ? l + " (" + f + ")" : f; }
-        var mergedBanner = null;
-        if (served) {
-          var bits = [];
-          if (outside.length) bits.push(plural(outside.length, "of the " + imp.length + " rows here uses a feature", "of the " + imp.length + " rows here use features") + " that the served model does not use: " + outside.map(featText).join(", ") + ". Together they carry " + pct(offShare, 1) + " of the total importance shown, so this chart describes a stored run, not the served model.");
-          if (noRow.length) bits.push(plural(noRow.length, "served feature has", "served features have") + " no importance row: " + noRow.map(featText).join(", ") + ".");
-          mergedBanner = bits.length ? el("p", { class: "notes alert", "data-test": "banner", "data-tone": "alert", text: bits.join(" ") }) : el("p", { class: "note", text: "All " + imp.length + " importance rows are in the served feature set (" + served.length + " features)." });
-        }
-        out.push(card("Feature importance (stored run)", imp.length ? el("div", { class: "imp" }, [
-          mergedBanner,
-          el("p", { class: "note", text: IMPORTANCE_METHOD }),
-          barList(imp.map(function (i) {
-            var g = i.group || "base", off = inSet && !inSet(i.feature), label = LB.feature(i.feature);
-            return { label: el("span", { title: groupText(g) }, [
-                el("span", { class: "imp-name" }, [label || i.feature, off ? el("span", { class: "badge amber", "data-test": "tag-outside", text: "not in served set" }) : null]),
-                label ? el("small", { class: "lbl-id", text: i.feature }) : null]),
-              value: i.gain_importance, text: pct(i.gain_importance, 1),
-              opts: { color: gc.map[g], title: (label || i.feature) + " [" + i.feature + "] | " + groupText(g) + " (" + g + ")" + (off ? " | not in the served feature set" : "") } };
-          }), function (t) { return pct(t, 0); }),
-          el("p", { class: "legend", "data-test": "legend" }, gc.order.map(function (g) { return el("span", {}, [el("i", { class: "sw-box", style: "background:" + gc.map[g] }), groupText(g)]); }))
-        ]) : empty("No feature importance is stored."), d, "importance"));
-
-        out.push(card("Ablation: does adding a group help?", ablation(arr(d.ablation), servedGroups, info && info.model_name, served), d, "ablation"));
-        return out;
+        return [
+          band(2, "Features", takeaway, [
+            { label: "Served features", value: served && served.length, note: "in the served model", accent: true },
+            { label: "Served groups", value: servedGroups && servedGroups.length, note: servedGroups && servedGroups.map(function (g) { return LB.groupShort(g) || g; }).join(", ") },
+            { label: "Outside the served set", value: served && imp.length ? per(offShare) : null, decimals: 1, unit: "%", note: "of the importance shown" }
+          ]),
+          kcard("A2-01", "Feature groups", d, "groups", chipGroups.length ? [
+            el("ul", { class: "an-totes" }, chipGroups.map(function (g) {
+              var used = servedGroups ? servedGroups.indexOf(g.group) >= 0 : null;
+              return el("li", { "data-test": "group-chip", style: "--c:" + groupColour(g.group), title: g.group }, [el("strong", { text: groupText(g.group) }), el("small", { class: "an-id", text: g.group }), el("span", { text: plural(g.count, "feature", "features") + (servedList ? " in the served set" : "") }),
+                used === null ? null : el("small", { class: used ? "used" : null, text: used ? "used by the served model" : "not used by the served model" })]);
+            })),
+            servedGroups ? hint("The served model (" + txt(info.model_name) + ") uses these groups: " + servedGroups.map(function (g) { return groupText(g) + " (" + g + ")"; }).join(", ") + ".") : null
+          ] : empty("No feature groups are stored.")),
+          kcard("A2-02", "Feature importance (stored run)", d, "importance", imp.length ? importance(imp, served, offRows, offShare) : empty("No feature importance is stored.")),
+          kcard("A2-03", "Ablation: does adding a group help?", d, "ablation", ablation(arr(d.ablation), servedGroups, info && info.model_name, served))
+        ];
       });
     });
+  }
+
+  // The stored importance run: the honesty note, the bars (8 columns) and the reading guide (4).
+  function importance(imp, served, offRows, offShare) {
+    function featText(f) { var l = LB.feature(f); return l ? l + " (" + f + ")" : f; }
+    function groupOf(i) { return i.group || "base"; }
+    var outside = offRows.map(function (i) { return i.feature; });
+    var noRow = served ? served.filter(function (f) { return !imp.some(function (i) { return i.feature === f; }); }) : [];
+    var kind = imp.every(function (i) { return groupOf(i) === "base"; }) ? "core features" : "features";
+    var note;
+    if (!served) note = hint("The served feature list is not available.");
+    else if (outside.length || noRow.length) {
+      var says = [], bits = [];
+      if (outside.length) {
+        says.push("includes " + outside.join(" and ") + ", which " + (outside.length === 1 ? "is" : "are") + " not served");
+        bits.push(plural(outside.length, "of the " + imp.length + " rows here uses a feature", "of the " + imp.length + " rows here use features") + " that the served model does not use: " + outside.map(featText).join(", ") + ". Together they carry " + pct(offShare, 1) + " of the total importance shown, so this chart describes a stored run, not the served model.");
+      }
+      if (noRow.length) {
+        var yoy = noRow.every(function (f) { return /^yoy_/.test(f); });
+        says.push("lacks " + (yoy ? "the " + noRow.length + " yoy features" : plural(noRow.length, "served feature", "served features")) + " (" + noRow.join(", ") + ")");
+        bits.push(plural(noRow.length, "served feature has", "served features have") + " no importance row: " + noRow.map(featText).join(", ") + ".");
+      }
+      note = U.callout({ kind: "caution", text: "Not the served model: this chart is a refit on " + imp.length + " " + kind + " that " + says.join(" and ") + ".", details: el("p", { "data-test": "banner", text: bits.join(" ") }) });
+    } else note = hint("All " + imp.length + " importance rows are in the served feature set (" + served.length + " features).");
+
+    var groups = GROUP_ORDER.filter(function (g) { return imp.some(function (i) { return groupOf(i) === g; }); });
+    var bars = C.hbars({
+      unit: "%", aria: "Share of importance for " + imp.length + " features. Largest: " + featText(imp[0].feature) + ", " + pct(imp[0].gain_importance, 1) + ".",
+      legend: groups.map(function (g) { return { key: g, label: LB.groupShort(g) || g, count: imp.filter(function (i) { return groupOf(i) === g; }).length }; }),
+      rows: imp.map(function (i) {
+        var g = groupOf(i), label = LB.feature(i.feature);
+        return { label: el("span", { title: featText(i.feature) + " | " + groupText(g) + " (" + g + ")", text: label || i.feature }), sub: label ? i.feature : null, value: per(i.gain_importance), text: pct(i.gain_importance, 1), group: g, key: g, notServed: outside.indexOf(i.feature) >= 0 };
+      })
+    });
+    // Method text written from src/explain.py (generate_feature_importance_csv -> compute_feature_importance), the script that stores these rows.
+    var guide = U.guide({
+      shows: "Each feature's share of the average push on the forecast, in one stored run.",
+      read: "Longer bars matter more; colour is the group. Hatched, tagged bars are not served.",
+      watch: "A separate refit, so it is not the served model's own importance.",
+      spec: [
+        ["Model", "A Ridge regression was refitted on the training weeks, then blended 80/20 with the 4-week moving average, the same weighting the served ensemble uses."],
+        ["Features", imp.length + " " + kind + ", not the served feature list."],
+        ["Measure", "Share of the average absolute contribution to the forecast over the held-out test weeks (coefficient times the standardised value, scaled by the blend weights). The bars add up to 100% and share one scale."],
+        ["Source file", "src/explain.py"]
+      ]
+    });
+    return [headline((LB.feature(imp[0].feature) || imp[0].feature) + " carries the largest share, " + pct(imp[0].gain_importance, 1) + "."), note, el("div", { class: "cols c-8-4 an-imp" }, [bars, guide])];
   }
 
   // "base+g3 (raw)" -> {name: "base+g3", mode: "raw"}
@@ -296,8 +334,10 @@
     return m ? { name: m[1], mode: m[2] } : { name: String(label), mode: null };
   }
 
+  // A WAPE change in points, rounded to two decimals, never "-0.00".
+  function round2(v) { return Math.round(v * 100) / 100 || 0; }
   function wapeChange(diffPts) {
-    var r = Math.round(diffPts * 100) / 100;
+    var r = round2(diffPts);
     return (r === 0 ? "0.00" : signed(r, 2)) + " pts";
   }
 
@@ -325,7 +365,7 @@
   function ablation(list, servedGroups, servedModel, served) {
     var rows = list.filter(function (a) { return !missing(a.val_wape); }).map(function (a) {
       var g = splitGroups(a.feature_groups);
-      return { name: g.name, run: txt(a.model_name) + (g.mode ? " (" + g.mode + ")" : ""), model: a.model_name, wape: a.val_wape, bias: a.val_bias, note: a.note };
+      return { name: g.name, run: txt(a.model_name) + (g.mode ? " (" + g.mode + ")" : ""), model: a.model_name, wape: a.val_wape, bias: a.val_bias };
     });
     if (!rows.length) return empty("No ablation results are stored.");
     var runs = [];
@@ -342,44 +382,57 @@
     if (servedName) rows.forEach(function (r) { if (r.name === servedName && r.wape < bestW) { bestW = r.wape; run = r.run; } });
     if (runs.indexOf("ridge (raw)") >= 0) run = "ridge (raw)";
 
-    var area = el("div", {}), sel = el("select", { id: "abl-run", "data-test": "ablation-run" }, runs.map(function (r) { return el("option", { value: r, text: r }); }));
-    sel.value = run;
-    var models = [];
+    var area = el("div", {}), models = [];
     rows.forEach(function (r) { if (models.indexOf(r.model) < 0) models.push(r.model); });
     var servedAblated = servedModel && models.indexOf(servedModel) >= 0;
 
     function draw() {
-      var mine = rows.filter(function (r) { return r.run === sel.value; }), baseRow = mine.filter(function (r) { return r.name === "base"; })[0];
+      var mine = rows.filter(function (r) { return r.run === run; }), baseRow = mine.filter(function (r) { return r.name === "base"; })[0];
       var base = baseRow ? baseRow.wape : null, sorted = mine.slice().sort(function (a, b) { return a.wape - b.wape; });
       var others = mine.filter(function (r) { return r !== baseRow; });
-      var best = others.reduce(function (m, r) { return !m || r.wape < m.wape ? r : m; }, null);
-      var headline;
-      if (base === null) headline = "This run has no plain \"base\" row, so no comparison is shown.";
+      var best = lowestOf(others, "wape"), say;
+      if (base === null) say = "This run has no plain \"base\" row, so no comparison is shown.";
       else {
         var gain = (base - best.wape) * 100, flat = others.filter(function (r) { return Math.abs((r.wape - base) * 100) < MEANINGFUL_PTS; }).map(function (r) { return r.name; });
-        headline = (gain >= MEANINGFUL_PTS ? "Best gain: " + (setLabel(best.name) || best.name) + " lowers validation WAPE by " + fmt(gain, 2) + " pts, from " + pct(base, 2) + " to " + pct(best.wape, 2) + ". " : "No feature set lowers validation WAPE by " + MEANINGFUL_PTS.toFixed(2) + " pts or more. ")
+        say = (gain >= MEANINGFUL_PTS ? "Best gain: " + (setLabel(best.name) || best.name) + " lowers validation WAPE by " + fmt(gain, 2) + " pts, from " + pct(base, 2) + " to " + pct(best.wape, 2) + ". " : "No feature set lowers validation WAPE by " + MEANINGFUL_PTS.toFixed(2) + " pts or more. ")
           + (flat.length ? "No meaningful gain (under " + MEANINGFUL_PTS.toFixed(2) + " pts either way): " + flat.map(function (n) { return setLabel(n) || n; }).join(", ") + "." : "Every other set changed WAPE by " + MEANINGFUL_PTS.toFixed(2) + " pts or more.");
       }
+      var items = sorted.map(function (r) {
+        var diff = base === null ? null : (r.wape - base) * 100, kind = null;
+        if (r === baseRow) kind = "reference";
+        else if (diff !== null) kind = diff <= -MEANINGFUL_PTS ? "yes" : diff >= MEANINGFUL_PTS ? "worse" : "flat";
+        return { r: r, label: setLabel(r.name) || r.name, diff: diff, kind: kind, verdict: { reference: "reference", yes: "yes", worse: "no, worse", flat: "no meaningful change" }[kind] || "n/a",
+          served: servedName && r.name === servedName ? (servedAblated ? "Served model" : "Served groups") : null };
+      });
+      var chart = C.diverging({
+        unit: "pts", valueUnit: "%", heads: ["Feature set", "Val. WAPE", "Gain?"], aria: "Change in validation WAPE against the base set, " + run + " run. " + say,
+        rows: items.map(function (x) {
+          return { label: x.label, sub: [setLabel(x.r.name) ? el("span", { "data-test": "internal-name", text: x.r.name }) : null, " · bias " + signed(x.r.bias, 1) + " units"],
+            delta: x.diff === null ? null : round2(x.diff), value: per(x.r.wape), gain: x.kind, served: x.served };
+        })
+      });
       Shelf.replace(area, [
-        el("p", { class: "plain", text: headline }),
-        el("p", { class: "note", text: "This table is the " + sel.value + " run: " + plural(mine.length, "feature set", "feature sets") + " scored on validation data, each compared with that run's own base row." +
-          (servedModel ? (servedAblated ? "" : " The served model (" + servedModel + ") was not ablated itself, so the \"served groups\" tag marks the row that matches its feature set (" + servedName + ", " + (served ? served.length : "?") + " features) as scored on this run's model.") : "") }),
-        servedName ? el("p", { class: "note", text: WHY_SERVED }) : null,
-        table(["Feature set", "Validation WAPE", "Change vs base", "Bias (units)", "Meaningful gain?"], sorted.map(function (r) {
-          var diff = base === null ? null : (r.wape - base) * 100, verdict;
-          if (r === baseRow) verdict = "reference";
-          else if (diff === null) verdict = "n/a";
-          else if (diff <= -MEANINGFUL_PTS) verdict = "yes";
-          else if (diff >= MEANINGFUL_PTS) verdict = "no, worse";
-          else verdict = "no meaningful change";
-          var tag = servedName && r.name === servedName ? el("span", { class: "badge", text: servedAblated ? "served model" : "served groups" }) : null;
-          return { cls: tag ? "sel" : null, mark: tag ? "served" : null, cells: [{ node: el("span", { title: r.name }, [setLabel(r.name) || r.name, tag ? " " : null, tag, setLabel(r.name) ? el("small", { class: "lbl-id", "data-test": "internal-name", text: r.name }) : null]) }, { t: pct(r.wape, 2), n: 1 }, { t: diff === null ? "n/a" : wapeChange(diff), n: 1 }, { t: signed(r.bias, 1), n: 1 }, { t: verdict, n: 1 }] };
-        }), "abl")
+        headline(say),
+        hint("This is the " + run + " run: " + plural(mine.length, "feature set", "feature sets") + " scored on validation data, each compared with that run's own base row. Bars to the right are better." +
+          (servedModel && !servedAblated ? " The served model (" + servedModel + ") was not ablated itself, so the \"served groups\" flag marks the row that matches its feature set (" + servedName + ", " + (served ? served.length : "?") + " features) as scored on this run's model." : "")),
+        C.asTable(chart, items, [
+          { key: "label", label: "Feature set", type: "name", sort: false, render: function (v, x) { return v + (x.served ? " (" + x.served.toLowerCase() + ")" : ""); } },
+          { key: "wape", label: "Validation WAPE", type: "num", sort: false, format: function (v, x) { return pct(x.r.wape, 2); } },
+          { key: "diff", label: "Change vs base", type: "num", sort: false, format: function (v) { return v === null ? "n/a" : wapeChange(v); } },
+          { key: "bias", label: "Bias (units)", type: "num", sort: false, format: function (v, x) { return signed(x.r.bias, 1); } },
+          { key: "verdict", label: "Meaningful gain?", sort: false }
+        ], { noun: "feature sets" })
       ]);
     }
-    sel.addEventListener("change", draw);
+    var pick = null;
+    if (runs.length > 4) {
+      var sel = el("select", { class: "select", id: "abl-run", "data-test": "ablation-run" }, runs.map(function (r) { return el("option", { value: r, text: r }); }));
+      sel.value = run;
+      sel.addEventListener("change", function () { run = sel.value; draw(); });
+      pick = kfield("Ablation run (model and target mode)", sel, runs.length + " runs are stored; each has its own base row.");
+    } else if (runs.length > 1) pick = U.segmented({ label: "Ablation run", options: runs, value: run, onChange: function (v) { run = v; draw(); } });
     draw();
-    return el("div", {}, [runs.length > 1 ? field("Ablation run (model and target mode)", sel, runs.length + " runs are stored; each has its own base row.") : null, area]);
+    return [pick ? el("div", { class: "an-bar" }, pick) : null, area, servedName ? U.callout({ kind: "fair", text: WHY_SERVED }) : null];
   }
 
   /* ---------- 3. tuning ---------- */
@@ -387,15 +440,22 @@
   function tuning(body) {
     loadInto(body, "Loading the tuning trials...", function () {
       return Promise.all([ShelfApi.getTuning(), ShelfApi.getModelInfo(), ShelfApi.getMetrics()]).then(function (res) {
-        var d = need(res[0]), info = res[1].ok ? res[1].data : null, metrics = res[2].ok ? arr(res[2].data) : [], out = [];
+        var d = need(res[0]), info = res[1].ok ? res[1].data : null, metrics = res[2].ok ? arr(res[2].data) : [];
         var trials = arr(d.trials).filter(function (t) { return !missing(t.mean_val_wape); });
-        out.push(card("Validation WAPE of every trial", trials.length ? el("div", {}, [servedLine(info, metrics), tuneChart(trials), tuneTable(d)]) : empty("No tuning trials are stored."), d, "trials"));
+        var cands = arr(d.candidates), best = lowestOf(cands, "best_mean_val_wape");
         var bp = d.best_params || {}, names = Object.keys(bp);
-        out.push(card("Best parameters", names.length ? el("div", { class: "dgrid" }, names.map(function (c) {
-          var p = bp[c] && typeof bp[c] === "object" ? bp[c] : {};
-          return el("div", { class: "dcard" }, [el("h3", { text: c }), kvList(Object.keys(p).map(function (k) { return [k, p[k]]; })) || el("p", { class: "note", text: "No parameters stored." })]);
-        })) : empty("No best parameters are stored."), d, "best_params"));
-        return out;
+        return [
+          band(3, "Tuning", best ? "The lowest validation WAPE found in tuning is " + pct(best.best_mean_val_wape, 2) + ", by " + best.candidate + "." : "No tuning results are stored.", [
+            { label: "Trials", value: arr(d.trials).length || null },
+            { label: "Candidates", value: cands.length || null },
+            { label: "Best validation WAPE", value: best && per(best.best_mean_val_wape), decimals: 2, unit: "%", note: best && best.candidate, accent: true }
+          ]),
+          kcard("A3-01", "Validation WAPE of every trial", d, "trials", trials.length ? [servedLine(info, metrics), tuneChart(trials, cands)] : empty("No tuning trials are stored.")),
+          kcard("A3-02", "Best parameters", d, "best_params", names.length ? el("div", { class: "an-sheets an-params" }, names.map(function (c) {
+            var p = bp[c] && typeof bp[c] === "object" ? bp[c] : {};
+            return sheet(c, null, Object.keys(p).filter(function (k) { return !missing(p[k]); }).map(function (k) { return [k, p[k]]; }), "param-sheet");
+          })) : empty("No best parameters are stored."))
+        ];
       });
     });
   }
@@ -408,48 +468,23 @@
     var others = val.filter(function (m) { return m.model_name !== name; }).sort(function (a, b) { return a.WAPE - b.WAPE; });
     var lowest = !others.length || mine.WAPE <= others[0].WAPE;
     var parts = info.components && typeof info.components === "object" ? Object.keys(info.components).map(function (k) { return k + " " + pct(info.components[k], 0); }).join(" + ") : null;
-    return el("p", { class: "plain" }, "The served model is " + name + (parts ? " (" + parts + ")" : "") + ". " +
+    return headline("The served model is " + name + (parts ? " (" + parts + ")" : "") + ". " +
       (lowest ? "It has the lowest validation WAPE of the " + val.length + " models compared (" + pct(mine.WAPE, 2) + (others.length ? ", against " + pct(others[0].WAPE, 2) + " for " + others[0].model_name : "") + "), which is how the best model is chosen (FR-M-7)."
         : "Its validation WAPE is " + pct(mine.WAPE, 2) + ", not the lowest of the " + val.length + " models compared (" + others[0].model_name + " has " + pct(others[0].WAPE, 2) + ")."));
   }
 
-  function tuneChart(trials) {
-    var names = [], lo = Infinity, hi = -Infinity;
-    trials.forEach(function (t) { if (names.indexOf(t.candidate) < 0) names.push(t.candidate); lo = Math.min(lo, t.mean_val_wape); hi = Math.max(hi, t.mean_val_wape); });
-    var W = 720, L = 190, R = 40, rowH = 66, T = 14, H = T + names.length * rowH + 34, x = lin(lo, hi === lo ? lo + 0.01 : hi, L + 8, W - R);
-    var g = svg("g", {}), labels = svg("g", {});
-    for (var i = 0; i <= 4; i++) {
-      var v = lo + (hi - lo) * i / 4;
-      g.appendChild(svg("line", { class: "grid", x1: x(v), x2: x(v), y1: T, y2: H - 28 }));
-      g.appendChild(svg("text", { class: "tick", x: x(v), y: H - 10, "text-anchor": "middle", text: pct(v, 1) }));
-    }
-    names.forEach(function (c, row) {
-      var cy = T + row * rowH + rowH / 2 + 8;
-      g.appendChild(svg("text", { class: "tick lab", x: L - 10, y: cy + 4, "text-anchor": "end", text: c }));
-      g.appendChild(svg("line", { class: "grid", x1: L, x2: W - R, y1: cy, y2: cy }));
-      var mine = trials.filter(function (t) { return t.candidate === c; });
-      mine.filter(function (t) { return !t.is_best; }).forEach(function (t) {
-        g.appendChild(svg("circle", { class: "dot", cx: x(t.mean_val_wape), cy: cy + ((t.trial_no % 3) - 1) * 8, r: 3.5 }, [svg("title", { text: "Trial " + t.trial_no + ": " + pct(t.mean_val_wape, 2) })]));
-      });
-      // Best markers are drawn last, in one style, and their labels sit above the strip clear of the other rows.
-      mine.filter(function (t) { return t.is_best; }).forEach(function (t) {
-        var bx = x(t.mean_val_wape);
-        g.appendChild(svg("circle", { class: "dot best", "data-test": "best-trial", cx: bx, cy: cy, r: 7 }, [svg("title", { text: "Best trial " + t.trial_no + ": " + pct(t.mean_val_wape, 2) })]));
-        labels.appendChild(svg("text", { class: "tick bestlab", x: bx, y: cy - 20, "text-anchor": bx > W - 130 ? "end" : bx < L + 90 ? "start" : "middle", text: "Best trial #" + t.trial_no + ": " + pct(t.mean_val_wape, 2) }));
-      });
+  function tuneChart(trials, cands) {
+    var chart = C.beeswarm({
+      unit: "%", decimals: 2, lane: 190, aria: "Validation WAPE of each tuning trial, one row per candidate. Lower is better. Show as table lists the best value for each candidate.",
+      rows: trials.map(function (t) {
+        return { group: t.candidate, value: per(t.mean_val_wape), best: t.is_best, label: "Trial " + t.trial_no + ": " + pct(t.mean_val_wape, 2), flag: "Best trial #" + t.trial_no + ": " + pct(t.mean_val_wape, 2) };
+      })
     });
-    g.appendChild(labels);
-    return el("figure", { class: "chartbox" }, [
-      svg("svg", { class: "chart tall", "data-test": "chart", "data-chart": "tuning", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Validation WAPE of each tuning trial, one row per candidate. Lower is better. The table below lists the best value for each candidate." }, [g]),
-      el("figcaption", { class: "legend" }, [el("span", {}, [el("i", { class: "sw-dot" }), "trial"]), el("span", {}, [el("i", { class: "sw-dot big" }), "best trial"]),
-        el("span", { text: "Lower WAPE is better. The axis starts at " + pct(lo, 2) + ", the lowest value shown, not at zero." })])
-    ]);
-  }
-
-  function tuneTable(d) {
-    var c = arr(d.candidates);
-    if (!c.length) return null;
-    return table(["Candidate", "Trials", "Best validation WAPE"], c.map(function (x) { return { cells: [x.candidate, { t: num(x.n_trials), n: 1 }, { t: pct(x.best_mean_val_wape, 2), n: 1 }] }; }), "rnum");
+    return [hint("Each dot is one trial; the yellow dot is that candidate's best. Lower WAPE is better."), cands.length ? C.asTable(chart, cands, [
+      { key: "candidate", label: "Candidate", type: "name" },
+      { key: "n_trials", label: "Trials", type: "num" },
+      { key: "best_mean_val_wape", label: "Best validation WAPE", type: "num", format: function (v) { return pct(v, 2); } }
+    ], { noun: "candidates" }) : chart];
   }
 
   /* ---------- 4. evaluation ---------- */
@@ -458,16 +493,24 @@
   var TIED_PTS = 0.5;      // served model and best baseline closer than this many WAPE points are "effectively tied"
 
   function isBaseline(name) { return /^(naive|moving_avg)/.test(String(name)); }
-
-  // "n=272, bias +3.6 units" plus a "small sample" tag when n is under 30.
-  function errSub(r, showN) {
-    var small = !missing(r.n) && Number(r.n) < SMALL_SAMPLE;
-    return el("small", {}, [(showN ? "n=" + num(r.n) + ", " : "") + "bias " + signed(r.bias, 1) + " units", small ? " " : null, small ? el("span", { class: "badge small", text: "small sample" }) : null]);
+  function isSmall(r) { return !missing(r.n) && Number(r.n) < SMALL_SAMPLE; }
+  // The rows of one split, lowest WAPE first, with the served model's row and the best other baseline.
+  function ranked(metrics, split, served) {
+    var rows = metrics.filter(function (m) { return !split || m.split === split; }).sort(function (a, b) { return a.WAPE - b.WAPE; });
+    return {
+      rows: rows, served: rows.filter(function (m) { return m.model_name === served; })[0],
+      base: rows.filter(function (m) { return isBaseline(m.model_name) && m.model_name !== served; })[0]
+    };
   }
 
-  function errorBars(rows, firstHead, top) {
-    if (!rows.length) return empty("Nothing is stored for this breakdown.");
-    return barList(rows.map(function (r) { return { label: el("span", {}, [txt(r.key), errSub(r, true)]), value: r.WAPE, text: pct(r.WAPE, 1), opts: { title: firstHead + " " + r.key } }; }), function (t) { return pct(t, 0); }, top);
+  // One sentence, from the metrics rows only: is the served model clearly ahead of the best simple baseline?
+  function tieText(r, splitName) {
+    var s = r.served, b = r.base;
+    if (!s || !b || missing(s.WAPE) || missing(b.WAPE)) return null;
+    var diff = (s.WAPE - b.WAPE) * 100, abs = Math.abs(diff);
+    var lead = "On " + splitName + " data the served model (" + s.model_name + ", " + pct(s.WAPE, 1) + " WAPE) and the best baseline (" + b.model_name + ", " + pct(b.WAPE, 1) + ") differ by " + fmt(abs, 2) + " pts WAPE";
+    return abs < TIED_PTS ? lead + ": effectively tied (under " + TIED_PTS.toFixed(1) + " pts)."
+      : lead + "; the served model is " + (diff < 0 ? "better" : "worse") + ".";
   }
 
   function evaluation(body) {
@@ -484,88 +527,133 @@
         var split = splits.indexOf("test") >= 0 ? "test" : splits[0];
         var models = [];
         arr(d.by_week).concat(arr(d.by_segment), arr(d.by_pattern), metrics).forEach(function (r) { if (r.model_name && models.indexOf(r.model_name) < 0) models.push(r.model_name); });
-        var model = served && models.indexOf(served) >= 0 ? served : (bestModel(metrics, split) || models[0]);
+        var fallback = lowestOf(ranked(metrics, split).rows, "WAPE");
+        var model = served && models.indexOf(served) >= 0 ? served : (fallback ? fallback.model_name : models[0]);
 
-        var sw = el("div", { class: "tabs", role: "group", "aria-label": "Data split" });
-        var modelSel = el("select", { id: "eval-model", "data-test": "eval-model" }, models.map(function (m) { return el("option", { value: m, text: m }); }));
-        if (model) modelSel.value = model;
-        var area = el("div", {});
-        function draw() {
-          sw.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.split === split ? "true" : "false"); });
-          Shelf.replace(area, evalCards(d, metrics, metricsData, split, model, served));
-        }
-        splits.forEach(function (s) {
-          sw.appendChild(el("button", { type: "button", class: "tab", "data-test": "split-tab", "aria-pressed": "false", dataset: { split: s }, text: s === "val" ? "Validation" : s === "test" ? "Test" : s,
-            on: { click: function () { split = s; draw(); } } }));
+        var area = el("div", { class: "stack" });
+        function draw() { Shelf.replace(area, evalCards(d, metrics, metricsData, split, model, served)); }
+        var sw = U.segmented({
+          label: "Data split", value: split, onChange: function (s) { split = s; draw(); },
+          options: splits.map(function (s) { return { value: s, label: s === "val" ? "Validation" : s === "test" ? "Test" : s }; })
         });
+        var modelSel = el("select", { class: "select", id: "eval-model", "data-test": "eval-model" }, models.map(function (m) { return el("option", { value: m, text: m }); }));
+        if (model) modelSel.value = model;
         modelSel.addEventListener("change", function () { model = modelSel.value; draw(); });
         draw();
-        return [el("div", { class: "panel evbar" }, [el("div", {}, [el("p", { class: "label", text: "Data split" }), sw]), models.length ? field("Model for the breakdowns", modelSel) : null]), area];
+
+        // The band always speaks about the test weeks (the held-out result); the cards follow the split picked.
+        var test = ranked(metrics, "test", served), s = test.served, b = test.base;
+        var gap = s && b ? Math.abs(s.WAPE - b.WAPE) * 100 : null;
+        var cover = arr(d.coverage).filter(function (c) { return c.split === "test"; })[0];
+        return [
+          band(4, "Evaluation", tieText(test, "test") || "No test comparison with a simple baseline is stored.", [
+            { label: "Served test WAPE", value: s && per(s.WAPE), decimals: 1, unit: "%", note: s && s.model_name, accent: true },
+            { label: "Best baseline", value: b && per(b.WAPE), decimals: 1, unit: "%", note: b && b.model_name },
+            { label: "Gap", value: gap, decimals: 2, unit: "pts", note: gap === null ? null : gap < TIED_PTS ? "tied" : s.WAPE < b.WAPE ? "served is better" : "served is worse" },
+            { label: "Test coverage", value: cover && per(cover.coverage), decimals: 1, unit: "%", note: "of weeks inside the range" }
+          ]),
+          el("div", { class: "an-bar" }, [el("div", { class: "an-field" }, [el("span", { class: "micro", text: "Data split" }), sw]), models.length ? kfield("Model for the breakdowns", modelSel) : null]),
+          area
+        ];
       });
     });
   }
 
-  function bestModel(metrics, split) {
-    var rows = metrics.filter(function (m) { return m.split === split && !missing(m.WAPE); });
-    if (!rows.length) return null;
-    return rows.reduce(function (a, b) { return b.WAPE < a.WAPE ? b : a; }).model_name;
-  }
-
-  // One sentence, from the metrics rows only: is the served model clearly ahead of the best simple baseline?
-  function tieHeadline(rows, served, splitName) {
-    var s = rows.filter(function (m) { return m.model_name === served; })[0];
-    var b = rows.filter(function (m) { return isBaseline(m.model_name) && m.model_name !== served; })[0];   // rows are sorted by WAPE
-    if (!s || !b || missing(s.WAPE) || missing(b.WAPE)) return null;
-    var diff = (s.WAPE - b.WAPE) * 100, abs = Math.abs(diff);
-    var lead = "On " + splitName + " data the served model (" + s.model_name + ", " + pct(s.WAPE, 1) + " WAPE) and the best baseline (" + b.model_name + ", " + pct(b.WAPE, 1) + ") differ by " + fmt(abs, 2) + " pts WAPE";
-    return el("p", { class: "plain" }, abs < TIED_PTS ? lead + ": effectively tied (under " + TIED_PTS.toFixed(1) + " pts)."
-      : lead + "; the served model is " + (diff < 0 ? "better" : "worse") + ".");
-  }
-
   function evalCards(d, metrics, metricsData, split, model, served) {
-    var out = [], splitName = split === "val" ? "validation" : split || "";
-    var rows = metrics.filter(function (m) { return !split || m.split === split; }).sort(function (a, b) { return a.WAPE - b.WAPE; });
-    var baseRow = rows.filter(function (m) { return isBaseline(m.model_name) && m.model_name !== served; })[0];
-    out.push(card("Metrics (" + splitName + ")", rows.length ? el("div", {}, [
-      served ? tieHeadline(rows, served, splitName) : null,
-      el("p", { class: "note", text: "WAPE is the total error as a share of total sales; lower is better. Bias is the average error in units: positive means the forecast is too high, negative too low." }),
-      served || baseRow ? el("p", { class: "legend", "data-test": "legend" }, [el("span", {}, [el("i", { class: "sw-box sel-sw" }), "served model"]), baseRow ? el("span", {}, [el("i", { class: "sw-box base-sw" }), "best baseline"]) : null]) : null,
-      table(["Model", "MAE", "RMSE", "WAPE", "Bias (units)"], rows.map(function (m) {
-        var isServed = m.model_name === served, isBase = baseRow && m.model_name === baseRow.model_name;
-        return { cls: isServed ? "sel" : isBase ? "base-row" : null, mark: isServed ? "served" : isBase ? "baseline" : null, cells: [{ node: el("span", {}, [m.model_name, isServed ? " " : null, isServed ? el("span", { class: "badge", text: "served model" }) : null, isBase ? " " : null, isBase ? el("span", { class: "badge", text: "best baseline" }) : null]), l: 1 },
-          { t: num(m.MAE, 1), n: 1 }, { t: num(m.RMSE, 1), n: 1 }, { t: pct(m.WAPE, 1), n: 1 }, { t: signed(m.bias, 1), n: 1 }] };
-      }), "", "metrics-table")]) : empty("No metrics are stored for this split."), metricsData, "metrics"));
+    var splitName = split === "val" ? "validation" : split || "", r = ranked(metrics, split, served), rows = r.rows, base = r.base;
+    function role(m) { return m.model_name === served ? "served" : base && m.model_name === base.model_name ? "baseline" : null; }
+    var tie = served ? tieText(r, splitName) : null;
+    var board = kcard("A4-01", "Scoreboard (" + splitName + ")", metricsData, "metrics", rows.length ? [
+      tie ? headline(tie) : null,
+      C.lollipop({ unit: "%", lane: 190, aria: "WAPE by model on " + splitName + " data, lowest first. " + (tie || ""), rows: rows.map(function (m) { return { label: m.model_name, value: per(m.WAPE), role: role(m) }; }) }),
+      served || base ? el("p", { class: "legend", "data-test": "legend" }, [el("span", {}, [el("i", { class: "an-key served" }), "served model"]), base ? el("span", {}, [el("i", { class: "an-key base" }), "best baseline"]) : null]) : null
+    ] : empty("No metrics are stored for this split."));
+
+    // MAE, RMSE and WAPE are better when smaller, so their lowest is marked. Bias is signed, so it has no "lowest".
+    function measure(key, label, format) {
+      var low = lowestOf(rows, key);
+      return { key: key, label: label, type: "num", render: function (v) { return [format(v), low && v === low[key] ? el("span", { class: "an-low", "data-test": "lowest", text: "lowest" }) : null]; } };
+    }
+    var ledger = kcard("A4-02", "Metrics (" + splitName + ")", metricsData, "metrics", rows.length ? [
+      el("div", { class: "an-metrics", "data-test": "metrics-table" }, U.ledger({
+        rows: rows, rowKey: "model_name", sortKey: "WAPE", sortDir: "asc", countLabel: "models", caption: "Metrics by model, " + splitName + " data.",
+        rowAttrs: function (m) { return { "data-mark": role(m) }; },
+        columns: [
+          { key: "model_name", label: "Model", type: "name", render: function (v, m) { return [v, role(m) === "served" ? [" ", U.flag("served model")] : null, role(m) === "baseline" ? [" ", el("span", { class: "an-tag", text: "best baseline" })] : null]; } },
+          measure("MAE", "MAE", function (v) { return num(v, 1); }),
+          measure("RMSE", "RMSE", function (v) { return num(v, 1); }),
+          measure("WAPE", "WAPE", function (v) { return pct(v, 1); }),
+          { key: "bias", label: "Bias (units)", type: "num", format: function (v) { return signed(v, 1); } }
+        ]
+      })),
+      hint("WAPE is the total error as a share of total sales; lower is better. Bias is the average error in units: positive means the forecast is too high, negative too low.")
+    ] : empty("No metrics are stored for this split."));
 
     // Every WAPE bar in this section (weeks, volume, ABC, pattern) shares one scale.
-    var weeks = arr(d.by_week).filter(function (w) { return !model || w.model_name === model; }).sort(function (a, b) { return a.key < b.key ? -1 : 1; });
-    var seg = arr(d.by_segment).filter(function (r) { return !model || r.model_name === model; });
-    var pat = arr(d.by_pattern).filter(function (r) { return !model || r.model_name === model; });
-    var top = Shelf.roundMax(weeks.concat(seg, pat).reduce(function (m, r) { return Math.max(m, Number(r.WAPE) || 0); }, 0));
+    function mine(x) { return !model || x.model_name === model; }
+    var weeks = arr(d.by_week).filter(mine).sort(function (a, b) { return a.key < b.key ? -1 : 1; });
+    var seg = arr(d.by_segment).filter(mine), pat = arr(d.by_pattern).filter(mine);
+    var top = Shelf.roundMax(weeks.concat(seg, pat).reduce(function (m, x) { return Math.max(m, per(x.WAPE) || 0); }, 0));
 
-    out.push(card("WAPE for each test week", weeks.length ? barList(weeks.map(function (w) {
-      return { label: el("span", {}, [shortDate(w.key), errSub(w, false)]), value: w.WAPE, text: pct(w.WAPE, 1) };
-    }), function (t) { return pct(t, 0); }, top) : empty("No per-week errors are stored for this model."), d, "by_week"));
+    var weekCard = kcard("A4-03", "WAPE for each test week", d, "by_week", weeks.length ? weekColumns(weeks, top, model) : empty("No per-week errors are stored for this model."));
 
-    out.push(card("Error by sales volume", el("div", { class: "two" }, [
-      el("div", {}, [el("h3", { text: "Volume segment" }), errorBars(seg.filter(function (r) { return r.level === "segment"; }), "segment", top)]),
-      el("div", {}, [el("h3", { text: "ABC class" }), el("p", { class: "note", text: "A = the products that make the first 80% of revenue, B = the next 15%, C = the last 5%." }), errorBars(seg.filter(function (r) { return r.level === "abc_class"; }), "ABC class", top)])
-    ]), d, "by_segment"));
-
-    out.push(card("Error by demand pattern", errorBars(pat, "pattern", top), d, "by_pattern"));
+    var segCard = kcard("A4-04", "Error by sales volume, ABC class and demand pattern", d, "by_segment", seg.length || pat.length ? [
+      headline("WAPE of " + txt(model) + " by group of rows, all on one scale."),
+      el("div", { class: "cols c-4-4-4 an-multi" }, [
+        errorBars("Volume segment", seg.filter(function (x) { return x.level === "segment"; }), top),
+        errorBars("ABC class", seg.filter(function (x) { return x.level === "abc_class"; }), top, "A = the products that make the first 80% of revenue, B = the next 15%, C = the last 5%."),
+        errorBars("Demand pattern", pat, top)
+      ])
+    ] : empty("No segment errors are stored for this model."));
 
     var cov = arr(d.coverage).filter(function (c) { return !split || c.split === split; });
-    out.push(card("Interval coverage (" + splitName + ")", cov.length ? barList(cov.map(function (c) {
-      var target = missing(c.target_coverage) ? 0.8 : c.target_coverage, ok = Number(c.coverage) >= target;
-      return { label: el("span", {}, [c.model_name || "forecast interval", el("small", { text: (ok ? "meets" : "below") + " the " + pct(target, 0) + " target" })]), value: c.coverage, text: pct(c.coverage, 1), opts: { mark: target, cls: ok ? "" : "warn" } };
-    }), function (t) { return pct(t, 0); }, 1) : empty("No interval coverage is stored for this split."), d, "coverage"));
+    var covCard = kcard("A4-05", "Interval coverage (" + splitName + ")", d, "coverage", cov.length ? cov.map(function (c) {
+      var target = missing(c.target_coverage) ? 0.8 : c.target_coverage, say = (Number(c.coverage) >= target ? "meets" : "below") + " the " + pct(target, 0) + " target";
+      var name = c.model_name || "forecast interval";
+      return [headline(pct(c.coverage, 1) + " of weeks fell inside the range: " + say + "."),
+        C.bullet({ rows: [{ label: name, value: per(c.coverage), text: pct(c.coverage, 1) }], target: per(target), max: 100, unit: "%", aria: name + " coverage " + pct(c.coverage, 1) + ", " + say + "." })];
+    }) : empty("No interval coverage is stored for this split."));
 
-    var o = arr(d.over_under).filter(function (x) { return (!split || x.split === split) && (!model || x.model_name === model); })[0];
-    out.push(card("Over- and under-forecast units (" + splitName + ")", o && !missing(o.over_forecast_units) ? el("div", {}, [
-      barList([{ label: "Over-forecast", value: o.over_forecast_units, text: num(o.over_forecast_units) + " units" },
-        { label: "Under-forecast", value: o.under_forecast_units, text: num(o.under_forecast_units) + " units", opts: { cls: "warn" } }], function (t) { return num(t) + " units"; }),
-      el("p", { class: "plain", text: "Under-forecasting leads to stockouts." })
-    ]) : empty("No over- or under-forecast totals are stored for this selection."), d, "over_under"));
-    return out;
+    var o = arr(d.over_under).filter(function (x) { return (!split || x.split === split) && mine(x); })[0];
+    var balCard = kcard("A4-06", "Over- and under-forecast units (" + splitName + ")", d, "over_under", o && !missing(o.over_forecast_units) ? [
+      headline(num(o.over_forecast_units) + " units over-forecast against " + num(o.under_forecast_units) + " under-forecast."),
+      P.balance({ over: o.over_forecast_units, under: o.under_forecast_units })
+    ] : empty("No over- or under-forecast totals are stored for this selection."));
+
+    return [board, ledger, weekCard, segCard, el("div", { class: "cols c-6-6" }, [covCard, balCard])];
+  }
+
+  function weekColumns(weeks, top, model) {
+    var worst = weeks.reduce(function (m, w) { return !m || w.WAPE > m.WAPE ? w : m; }, null), few = weeks.filter(isSmall);
+    var chart = C.columns({
+      unit: "%", decimals: 1, max: top, aria: "WAPE of " + txt(model) + " for each of " + weeks.length + " test weeks, with the bias under each column. Highest: week of " + shortDate(worst.key) + ", " + pct(worst.WAPE, 1) + ".",
+      rows: weeks.map(function (w) { return { label: shortDate(w.key, true), value: per(w.WAPE), bias: w.bias }; })
+    });
+    return [
+      headline("The highest error was in the week of " + shortDate(worst.key) + ": " + pct(worst.WAPE, 1) + " WAPE, bias " + signed(worst.bias, 1) + " units."),
+      C.asTable(chart, weeks, [
+        { key: "key", label: "Week", type: "name", render: function (v) { return shortDate(v); } },
+        { key: "n", label: "n", type: "num" },
+        { key: "WAPE", label: "WAPE", type: "num", format: function (v) { return pct(v, 1); } },
+        { key: "bias", label: "Bias (units)", type: "num", format: function (v) { return signed(v, 1); } }
+      ], { noun: "weeks" }),
+      hint("Small bars under the columns are the bias: above the line the forecast was too high, below it (hatched) too low."),
+      few.length ? hint("Small sample (fewer than " + SMALL_SAMPLE + " rows): " + few.map(function (w) { return shortDate(w.key); }).join(", ") + ".") : null
+    ];
+  }
+
+  // One small multiple: n and bias under each name, a tag when n is under 30.
+  function errorBars(title, rows, top, note) {
+    return el("div", {}, [
+      el("h4", { text: title }),
+      rows.length ? C.hbars({
+        unit: "%", max: top, aria: "WAPE by " + title + ": " + rows.map(function (r) { return r.key + " " + pct(r.WAPE, 1); }).join(", ") + ".",
+        rows: rows.map(function (r) {
+          return { label: el("span", {}, [txt(r.key), isSmall(r) ? [" ", el("span", { class: "tag-ns", "data-test": "small-sample", text: "small sample" })] : null]), sub: "n=" + num(r.n) + ", bias " + signed(r.bias, 1) + " units", value: per(r.WAPE), text: pct(r.WAPE, 1) };
+        })
+      }) : empty("Nothing is stored for this breakdown."),
+      note ? hint(note) : null
+    ]);
   }
 
   /* ---------- 5. business backtest ---------- */
@@ -606,7 +694,7 @@
     if (!plist.length) { Shelf.replace(box, empty("The product list is not available.")); return card("Replay one product, week by week", box, null); }
     var pick = productSelect("bt-product", plist), polSel = el("select", { id: "bt-policy" });
     var data = null, source = null, table_view = false;
-    var toggle = el("button", { type: "button", class: "btn sm", "aria-pressed": "false", text: "Show as table" });
+    var toggle = el("button", { type: "button", class: "btn btn-sm", "aria-pressed": "false", text: "Show as table" });
 
     function draw() {
       var key = polSel.value, rows = arr(data && data.replay).filter(function (r) { return r.policy + "|" + r.lead_time_weeks === key; });
@@ -617,10 +705,10 @@
     }
     function load() {
       var mine = ++req;
-      Shelf.replace(area, Shelf.renderState({ loading: "Loading the replay..." }));
+      Shelf.replace(area, loading("Loading the replay..."));
       ShelfApi.getBacktest(pick.value).then(function (r) {
         if (mine !== req) return;
-        if (!r.ok) return Shelf.replace(area, Shelf.renderState({ error: r.error || true }, load));
+        if (!r.ok) return Shelf.replace(area, failed(r.error, load));
         data = r.data;
         var combos = [];
         arr(data.replay).forEach(function (x) { var k = x.policy + "|" + x.lead_time_weeks; if (combos.indexOf(k) < 0) combos.push(k); });
@@ -686,10 +774,10 @@
 
         function load() {
           var mine = ++req;
-          Shelf.replace(area, Shelf.renderState({ loading: "Working out the explanation..." }));
+          Shelf.replace(area, loading("Working out the explanation..."));
           ShelfApi.getExplain(pick.value, weekSel.value || undefined).then(function (res) {
             if (mine !== req) return;
-            if (!res.ok) return Shelf.replace(area, Shelf.renderState({ error: res.error || true }, load));
+            if (!res.ok) return Shelf.replace(area, failed(res.error, load));
             Shelf.replace(area, explainCards(res.data));
           });
         }
@@ -846,6 +934,7 @@
         empty("No prediction has been made in this browser tab yet."),
         el("p", {}, el("a", { class: "btn btn-primary", "data-test": "predict-link", href: "predict.html", text: "Make a prediction" }))
       ]), null));
+      markContent(body);
       return;
     }
     var r = last.result, q = last.request || {};
@@ -856,6 +945,7 @@
         ["Range (p10 to p90)", missing(r.forecast_p10) || missing(r.forecast_p90) ? null : fmt(r.forecast_p10, 0) + " to " + fmt(r.forecast_p90, 0) + " units"]]) || el("p", { class: "note", text: "n/a" }));
     }
     drawModel(null);
+    mark(body, "loaded");
     var cards = [
       stepBox(1, "Choose the product", kvList([["Product", r.product_id], ["Name", last.description], ["Lead time", missing(q.lead_time_weeks) ? null : q.lead_time_weeks + (q.lead_time_weeks === 1 ? " week" : " weeks")],
         ["Service level", missing(q.service_level) ? null : pct(q.service_level, 0)], ["Stock entered", q.on_hand === null || q.on_hand === undefined ? "not entered" : fmt(q.on_hand, 0)]])),
@@ -865,7 +955,7 @@
         kvList([["Stock on hand", missing(r.on_hand) ? null : fmt(r.on_hand, 0) + (r.on_hand_source ? " (" + r.on_hand_source + ")" : "")], ["Reorder point", missing(r.reorder_point) ? null : fmt(r.reorder_point, 0)],
           ["Days of cover", missing(r.days_of_cover) ? null : (r.days_of_cover >= 999 ? "no demand expected" : fmt(r.days_of_cover, 1))], ["Stockout chance", missing(r.stockout_probability) ? null : pct(r.stockout_probability, 0)],
           ["Suggested order", missing(r.recommended_order_qty) ? null : fmt(r.recommended_order_qty, 0) + " units"]]),
-        r.risk_level ? el("p", {}, [el("span", { class: "badge " + r.risk_level, text: r.risk_level + " risk" }), " ", r.action ? el("span", { class: "badge action", text: String(r.action).replace(/_/g, " ") }) : null]) : null,
+        r.risk_level ? el("p", { class: "an-verdict" }, [U.risk(r.risk_level), r.action ? U.stamp(r.action, { small: true }) : null]) : null,
         el("p", { class: "note", text: "Rule: risk is HIGH when stock is below the forecast demand over the lead time, and MEDIUM when it is below the reorder point." })
       ]))
     ];
@@ -903,11 +993,13 @@
     function load() {
       var mine = ++req;
       status.textContent = "Loading...";
+      mark(body, "loading");
       Promise.all([ShelfApi.getLogs(50, 0), ShelfApi.getHealth()]).then(function (res) {
         if (mine !== req) return;
         var logs = res[0], health = res[1];
         status.textContent = logs.ok ? "Updated " + new Date().toLocaleTimeString("en-GB") : "";
-        if (!logs.ok) Shelf.replace(tableBox, Shelf.renderState({ error: logs.error || true }, load));
+        mark(body, !logs.ok ? "error" : arr(logs.data).length ? "loaded" : "empty");
+        if (!logs.ok) Shelf.replace(tableBox, failed(logs.error, load));
         else {
           var rows = arr(logs.data);
           Shelf.replace(tableBox, rows.length ? table(["Time", "Method", "Path", "Status", "Duration (ms)"], rows.map(function (l) {
@@ -916,7 +1008,7 @@
         }
         var tables = health.ok && health.data && health.data.database && health.data.database.tables;
         Shelf.replace(countBox, tables && Object.keys(tables).length ? table(["Table", "Rows"], Object.keys(tables).map(function (k) { return { cells: [k, { t: num(tables[k]), n: 1 }] }; }))
-          : (health.ok ? empty("The API did not report any table counts.") : Shelf.renderState({ error: health.error || true }, load)));
+          : (health.ok ? empty("The API did not report any table counts.") : failed(health.error, load)));
       });
     }
     refresh.addEventListener("click", load);
@@ -935,20 +1027,36 @@
     load();
   }
 
-  /* ---------- shell: section list ---------- */
+  /* ---------- shell: aisle index ---------- */
 
   var SECTIONS = [
-    { id: "lineage", label: "1. Data and lineage", run: lineage },
-    { id: "features", label: "2. Features", run: features },
-    { id: "tuning", label: "3. Tuning", run: tuning },
-    { id: "evaluation", label: "4. Evaluation", run: evaluation },
-    { id: "backtest", label: "5. Business backtest", run: backtest },
-    { id: "explain", label: "6. Explain a forecast", run: explain },
-    { id: "output", label: "7. How to get an output", run: steps },
-    { id: "log", label: "8. System log", run: systemLog }
+    { id: "lineage", label: "Data and lineage", run: lineage },
+    { id: "features", label: "Features", run: features },
+    { id: "tuning", label: "Tuning", run: tuning },
+    { id: "evaluation", label: "Evaluation", run: evaluation },
+    { id: "backtest", label: "Business backtest", run: backtest },
+    { id: "explain", label: "Explain a forecast", run: explain },
+    { id: "output", label: "How to get an output", run: steps },
+    { id: "log", label: "System log", run: systemLog }
   ];
 
   var loaded = {}, panes = {}, buttons = {}, current = null;
+  var STATUS = { idle: "not opened yet", loading: "loading", loaded: "loaded", empty: "no data", error: "could not be loaded" };
+
+  // The status dot of a section in the index: its shape changes and the word is read out.
+  function mark(pane, status) {
+    var b = buttons[pane.dataset.id];
+    b.dataset.status = status;
+    b.title = b.dataset.label + ": " + STATUS[status];
+    b.lastChild.textContent = ", " + STATUS[status];
+  }
+
+  // A section is empty when every card in it (or the section itself) shows only an empty state.
+  function markContent(pane) {
+    var blocks = [].slice.call(pane.querySelectorAll('[data-test="card"]'));
+    if (!blocks.length) blocks = [pane];
+    mark(pane, blocks.every(function (c) { return c.querySelector('[data-kind="empty"]'); }) ? "empty" : "loaded");
+  }
 
   function show(id, focus) {
     if (!panes[id]) id = SECTIONS[0].id;
@@ -958,6 +1066,9 @@
       panes[s.id].hidden = s.id !== id;
       if (s.id === id) buttons[s.id].setAttribute("aria-current", "true"); else buttons[s.id].removeAttribute("aria-current");
     });
+    // On narrow screens the index scrolls sideways: keep the current entry in view without moving the page.
+    var b = buttons[id], list = b.parentNode.parentNode;
+    if (list.scrollWidth > list.clientWidth) list.scrollLeft += b.getBoundingClientRect().left - list.getBoundingClientRect().left - (list.clientWidth - b.offsetWidth) / 2;
     if (!loaded[id] || id === "output") {   // "output" reads the latest prediction every time it is opened
       loaded[id] = true;
       SECTIONS.filter(function (s) { return s.id === id; })[0].run(panes[id]);
@@ -966,16 +1077,18 @@
   }
 
   function build() {
-    var list = el("nav", { class: "arail", "aria-label": "Analysis sections" }, el("ul", {}, SECTIONS.map(function (s) {
-      var b = el("button", { type: "button", class: "arail-btn", "data-test": "section-btn", text: s.label, on: { click: function () { show(s.id, true); } } });
+    var list = el("nav", { class: "an-index", "aria-label": "Analysis sections" }, [el("span", { class: "micro", text: "Aisle index" }), el("ol", {}, SECTIONS.map(function (s, i) {
+      var b = el("button", { type: "button", "data-test": "section-btn", "data-status": "idle", "data-label": s.label, on: { click: function () { show(s.id, true); } } }, [
+        el("span", { class: "n", text: "0" + (i + 1) }), el("span", { text: s.label }), el("span", { class: "st", "aria-hidden": "true" }), el("span", { class: "sr-only", text: ", " + STATUS.idle })
+      ]);
       buttons[s.id] = b;
       return el("li", {}, b);
-    })));
-    var main = el("div", { class: "apanes" }, SECTIONS.map(function (s) {
-      panes[s.id] = el("div", { id: "pane-" + s.id, "data-test": "pane-" + s.id, class: "apane", hidden: true });
+    }))]);
+    var main = el("div", { class: "an-panes" }, SECTIONS.map(function (s, i) {
+      panes[s.id] = el("div", { id: "pane-" + s.id, "data-test": "pane-" + s.id, "data-id": s.id, class: i < 4 ? "apane stack" : "apane apane-v1", hidden: true });
       return panes[s.id];
     }));
-    Shelf.replace(root, el("div", { class: "analysis-layout" }, [list, main]));
+    Shelf.replace(root, el("div", { class: "an-layout" }, [list, main]));
     show(location.hash.replace("#", ""), false);
     window.addEventListener("hashchange", function () { show(location.hash.replace("#", ""), false); });
   }
