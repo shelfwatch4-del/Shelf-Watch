@@ -63,7 +63,7 @@ Light theme = **Day shift**, dark theme = **Night shift**. Set `data-theme` on `
 
 Other tokens: radius `--r: 2px` (never more), spacing `4 8 12 16 24 32 48 64`, easing `--ease: cubic-bezier(.2,.8,.2,1)` and `--ease-pop: cubic-bezier(.3,1.45,.55,1)`, durations `--t-fast 120ms`, `--t-mid 220ms`, `--t-slow 650ms`, page width `--page: 1440px`, gutter `clamp(16px, 3vw, 40px)`, header height `--hdr-h: 64px`.
 
-**Measured contrast** (WCAG, on `--pn` / `--bg`): Day shift: ink 15.3 / 13.4, muted 5.8 / 5.1, high text 6.2 / 5.4, medium text 5.9 / 5.1, low text 5.7 / 5.0. Night shift: ink 13.8 / 15.3, muted 6.3 / 7.0, high text 6.6, medium text 8.1, low text 7.9; text on `--solid` 6.6; `--bar` and every group colour at least 4.4 against the panel. Ink on yellow 10.5. Labels on fills and tints (Day / Night): "Received" is `--pn` on `--lo-t` (see 6.4); text on a deep matrix cell is `--mx-on` at full opacity, at least 4.7 / 5.6; a marked week in the stockout calendar is `--pn` on `--hi-t`; text on a what-if bar segment is `--pn` on the risk text colour; text on an empty matrix cell (BZ, CX, CZ: `--mu` at full opacity) 5.80 / 6.29 on the panel and 4.59 / 5.20 on the hatch stripes. All pass AA for body text; re-measure any token or label you change. **Measured on the pages (Task R11)**, lowest ratio of any small text, Day / Night: Home 4.99 / 6.29, Predict 4.70 / 5.90, Product intelligence 4.76 / 5.47, Inventory manager 5.03 / 5.78, Analysis 4.99 / 4.90. The outlined section numbers are decoration (`aria-hidden`) and are not counted. The yellow focus ring and input shadow are about 1.5:1 against a Day panel, below the 3:1 asked of a focus indicator; this is open.
+**Measured contrast** (WCAG, on `--pn` / `--bg`): Day shift: ink 15.3 / 13.4, muted 5.8 / 5.1, high text 6.2 / 5.4, medium text 5.9 / 5.1, low text 5.7 / 5.0. Night shift: ink 13.8 / 15.3, muted 6.3 / 7.0, high text 6.6, medium text 8.1, low text 7.9; text on `--solid` 6.6; `--bar` and every group colour at least 4.4 against the panel. Ink on yellow 10.5. Labels on fills and tints (Day / Night): "Received" is `--pn` on `--lo-t` (see 6.4); text on a deep matrix cell is `--mx-on` at full opacity, at least 4.7 / 5.6; a marked week in the stockout calendar is `--pn` on `--hi-t`; text on a what-if bar segment is `--pn` on the risk text colour; text on an empty matrix cell (BZ, CX, CZ: `--mu` at full opacity) 5.80 / 6.29 on the panel and 4.59 / 5.20 on the hatch stripes. All pass AA for body text; re-measure any token or label you change. **Measured on the pages (Task R11)**, lowest ratio of any small text, Day / Night: Home 4.99 / 6.29, Predict 4.70 / 5.90, Product intelligence 4.76 / 5.47, Inventory manager 5.03 / 5.78, Analysis 4.99 / 4.90. The outlined section numbers are decoration (`aria-hidden`) and are not counted. **Focus ring** (see section 9): Day shift ink line 15.32 on the panel and 13.35 on the page, 10.46 against yellow (the yellow outline alone is 1.46 / 1.28); Night shift yellow 10.64 / 11.83.
 
 `css/tokens.css` also holds the three font stacks (`--f-display`, `--f-body`, `--f-mono`) and the spacing steps `--s1` to `--s8`. No page rule uses a colour that is not a token, except the text and edges on yellow (`#16212B`), the hazard stripe (`#141414`) and white paper in print.
 
@@ -112,7 +112,7 @@ Rules: sentence case everywhere. **Every number a page prints goes through `Shel
 |---|---|
 | Header | Sticky, with a 2 px ink bottom rule. It shrinks from 64 to 50 px above 40 px of scroll and grows back below 20 px; the gap between the two is wider than the 14 px the header loses, so it cannot flicker. At 1099 px and below it has two rows, with the nav on the second. A 2 px yellow **scroll-progress line** runs along the bottom edge. |
 | Brand | The shelf logo (two uprights, two yellow boards) and "Shelfwatch". |
-| Nav | Five tabs with icon and label. A yellow 5 px tab on the left **pulls out to fill the tab on hover** (width transition). The current page is ink-filled and has `aria-current="page"`. The focus ring is drawn **inside** the tab (`outline-offset: -3px`), because the scrolling row clips anything drawn outside it. Sizes per width: section 4. |
+| Nav | Five tabs with icon and label. A yellow 5 px tab on the left **pulls out to fill the tab on hover** (width transition). The current page is ink-filled and has `aria-current="page"`. The focus ring is drawn **inside** the tab, because the scrolling row clips anything drawn outside it. In Night shift the current tab's ring runs into its yellow left tab, which closes that side. Sizes per width: section 4. |
 | Data LED | "Mock data" (amber, steady) or "Live" (green, slow pulse), from `config.js apiBase`. A tooltip names the source. A third state, red (`.led.down`, `--hi`, steady), means not reachable; the footer health LED uses it. The word always says the state, so colour is never the only signal. |
 | Theme switch | Button "Day shift" (sun) / "Night shift" (moon), `aria-pressed`, stored in `localStorage` with try/catch. |
 | Page head | One column: tag row, H1 and lead, then the route strip (section 4). |
@@ -148,7 +148,7 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 ### 6.3 Controls [02]
 - **Buttons**: primary (yellow, ink border), secondary (panel), small, ghost. Pressables have the hard shadow: they lift 1 px on hover and sink to 0 when pressed. Primary buttons are **magnetic** (move up to 4 px toward the pointer). Disabled buttons drop the shadow and get a `title` with the reason.
 - **Segmented control**: for exclusive choices (Validation / Test, view modes, ablation run), using `aria-pressed`.
-- **Inputs**: 2 px ink border; focus adds a yellow 3 px offset shadow to the yellow focus outline. Search has an icon and a `/` shortcut hint. Errors sit under the field with an alert icon and `aria-invalid` + `aria-describedby`.
+- **Inputs**: 2 px ink border; focus shows the ring of section 9, and in Night shift also a yellow 3 px offset shadow. Search has an icon and a `/` shortcut hint. Errors sit under the field with an alert icon and `aria-invalid` + `aria-describedby`.
 - **Sliders**: icon, label, a value **readout** in a stencil box, a thick track filled up to the value (`--p`), a yellow tab thumb, and real tick labels underneath.
 - **Filter chips**: glyph + word + count, toggled with `aria-pressed`. Pressed chips are ink with the count in yellow.
 - **Stepper**: − and + beside a number field. Whole units, one at a time, never below the minimum; from a decimal the first press goes to the next whole number. Typing is checked by the page, as for any field.
@@ -241,7 +241,7 @@ Each pictogram answers one question in one glance. All are built from data with 
 
 | # | Pictogram | Question it answers | Inputs | Where |
 |---|---|---|---|---|
-| 8.1 | **Cartons (isotype)** | How much is that? | forecast units; 1 carton = a round unit (100 if forecast ≥ 300, else 10), partial carton clipped | Predict result, Home pick list (small) |
+| 8.1 | **Cartons (isotype)** | How much is that? | forecast units; 1 carton = a round unit (100 if forecast ≥ 300, else 10). A part carton is a yellow share over an empty outlined box with an ink edge between them; the share is drawn between 25% and 60% so both always show (the number and `aria-label` are exact) | Predict result, Home pick list (small) |
 | 8.2 | **Chance grid** (20 squares) | How likely is a stockout? | `stockout_probability` rounded to the nearest 1/20; sentence "About k in 20 weeks like this one would run out" | Predict result |
 | 8.3 | **Bin gauge** | Where is stock against the rule? | on_hand, forecast_lead_time, reorder_point and the **risk class from the API**, which alone decides the fill (the component never works it out); direct labels; the stamp next to it | Predict, Inventory drawer |
 | 8.4 | **Lead-time road** | Will it last until the delivery? | days of cover vs lead time in days; green stock bar, hatched red gap, a truck that drives to the delivery day | Predict |
@@ -275,7 +275,15 @@ Each pictogram answers one question in one glance. All are built from data with 
 | Toast | slides up with a small overshoot | writes |
 | Cross-highlight | hovering or pressing a legend chip or matrix cell dims everything else to 32% | importance, matrix, Home legend |
 
-**Keyboard**: `/` focuses search, Esc closes the drawer, arrows move the chart scanner, Enter or Space opens a row, Tab order follows the visual order, and focus is a 3 px yellow outline everywhere.
+**Keyboard**: `/` focuses search, Esc closes the drawer, arrows move the chart scanner, Enter or Space opens a row, and Tab order follows the visual order.
+
+**Focus ring**: a 3 px yellow outline in both themes. Day shift adds a 2 px **ink line inside it**:
+
+| Where | Day shift, from the element outwards | Night shift |
+|---|---|---|
+| Most elements | 1 px panel gap, 2 px ink, 3 px yellow (`outline-offset: 3px`); the gap keeps the ink apart from the hard shadows of pressables | yellow outline |
+| Inside a clipping or joined box (nav tabs, aisle index, segmented controls, steppers, pick-group summary, drawer panel) | drawn inwards: yellow at the edge, ink line 3 px in | yellow outline |
+| Table rows (ledger, pick list) | yellow at the edge, ink lines drawn by the cells; a row shown as a card draws one inset ink band | yellow at the edge |
 
 **Reduced motion**: all transitions and animations are effectively zero. Counts show their final value and charts appear drawn. Tilt and magnetic do nothing. The conveyor stays still at station 1.
 
@@ -315,7 +323,7 @@ The pick list replaces the plain action list. Group headers are stamps with coun
 [ "How this forecast was made" (F13): waterfall mini + CONVEYOR + history ledger ]
 ```
 
-Built (Task R11): everything above except the "How this forecast was made" card (F13), which is not built. The forecast form starts at a lead time of 1 week (`POST /api/predict`); the what-if sliders start at 2 weeks, the default of `POST /api/simulate` (CR-008), and the caption states the defaults.
+Built (Task R11): everything above except the "How this forecast was made" card (F13), which is not built. The forecast form starts at a lead time of 1 week (`POST /api/predict`); the what-if sliders start at 2 weeks, the default of `POST /api/simulate` (CR-008). The caption states those defaults and, on a second line, "Home and the forecast form start at 1 week."
 
 ### Product intelligence (`intelligence.html`): step 6, set policy
 ```
@@ -436,7 +444,7 @@ dashboard/
 - Every DOM string from the API goes through `textContent` (the kit's `H()`/`S()` helpers do this). No `innerHTML` with data.
 - **Opting in**: the kit rules in `components.css` and `charts.css` apply only on a page with `<body class="kit">`. The gate uses `:where()`, which adds no specificity, so a rule for the same class in `pages.css` wins over the kit. All five pages have opted in.
 - `data-test="…"` hooks on everything a smoke test touches, so tests do not depend on class names.
-- **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. 1 KB = 1,000 bytes; files are counted with LF line endings and gzip is the sum of the files compressed one by one at level 9. At the end of Task R11: 447,272 raw and 138,915 gzip. If the cap is reached, raise it through a change request; do not cut features.
+- **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. 1 KB = 1,000 bytes; files are counted with LF line endings and gzip is the sum of the files compressed one by one at level 9. At the end of Task R11 and its follow-up: 449,955 raw and 139,664 gzip. If the cap is reached, raise it through a change request; do not cut features.
 
 ---
 

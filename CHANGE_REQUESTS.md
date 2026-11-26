@@ -164,6 +164,7 @@ The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does no
 - **Task R6 (2026-11-26), no raise used:** before R6 397,579 raw / 123,824 gzip; after deleting the v1 Predict code and CSS 386,784 / 120,899; after building R6 403,911 / 125,494 (same file set, level 9, per file). Caps unchanged at 500,000 / 150,000.
 - **Task R10 (2026-11-27), no raise used:** before R10 440,549 raw / 137,346 gzip; after deleting the last v1 code and CSS 402,657 / 127,322; after building R10 439,092 / 137,088 (committed LF files, same file set, level 9, per file). Caps unchanged.
 - **Task R11 (2026-11-27), no raise used:** before R11 439,092 raw / 137,088 gzip; after, 447,272 raw / 138,915 gzip (same file set and method). Caps unchanged.
+- **Task R11 follow-up (2026-11-27), no raise used:** what-if caption line, Day focus ring and part carton: before 447,272 raw / 138,915 gzip; after 449,955 raw / 139,664 gzip.
 
 ### Open Points
 - The product files were **already above 150 KB** before R0.
@@ -256,7 +257,7 @@ The behaviour above is in the dashboard. No API, contract or SRS text is changed
 
 - **Date:** 2026-11-27
 - **Status:** Proposed (Task R11). The dashboard and `dashboard/DESIGN.md` already say this.
-- **Affected Spec:** `dashboard/DESIGN.md` Sections 1, 3, 4, 6.1, 7 and 8.5. No contract, API or SRS change.
+- **Affected Spec:** `dashboard/DESIGN.md` Sections 1, 3, 4, 6.1, 7, 8.1, 8.5 and 9. No contract, API or SRS change.
 
 ### Changes
 1. A headline sentence and a source stamp are required on every card **that shows data**. Cards with fixed text, forms or controls have neither: a "Sample data" stamp on fixed text would be false.
@@ -264,3 +265,5 @@ The behaviour above is in the dashboard. No API, contract or SRS text is changed
 3. "Show as table" is required on charts of section 7; the pictograms of section 8 carry an `aria-label`.
 4. Interval coverage and Over/under-forecast stay side by side from 900 px, an exception to "every split stacks at 1100 px".
 5. ABC x XYZ matrix tints between 52% and 70% are not used, so that cell text keeps 4.5:1.
+6. The Day shift focus ring has an ink line inside the yellow outline; yellow alone is 1.5:1 on a panel. Night shift is unchanged.
+7. A part carton is drawn between 25% and 60% full, so that its empty portion is always visible.

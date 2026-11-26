@@ -487,7 +487,7 @@
     });
     function reset() { defs.forEach(function (d) { sliders[d.key].set(d.value); }); run(); }
     function show(d) { return (d.unit === "%" ? d.value + "%" : d.value + " " + d.unit); }
-    var caption = "Now = the default settings (lead time " + show(defs[0]) + ", no delay, service level " + show(defs[2]) + ", starting stock " + show(defs[3]) + "). What-if = your sliders.";
+    var caption = "Now = the default settings (lead time " + show(defs[0]) + ", no delay, service level " + show(defs[2]) + ", starting stock " + show(defs[3]) + "). What-if = your sliders.\nHome and the forecast form start at 1 week.";
 
     run();
     var resetBtn = U.button({ kind: "small", icon: "refresh", text: "Reset", test: "sim-reset", onClick: reset });

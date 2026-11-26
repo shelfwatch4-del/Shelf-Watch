@@ -250,6 +250,7 @@
 
       /* ---- what-if, against the real (mock) API ---- */
       var sliders = $$(T("sim") + " " + T("range"));
+      check("what-if: the caption's second line says where Home and the form start", /What-if = your sliders\.\nHome and the forecast form start at 1 week\.$/.test($(T("sim-caption")).textContent) && $(T("sim-caption")).ownerDocument.defaultView.getComputedStyle($(T("sim-caption"))).whiteSpace === "pre-line", $(T("sim-caption")).textContent);
       check("what-if: four sliders, Reset, and a caption naming the default settings", sliders.length === 4 && !!$(T("sim-reset")) && /Now = the default settings/.test($(T("sim-caption")).textContent) && /lead time 2 weeks/.test($(T("sim-caption")).textContent) && /no delay/.test($(T("sim-caption")).textContent), $(T("sim-caption")).textContent);
       await until(function () { return $$(T("srow")).length === 2; }, "simulator result");
       var filled = $$(T("seg")).filter(function (g) { return !g.hidden; });

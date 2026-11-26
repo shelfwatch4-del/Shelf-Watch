@@ -320,6 +320,8 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     function boxes(u) { var c = P.cartons(u); return all(c, "carton").length + "+" + all(c, "carton-part").length; }
     check("cartons(902): 9 full and 1 partial", boxes(902) === "9+1" && /902 units: 9 cartons of 100 and part of one/.test(G.cartons.getAttribute("aria-label")), boxes(902) + " " + G.cartons.getAttribute("aria-label"));
     check("cartons: 100 from 300 units up, else 10", boxes(300) === "3+0" && boxes(299) === "29+1" && boxes(10) === "1+0" && boxes(0) === "0+0" && boxes(null) === "0+0", [300, 299, 10, 0, null].map(boxes).join());
+    var widths = [902, 996, 903].map(function (u) { var p = one(P.cartons(u), "carton-part"); return parseFloat(p.querySelector("svg").getAttribute("width")); });
+    check("cartons: a part carton always shows both parts, with an edge between them", widths.every(function (w) { return w >= 9 && w <= 17.5; }) && !!one(G.cartons, "carton-part").querySelector(".box-cut") && getComputedStyle(one(G.cartons, "carton-part").querySelector(".box-rest")).fill !== "none", widths.join());
     check("cartons: many cartons end in words", all(P.cartons(9000), "carton").length === 40 && /\+ 50 more/.test(text(P.cartons(9000))));
 
     var c18 = P.chanceGrid(0.18);

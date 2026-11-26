@@ -264,6 +264,12 @@
 .ledger.compact td{padding-top:6px;padding-bottom:6px}
 .sortbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;min-height:24px}
 .sortbtn:focus-visible{outline:3px solid var(--y)}
+/* Table rows ring inwards; in Day shift the cells draw the ink line, except where a row is a card. */
+.ledger tbody tr:focus-visible,.docket tbody tr:focus-visible{outline:3px solid var(--y);outline-offset:-3px}
+:root:not([data-theme="dark"]) & :is(.ledger,.docket) tbody tr:focus-visible{box-shadow:inset 0 0 0 5px var(--ink)!important}
+:root:not([data-theme="dark"]) & :is(.ledger,.docket) tbody tr:focus-visible>td{box-shadow:inset 0 5px 0 var(--ink),inset 0 -5px 0 var(--ink)}
+:root:not([data-theme="dark"]) & :is(.ledger,.docket) tbody tr:focus-visible>td:first-child{box-shadow:inset 0 5px 0 var(--ink),inset 0 -5px 0 var(--ink),inset 6px 0 0 var(--ink)}
+:root:not([data-theme="dark"]) & :is(.ledger,.docket) tbody tr:focus-visible>td:last-child{box-shadow:inset 0 5px 0 var(--ink),inset 0 -5px 0 var(--ink),inset -5px 0 0 var(--ink)}
 .sortbtn svg{width:10px;height:12px;opacity:.35}
 th[aria-sort] .sortbtn{color:var(--ink)}
 th[aria-sort] .sortbtn svg{opacity:1}
@@ -285,6 +291,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
   transform:translateX(calc(100% + 10px));visibility:hidden;transition:transform .32s var(--ease),visibility 0s .32s;z-index:81;display:flex;flex-direction:column}
 .drawer.on{transform:none;visibility:visible;transition-delay:0s} /* visible at once, or it cannot take the focus */
 .drawer:focus{outline:none}
+.drawer:focus-visible{outline:3px solid var(--y);outline-offset:-3px}
 .drawer-h{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-bottom:2px solid var(--ink);background:var(--pn2)}
 .drawer-h h3{font-size:26px}
 .drawer-b{padding:18px;overflow:auto;flex:1;display:grid;gap:18px;align-content:start}
@@ -322,6 +329,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
   .tdens{display:none}
   .ledger thead{display:none}
   .ledger,.ledger tbody{display:block}
+  :root:not([data-theme="dark"]) & .ledger tbody tr:focus-visible>td{box-shadow:none}
   .ledger tr{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:12px;margin-bottom:10px;border:1px solid var(--ln);background:var(--pn)}
   .ledger td:first-child{position:static}
   .ledger td{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:0;border:0;background:transparent!important;white-space:normal}
