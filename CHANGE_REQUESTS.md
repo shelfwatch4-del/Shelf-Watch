@@ -214,3 +214,23 @@ With a "same settings, no delay" baseline, only Delay shock changes the Predict 
 
 ### Until Agreed
 The behaviour above is in the dashboard. No API, contract or SRS text is changed.
+
+---
+
+## CR-009: Product intelligence also reads `GET /api/forecast/{product_id}`
+
+- **Date:** 2026-11-26
+- **Status:** Proposed (Task R7). The team decided the dashboard change; the document change is only proposed.
+- **Affected Spec:** `docs/SRS.md` page table (Product intelligence: `GET /api/intelligence`, `GET /api/intelligence/{id}`); `dashboard/DESIGN.md` Section 10 (Product intelligence)
+
+### Problem
+`DESIGN.md` Section 10 gives the profile drawer a sparkline of weekly sales. `GET /api/intelligence/{product_id}` returns no history. `GET /api/forecast/{product_id}` does, and the Predict page already draws it. The SRS page table does not list that endpoint for Product intelligence.
+
+### Decision for the dashboard
+When the drawer opens, the page calls `GET /api/forecast/{product_id}` and draws the last 12 weeks. A successful history is kept per product for the life of the page. An answer that arrives after the drawer was closed, or shows another product, draws nothing. If the call fails or returns no history, the sparkline is left out and the rest of the profile stays.
+
+### Proposed Changes
+Add `GET /api/forecast/{id}` to the Product intelligence row of the SRS page table. No contract or API change.
+
+### Until Agreed
+The behaviour above is in the dashboard. No API, contract or SRS text is changed.

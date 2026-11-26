@@ -8,13 +8,16 @@
 <body>
 <h1 data-test="verdict">Running...</h1>
 <ul data-test="out"></ul>
+<iframe data-test="f1440" width="1440" src="../intelligence.html"></iframe>
 <iframe data-test="f1100" width="1100" src="../intelligence.html"></iframe>
 <iframe data-test="f390" width="390" src="../intelligence.html"></iframe>
+<iframe data-test="deep" width="1100" src="../intelligence.html?product=85123A"></iframe>
 <script>
-  // Drives intelligence.html in mock mode at 1100 px and 390 px: the "Products by class" card layout.
-  // Selector for a data-test hook. The app is only ever selected through these, never by class, id or tag.
+  // Drives intelligence.html in mock mode at 1440, 1100 and 390 px (matrix, strips, layout), then against a stubbed API
+  // whose answers are made up on purpose: classes that contradict the shares, missing values, slow and failed calls.
+  // The app is only ever selected through data-test hooks and ARIA attributes.
   function T(name) { return '[data-test="' + name + '"]'; }
-  var out = document.querySelector(T("out")), fails = 0;
+  var out = document.querySelector(T("out")), fails = 0, pageErrors = [];
   function check(name, ok, detail) {
     var li = document.createElement("li");
     li.className = ok ? "pass" : "fail";
@@ -28,69 +31,346 @@
     for (var i = 0; i < 100; i++) { try { if (fn()) return true; } catch (e) {} await wait(50); }
     check("waited for " + label, false, "timeout"); return false;
   }
-  function loaded(id) { return new Promise(function (r) { var f = document.querySelector(T(id)); if (f.contentDocument && f.contentDocument.readyState === "complete" && f.contentDocument.querySelector(T("page-content"))) r(f); else f.addEventListener("load", function () { r(f); }); }); }
+  function loaded(f) { return new Promise(function (r) { if (f.contentDocument && f.contentDocument.readyState === "complete" && f.contentDocument.querySelector(T("page-content"))) r(f); else f.addEventListener("load", function () { r(f); }); }); }
+  function frame(id) { return loaded(document.querySelector(T(id))); }
   function rect(e) { return e.getBoundingClientRect(); }
   function near(a, b) { return Math.abs(a - b) < 0.5; }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function watch(w) { w.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.message)) pageErrors.push(e.message); }); }
 
-  async function run(id, width, cols) {
-    var f = await loaded(id), w = f.contentWindow, d = w.document;
-    var ok = await until(function () { return d.querySelectorAll(T("class-group")).length === 4; }, "class groups at " + width);
-    if (!ok) return;
+  function tools(f) {
+    var w = f.contentWindow, d = f.contentDocument;
+    var t = {
+      w: w, d: d,
+      $: function (s, r) { return (r || d).querySelector(s); },
+      $$: function (s, r) { return [].slice.call((r || d).querySelectorAll(s)); }
+    };
+    t.rows = function () { return t.$$(T("row")); };
+    t.ids = function () { return t.rows().map(function (r) { return r.dataset.id; }); };
+    t.cell = function (row, key) { return t.$(T("cell") + '[data-key="' + key + '"]', row); };
+    t.count = function () { return t.$(T("count")).textContent; };
+    t.press = function (node) { node.focus(); node.click(); };
+    t.key = function (node, key) { var e = new w.KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true }); node.dispatchEvent(e); return e; };
+    t.type = function (text) { var i = t.$(T("search")); i.value = text; i.dispatchEvent(new w.Event("input", { bubbles: true })); };
+    t.matrix = function (k) { return t.$(T("cell") + '[data-key="' + k + '"]', t.$(".matrix")); };
+    t.chip = function (dim, value) { return t.$$(T("chip"), t.$('[data-test="filter-group"][data-dim="' + dim + '"]')).filter(function (c) { return c.getAttribute("aria-label").indexOf(" " + value + ",") > 0; })[0]; };
+    t.pills = function () { return t.$$(T("pill")); };
+    t.sortBtn = function (key) { return t.$(T("sort") + '[data-key="' + key + '"]'); };
+    t.drawer = function () { return t.$(T("drawer") + ":not([inert])"); };
+    t.close = async function () { t.key(d.body, "Escape"); await until(function () { return !t.$(T("drawer")); }, "drawer to leave"); };
+    return t;
+  }
+
+  async function layout(id, width) {
+    var f = await frame(id), t = tools(f), w = t.w, d = t.d, tag = " at " + width + "px";
+    watch(w);
+    if (!await until(function () { return t.rows().length === 30 && t.$$(T("strip")).length === 2; }, "page" + tag)) return;
     await wait(200);
-    var tag = " at " + width + "px";
-    var groups = [].slice.call(d.querySelectorAll(T("class-group")));
-    var card = d.querySelector(T("class-grid")).closest(T("class-panel"));
-    check("four groups" + tag, groups.length === 4, groups.length);
-
-    // Every bar track has the same width and left edge as the others in its column.
-    groups.forEach(function (g) {
-      var t = [].slice.call(g.querySelectorAll(T("class-track"))).map(rect);
-      var same = t.every(function (r) { return near(r.width, t[0].width) && near(r.left, t[0].left); });
-      check("tracks share width and left edge in " + g.querySelector(T("class-title")).textContent + tag, same, JSON.stringify(t.map(function (r) { return [r.left, r.width]; })));
+    var data = (await w.ShelfApi.getIntelligence()).data;
+    var strips = t.$$(T("strip")), card = strips[0].closest(T("card")), mcard = t.$(".matrix").closest(T("card"));
+    check("two strips, demand pattern and lifecycle" + tag, same(t.$$(T("strip-title")).map(function (n) { return n.textContent; }), ["Demand pattern", "Lifecycle"]), t.$$(T("strip-title")).map(function (n) { return n.textContent; }));
+    var first = rect(t.$(T("strip-track")));
+    strips.forEach(function (g, i) {
+      var tr = t.$$(T("strip-track"), g).map(rect);
+      check("strip " + (i + 1) + " tracks share width and left edge with each other and the first strip" + tag, tr.every(function (r) { return near(r.width, first.width) && near(r.left, first.left) && r.width > 60; }), JSON.stringify(tr.map(function (r) { return [r.left, r.width]; })));
+      var row = t.$(T("strip-row"), g), a = rect(t.$(T("strip-name"), row)), b = rect(t.$(T("strip-track"), row)), c = rect(t.$(T("strip-count"), row));
+      check("strip " + (i + 1) + ": 12 px between word, bar and count" + tag, Math.abs(b.left - a.right - 12) < 2 && Math.abs(c.left - b.right - 12) < 2, (b.left - a.right) + " / " + (c.left - b.right));
+      var key = i ? "lifecycle_stage" : "pattern_class", n = {};
+      data.forEach(function (r) { n[r[key]] = (n[r[key]] || 0) + 1; });
+      var shown = t.$$(T("strip-row"), g).map(function (r) { return [t.$(T("strip-name"), r).textContent, t.$(T("strip-count"), r).textContent]; });
+      check("strip " + (i + 1) + " lists only the classes in the data, with counts out of 30" + tag, shown.length === Object.keys(n).length && shown.every(function (s) { return s[1] === n[s[0]] + " of 30"; }), JSON.stringify(shown));
+      check("strip " + (i + 1) + ": every bar is scaled to all products" + tag, t.$$(T("strip-row"), g).every(function (r) {
+        var count = parseInt(t.$(T("strip-count"), r).textContent, 10);
+        return Math.abs(rect(t.$(T("strip-fill"), r)).width / rect(t.$(T("strip-track"), r)).width - count / 30) < 0.02;
+      }), "ratio");
     });
-    // Row i of every column sits at the same top, with the same track width and left offset within its column.
-    var maxRows = Math.max.apply(null, groups.map(function (g) { return g.querySelectorAll(T("class-row")).length; }));
-    var rowsOk = true, detail = "";
-    for (var i = 0; i < maxRows && cols === 4; i++) {
-      var rs = groups.map(function (g) { return g.querySelectorAll(T("class-row"))[i]; }).filter(Boolean);
-      var tr = rs.map(function (r) { return rect(r.querySelector(T("class-track"))); });
-      var rr = rs.map(rect);
-      var rel = tr.map(function (t, k) { return t.left - rr[k].left; });
-      if (!rr.every(function (r) { return near(r.top, rr[0].top) && near(r.height, rr[0].height); })) { rowsOk = false; detail = "row " + i; }
-    }
-    if (cols === 4) check("row " + "rows sit at the same top with the same height across the four columns" + tag, rowsOk, detail);
-    var colsSeen = {}; groups.forEach(function (g) { colsSeen[Math.round(rect(g).left)] = 1; });
-    check(cols + " column(s)" + tag, Object.keys(colsSeen).length === cols, Object.keys(colsSeen).length);
-    // Spacing: inside a group label -> bar is tight, and the space to the next group is clearly larger.
-    var rem = parseFloat(w.getComputedStyle(d.documentElement).fontSize) || 16;
-    groups.forEach(function (g, gi) {
-      var r0 = g.querySelector(T("class-row")), lb = rect(r0.querySelector(T("class-name"))), tk = rect(r0.querySelector(T("class-track"))), ct = rect(r0.querySelector(T("class-count")));
-      var l2b = tk.left - lb.right, b2c = ct.left - tk.right;
-      check("label-to-bar gap about 0.75rem, bar-to-count about 0.5rem in " + g.querySelector(T("class-title")).textContent + tag, Math.abs(l2b - 0.75 * rem) < 3 && Math.abs(b2c - 0.5 * rem) < 3, l2b + " / " + b2c);
-      var nx = groups[gi + 1];
-      if (!nx) return;
-      var last = g.querySelectorAll(T("class-row")); var lc = rect(last[last.length - 1].querySelector(T("class-count")));
-      var nl_ = rect(nx.querySelector(T("class-row") + " " + T("class-name")));
-      var sameLine = nl_.left > lc.right; // next group sits to the right, else it is stacked below
-      var gap = sameLine ? nl_.left - lc.right : nl_.top - lc.bottom;
-      check("gap to next group (" + (sameLine ? "side" : "below") + ") larger than label-to-bar gap and at least 2.5rem after " + g.querySelector(T("class-title")).textContent + tag, gap > l2b && gap >= 2.5 * rem - 1, gap + " vs " + l2b);
-    });
-    var heights = [].slice.call(d.querySelectorAll(T("class-row"))).map(function (r) { return Math.round(rect(r).height); });
-    check("all rows the same height" + tag, heights.every(function (h) { return h === heights[0]; }), heights.join(","));
-    check("no horizontal overflow in the card" + tag, card.scrollWidth <= card.clientWidth + 1, card.scrollWidth + " > " + card.clientWidth);
+    var titles = t.$$(T("strip-title"));
+    check("the second strip is set apart from the first" + tag, rect(titles[1]).top - rect(strips[0]).bottom >= 12, rect(titles[1]).top - rect(strips[0]).bottom);
+    var heights = t.$$(T("strip-row")).map(function (r) { return Math.round(rect(r).height); });
+    check("all strip rows the same height" + tag, heights.every(function (h) { return h === heights[0]; }), heights.join(","));
+    check("no horizontal overflow in the strips card or the matrix card" + tag, card.scrollWidth <= card.clientWidth + 1 && mcard.scrollWidth <= mcard.clientWidth + 1, card.scrollWidth + "/" + card.clientWidth + " " + mcard.scrollWidth + "/" + mcard.clientWidth);
     check("no horizontal scroll on the page" + tag, d.documentElement.scrollWidth <= w.innerWidth + 1, d.documentElement.scrollWidth + " > " + w.innerWidth);
-    var note = d.querySelector(T("class-note"));
-    check("scale note sits under the grid" + tag, note && /all 30 products/.test(note.textContent) && rect(note).top >= rect(d.querySelector(T("class-grid"))).bottom - 1, note && note.textContent);
-    // Bars are scaled to all products: the widest bar fills count/30 of its track.
-    var row = d.querySelector(T("class-row")), cnt = Number(row.querySelector(T("class-count")).textContent);
-    var ratio = rect(row.querySelector(T("class-fill"))).width / rect(row.querySelector(T("class-track"))).width;
-    check("bar scaled to the total" + tag, Math.abs(ratio - cnt / 30) < 0.02, ratio + " vs " + cnt / 30);
+    var note = t.$(T("strip-note"));
+    check("scale note sits under the strips" + tag, /all 30 products/.test(note.textContent) && rect(note).top >= rect(strips[1]).bottom - 1, note.textContent);
+    var side = Math.abs(rect(card).top - rect(mcard).top) < 1 && rect(card).left > rect(mcard).right;
+    if (width > 1100) check("matrix (7 columns) and strips (5) sit side by side" + tag, side && Math.abs(rect(mcard).width / rect(card).width - 7 / 5) < 0.06, rect(mcard).width / rect(card).width);
+    else check("matrix and strips stack" + tag, rect(card).top >= rect(mcard).bottom && near(rect(card).left, rect(mcard).left), rect(card).top + " " + rect(mcard).bottom);
+    var counts = {};
+    data.forEach(function (r) { var k = r.abc_class + r.xyz_class; counts[k] = (counts[k] || 0) + 1; });
+    var cells = t.$$(T("cell"), t.$(".matrix"));
+    check("matrix: nine cells with the counts of the data and a policy hint each, labelled common practice" + tag, cells.length === 9 && cells.every(function (c) {
+      return new RegExp("^" + c.dataset.key + ": " + (counts[c.dataset.key] || 0) + " products?\\. Common practice: ").test(c.getAttribute("aria-label"));
+    }) && /common practice/.test(mcard.textContent), cells.map(function (c) { return c.getAttribute("aria-label").slice(0, 6); }).join());
+    var phone = width < 760, head = t.$("thead", t.$(T("ledger"))), sorter = t.$(T("sort-select"));
+    check((phone ? "stock cards with a Sort by control, no header row" : "a header row, no Sort by control") + tag, (w.getComputedStyle(head).display === "none") === phone && (rect(sorter).width > 0) === phone, w.getComputedStyle(head).display + " " + rect(sorter).width);
+  }
+
+  // The made-up API. Classes deliberately disagree with the shares: nothing may be worked out again.
+  function installStub() {
+    function row(id, name, p, a, x, life, ret, exp, rev) {
+      return { product_id: id, description: name, pattern_class: p, abc_class: a, xyz_class: x, lifecycle_stage: life, return_rate: ret, export_share: exp, revenue_share: rev, weeks_since_last_sale: null, adi: 9.9, cv2: 0.01, top3_customer_share: null, known_customer_coverage: null };
+    }
+    var rows = [
+      row("12", null, null, null, null, null, null, null, null),
+      row("10", "Ten", "smooth", "A", "Z", "new", 0.05, null, 0.001),
+      row("9", "Nine", "lumpy", "C", "X", "inactive", 0.2, 0.5, 0.9),
+      row("13", "Thirteen", "smooth", "A", "Z", "growing", 0, 0.2, 0.02),
+      row("11", "Eleven", "intermittent", "B", "Y", "zombie", 0.049, 0.1, 0.05)
+    ];
+    var S = window.__stub = { rows: rows, forecasts: [], held: {}, hold: {}, failProfile: 0 };
+    function answer(name, value) {
+      if (!S.hold[name]) return Promise.resolve(value);
+      return new Promise(function (r) { (S.held[name] = S.held[name] || []).push(function () { r(value); }); });
+    }
+    S.release = function (name) { var list = S.held[name] || []; S.held[name] = []; S.hold[name] = false; list.forEach(function (f) { f(); }); };
+    ShelfApi.getIntelligence = function () { return Promise.resolve({ ok: true, data: rows }); };
+    ShelfApi.getIntelligenceFor = function (id) {
+      if (S.failProfile) { S.failProfile--; return Promise.resolve({ ok: false, error: "No connection." }); }
+      var companions = id === "9" ? [[1.2, "13"], [3, "10"], [2, "11"]].map(function (c) { return { companion_id: c[1], companion_description: "C" + c[1], n_invoices: 40, confidence: 0.1, lift: c[0] }; }) : [];
+      return answer("profile" + id, { ok: true, data: { profile: rows.filter(function (r) { return r.product_id === id; })[0], companions: companions } });
+    };
+    ShelfApi.getForecast = function (id) {
+      S.forecasts.push(id);
+      var weeks = [];
+      for (var i = 1; i <= 14; i++) weeks.push({ week_start: "2011-09-" + (i < 10 ? "0" : "") + i, units: i === 10 ? null : Number(id) * 100 + i });
+      if (id === "10") return answer("forecast" + id, { ok: false, error: "down" });
+      return answer("forecast" + id, { ok: true, data: { history: id === "11" ? [] : weeks } });
+    };
+  }
+
+  async function stubbed(width, setup) {
+    var html = await (await fetch("../intelligence.html")).text();
+    html = html.replace("<head>", '<head><base href="' + new URL("../", location.href).href + '">')
+      .replace('<script src="js/intelligence.js">', "<script>(" + (setup || installStub).toString() + ")()<\/script><script src=\"js/intelligence.js\">");
+    var f = document.createElement("iframe"); f.width = width; f.srcdoc = html; document.body.appendChild(f);
+    await new Promise(function (r) { f.addEventListener("load", r); });
+    watch(f.contentWindow);
+    return f;
+  }
+
+  var BLANK = { product_id: [], description: ["12"], pattern_class: ["12"], abc_class: ["12"], xyz_class: ["12"], lifecycle_stage: ["12"], return_rate: ["12"], export_share: ["10", "12"], revenue_share: ["12"] };
+
+  async function behaviour() {
+    var f = await stubbed(1440), t = tools(f), S = t.w.__stub, d = t.d;
+    if (!await until(function () { return t.rows().length === 5; }, "stubbed ledger")) return;
+
+    /* ---- shown as sent ---- */
+    var KEYS = ["pattern_class", "abc_class", "xyz_class", "lifecycle_stage"];
+    var wrong = [];
+    S.rows.forEach(function (r) {
+      var tr = t.rows().filter(function (n) { return n.dataset.id === r.product_id; })[0];
+      KEYS.forEach(function (k) { var shown = t.cell(tr, k).textContent, sent = r[k] === null ? "n/a" : r[k]; if (shown !== sent) wrong.push(r.product_id + " " + k + " " + shown); });
+    });
+    check("ledger: ABC, XYZ, pattern and lifecycle are exactly what the API sent, whatever the shares say", !wrong.length, wrong.join("; "));
+    var n = function (k) { return parseInt(t.$(".cnt", t.matrix(k)).textContent, 10); };
+    check("matrix counts the sent classes: AZ 2, CX 1, BY 1, the rest 0", n("AZ") === 2 && n("CX") === 1 && n("BY") === 1 && ["AX", "AY", "BX", "BZ", "CY", "CZ"].every(function (k) { return n(k) === 0; }));
+    check("a product without a class is not placed, and the card says so", /^1 product is not placed/.test(t.$(T("matrix-outside")).textContent));
+    var strip = t.$$(T("strip")).map(function (s) { return t.$$(T("strip-row"), s).map(function (r) { return t.$(T("strip-name"), r).textContent + " " + t.$(T("strip-count"), r).textContent; }); });
+    check("strips: only the sent values, new and inactive included, an unknown one kept", same(strip, [["smooth 2 of 5", "intermittent 1 of 5", "lumpy 1 of 5"], ["new 1 of 5", "growing 1 of 5", "inactive 1 of 5", "zombie 1 of 5"]]), JSON.stringify(strip));
+    var life = function (id) { return t.cell(t.rows().filter(function (r) { return r.dataset.id === id; })[0], "lifecycle_stage"); };
+    check("new and inactive have their glyphs; an unknown value is a plain word", !!t.$("svg path", life("10")) && !!t.$("svg path", life("9")) && !t.$("svg", life("11")));
+    check("lifecycle chips cover the same values, none invented", t.$$(T("chip"), t.$('[data-dim="lifecycle_stage"]')).length === 4);
+    var hot = t.rows().filter(function (r) { return t.$(T("bar-hot"), r); }).map(function (r) { return r.dataset.id; }).sort();
+    check("return rate is highlighted from 5% on, not below", same(hot, ["10", "9"]), hot.join());
+    check("missing numbers read n/a and draw no bar", t.cell(t.rows().filter(function (r) { return r.dataset.id === "12"; })[0], "revenue_share").textContent === "n/a");
+    check("each Forecast link names its product and goes to it", t.$$(T("go")).every(function (a) { var id = a.closest(T("row")).dataset.id; return a.getAttribute("aria-label") === "Forecast for " + id && a.getAttribute("href") === "predict.html?product=" + id; }));
+    check("headline of the ledger names the largest share", /^Nine brings in the largest share of revenue: 90\.0%/.test(t.$(T("ledger-headline")).textContent), t.$(T("ledger-headline")).textContent);
+    check("the strips headline lists every class that ties for most common", t.$(T("strips-headline")).textContent === "Most common: demand pattern smooth (2 of 5); lifecycle new, growing, inactive and zombie (1 of 5 each).", t.$(T("strips-headline")).textContent);
+    check("the matrix headline names the largest group", t.$(T("matrix-headline")).textContent === "AZ is the largest group: 2 of 5 products.", t.$(T("matrix-headline")).textContent);
+
+    /* ---- sorting ---- */
+    check("opens sorted by revenue share, largest first, missing last", same(t.ids(), ["9", "11", "13", "10", "12"]) && t.sortBtn("revenue_share").closest("th").getAttribute("aria-sort") === "descending", t.ids().join());
+    Object.keys(BLANK).forEach(function (key) {
+      var seen = [], ok = true, focus = true;
+      for (var i = 0; i < 2; i++) {
+        t.press(t.sortBtn(key));
+        var ids = t.ids(), blank = BLANK[key], tail = ids.slice(ids.length - blank.length).sort();
+        if (blank.length && !same(tail, blank)) ok = false;
+        if (d.activeElement !== t.sortBtn(key)) focus = false;
+        seen.push(t.sortBtn(key).closest("th").getAttribute("aria-sort") + " " + ids.join());
+      }
+      check("sort by " + key + ": both directions" + (BLANK[key].length ? ", missing values last" : ""), ok && seen[0].split(" ")[0] !== seen[1].split(" ")[0], seen.join(" | "));
+      check("sort by " + key + ": keyboard focus stays on the header button", focus, d.activeElement && d.activeElement.outerHTML.slice(0, 80));
+    });
+    t.press(t.sortBtn("product_id"));
+    if (t.sortBtn("product_id").closest("th").getAttribute("aria-sort") !== "ascending") t.press(t.sortBtn("product_id"));
+    check("codes sort as numbers: 9 before 10", same(t.ids(), ["9", "10", "11", "12", "13"]), t.ids().join());
+
+    /* ---- one filter state ---- */
+    var cell = t.matrix("AZ");
+    t.press(cell);
+    check("matrix cell filters the table", same(t.ids(), ["10", "13"]) && /^Showing 2 of 5 products/.test(t.count()), t.count());
+    check("matrix cell keeps the focus and is pressed", d.activeElement === cell && cell.getAttribute("aria-pressed") === "true");
+    check("the cell presses the ABC and XYZ chips and adds two pills", t.chip("abc_class", "A").getAttribute("aria-pressed") === "true" && t.chip("xyz_class", "Z").getAttribute("aria-pressed") === "true" && same(t.pills().map(function (p) { return p.textContent; }), ["ABC A", "XYZ Z"]), t.pills().map(function (p) { return p.textContent; }));
+    t.press(cell);
+    check("a second click on the cell clears it", t.rows().length === 5 && cell.getAttribute("aria-pressed") === "false" && !t.pills().length && d.activeElement === cell);
+    var growing = t.chip("lifecycle_stage", "growing");
+    t.press(growing); t.press(cell);
+    check("chip and cell combine", same(t.ids(), ["13"]) && /^Showing 1 of 5 products/.test(t.count()), t.ids().join());
+    t.press(cell);
+    check("clearing the cell keeps the other filters", same(t.ids(), ["13"]) && growing.getAttribute("aria-pressed") === "true");
+    t.press(growing);
+    check("a chip keeps the keyboard focus after filtering", d.activeElement === growing && growing.isConnected && t.rows().length === 5);
+    t.press(t.chip("abc_class", "A")); t.press(t.chip("xyz_class", "Z"));
+    check("choosing both chips by hand selects the same cell", t.matrix("AZ").getAttribute("aria-pressed") === "true");
+    t.press(t.chip("abc_class", "B"));
+    check("a second ABC value leaves no single cell selected", t.$$('[aria-pressed="true"]', t.$(".matrix")).length === 0);
+    check("chips of one group add up, groups narrow down", same(t.ids(), ["10", "13"]), t.ids().join());
+    var cells = t.$$(T("cell"), t.$(".matrix")), chips = t.$$(T("chip"));
+    check("cells, chips and sort controls are real buttons in the tab order", cells.concat(chips, t.$$(T("sort"))).every(function (b) { return b.tagName === "BUTTON" && b.tabIndex === 0; }));
+    t.press(t.$(T("clear")));
+    check("Clear filters resets everything and moves to the search box", t.rows().length === 5 && !t.pills().length && d.activeElement === t.$(T("search")) && t.$$(T("chip") + '[aria-pressed="true"]').length === 0);
+
+    /* ---- search and pills ---- */
+    d.body.focus(); t.$(T("sort")).focus();
+    check("/ moves to the search box", t.key(d.activeElement, "/").defaultPrevented && d.activeElement === t.$(T("search")));
+    t.type("eleven");
+    check("search matches the description, any case", same(t.ids(), ["11"]) && t.pills()[0].textContent === "Search: eleven", t.ids().join());
+    t.type("1");
+    check("search matches the code", t.ids().sort().join() === "10,11,12,13", t.ids().join());
+    t.press(t.chip("abc_class", "A")); t.press(t.chip("xyz_class", "Z"));
+    check("search and chips combine", t.ids().sort().join() === "10,13" && t.pills().length === 3, t.ids().join());
+    t.press(t.pills()[0]);
+    check("removing a pill clears that filter only and focuses the next pill", t.$(T("search")).value === "" && t.pills().length === 2 && d.activeElement === t.pills()[0] && d.activeElement.textContent === "ABC A", d.activeElement.textContent);
+    t.press(t.pills()[1]);
+    check("removing the last pill in the row focuses the search box, and the chip is released", d.activeElement === t.$(T("search")) && t.chip("xyz_class", "Z").getAttribute("aria-pressed") === "false" && t.pills().length === 1);
+    t.type("nothing matches this");
+    check("no match: empty state and a zero count", !t.rows().length && /No products match/.test(t.$(T("state")).textContent) && /^Showing 0 of 5 products/.test(t.count()), t.count());
+    t.press(t.$(T("state-action")));
+    check("the empty state's button clears the filters", t.rows().length === 5 && d.activeElement === t.$(T("search")));
+    t.press(t.matrix("CZ"));
+    check("an empty matrix cell gives the empty state", !t.rows().length && !!t.$(T("state")));
+    t.press(t.matrix("CZ"));
+    var widths = function () { return t.rows().filter(function (r) { return r.dataset.id === "11"; })[0].querySelector('[data-key="revenue_share"] b').style.getPropertyValue("--w"); };
+    var before = widths(); t.type("eleven");
+    check("filtering does not rescale the bars", widths() === before && before === "5.6%", before + " " + widths());
+    t.type("");
+
+    /* ---- drawer ---- */
+    var row = function (id) { return t.rows().filter(function (r) { return r.dataset.id === id; })[0]; };
+    var sentence = function () { return t.$(T("profile-sentence"), t.drawer()); };
+    row("9").focus(); t.key(row("9"), "Enter");
+    await until(function () { return sentence() && t.$(T("spark")); }, "profile 9");
+    check("Enter opens the drawer, which takes the focus and marks the row", d.activeElement === t.drawer() && row("9").getAttribute("aria-selected") === "true");
+    check("profile sentence uses the sent values", sentence().textContent === "An inactive product with lumpy demand, ABC class C, XYZ class X.", sentence().textContent);
+    var tiles = t.$$(T("class-tile"));
+    check("four class tiles, each with the value and one line of meaning", tiles.length === 4 && tiles.every(function (x) { return t.$("p", x); }) && /No sales in the last 8 training weeks/.test(tiles[3].textContent), tiles.map(function (x) { return x.textContent; }).join("|"));
+    var lifts = t.$$(T("lift")).map(function (x) { return x.textContent; }), bars = t.$$(T("lift-fill")).map(function (x) { return x.style.getPropertyValue("--w"); });
+    check("bought together: sorted by lift, bars relative to the largest", same(lifts, ["3.00×", "2.00×", "1.20×"]) && same(bars, ["100.0%", "66.7%", "40.0%"]), lifts + " " + bars);
+    check("the lift explanation is there", /Lift above 1 means/.test(t.$(T("companions")).textContent));
+    check("sparkline: the last 12 weeks, with the gap and its range", /last 12 weeks/i.test(t.$(T("history")).textContent) && (t.$(T("spark") + " path").getAttribute("d").match(/M/g) || []).length === 2 && /low 903, high 914 units.*gap/.test(t.$(T("spark-note")).textContent), t.$(T("spark-note")).textContent);
+    check("facts show only values that were sent", t.$$(T("fact")).length === 5, t.$$(T("fact")).length);
+    check("primary button goes to the forecast", t.$(T("forecast-this")).getAttribute("href") === "predict.html?product=9");
+    await t.close();
+    check("Esc closes the drawer and the focus returns to the row", d.activeElement === row("9") && row("9").getAttribute("aria-selected") === "false");
+
+    t.key(row("9"), " ");
+    await until(function () { return t.$(T("spark")); }, "profile 9 again");
+    check("Space opens it too; the history of a product is asked for once", S.forecasts.filter(function (i) { return i === "9"; }).length === 1, S.forecasts.join());
+    t.$(T("drawer-close")).click();
+    check("the close button returns the focus to the row", d.activeElement === row("9"));
+    await until(function () { return !t.$(T("drawer")); }, "drawer gone");
+
+    t.press(row("10"));
+    await until(function () { return sentence(); }, "profile 10"); await wait(150);
+    check("no companions: empty state", /No companion products/.test(t.$(T("companions")).textContent) && !t.$(T("pair")));
+    check("history failed: the sparkline is left out, the profile stays", !t.$(T("spark")) && t.$(T("history")).textContent === "" && !!sentence());
+    check("new has its meaning", /First sale within the last 12 training weeks/.test(t.$$(T("class-tile"))[3].textContent));
+    await t.close();
+    t.press(row("10")); await until(function () { return sentence(); }, "profile 10 again"); await wait(100);
+    check("a failed history is asked for again", S.forecasts.filter(function (i) { return i === "10"; }).length === 2, S.forecasts.join());
+    await t.close();
+    t.press(row("11")); await until(function () { return sentence(); }, "profile 11"); await wait(150);
+    check("empty history: no sparkline", !t.$(T("spark")));
+    check("an unknown lifecycle value gets no made-up meaning", /zombie/.test(t.$$(T("class-tile"))[3].textContent) && !t.$("p", t.$$(T("class-tile"))[3]));
+    await t.close();
+    t.press(row("12")); await until(function () { return sentence(); }, "profile 12");
+    check("missing classes: a plain sentence and n/a tiles", sentence().textContent === "A product." && t.$$(T("class-tile")).every(function (x) { return /n\/a/.test(x.textContent) && !t.$("p", x); }), sentence().textContent);
+    await t.close();
+
+    /* ---- late answers ---- */
+    S.hold.forecast13 = true;
+    t.press(row("13")); await until(function () { return sentence(); }, "profile 13 without history");
+    check("the profile does not wait for the history", !t.$(T("spark")));
+    await t.close();
+    S.release("forecast13"); await wait(200);
+    check("a history that arrives after closing draws nothing", !t.$(T("spark")) && !t.$(T("drawer")));
+    t.press(row("13")); await until(function () { return t.$(T("spark")); }, "13 from the cache");
+    check("that late answer is kept for the next opening", S.forecasts.filter(function (i) { return i === "13"; }).length === 1, S.forecasts.join());
+    await t.close();
+    S.forecasts.length = 0;
+    var f2 = await stubbed(1100), u = tools(f2), S2 = u.w.__stub;
+    await until(function () { return u.rows().length === 5; }, "second stub");
+    var row2 = function (id) { return u.rows().filter(function (r) { return r.dataset.id === id; })[0]; };
+    S2.hold.forecast13 = true;
+    u.press(row2("13")); await until(function () { return u.$(T("profile-sentence")); }, "13 held"); await u.close();
+    u.press(row2("9")); await until(function () { return u.$(T("spark")); }, "9 open");
+    S2.release("forecast13"); await wait(200);
+    check("a late history never lands in another product's drawer", u.$$(T("spark")).length === 1 && /low 903/.test(u.$(T("spark-note")).textContent), u.$(T("spark-note")).textContent);
+    await u.close();
+    S2.hold.profile13 = true;
+    u.press(row2("13")); await wait(100); await u.close();
+    u.press(row2("9")); await until(function () { return u.$(T("profile-sentence")); }, "9 after a held profile");
+    S2.release("profile13"); await wait(200);
+    check("a late profile is ignored once the drawer shows another product", /^An inactive product/.test(u.$(T("profile-sentence")).textContent) && u.$$(T("profile-sentence")).length === 1);
+    await u.close();
+    S2.failProfile = 1;
+    u.press(row2("9")); await until(function () { return u.$(T("retry")); }, "profile error");
+    check("a failed profile says so and offers Retry", /could not be loaded: No connection/.test(u.$(T("drawer")).textContent));
+    u.$(T("retry")).click(); await until(function () { return u.$(T("profile-sentence")); }, "retry");
+    check("Retry loads the profile", !u.$(T("retry")));
+    await u.close();
+
+    /* ---- phone sort ---- */
+    var f3 = await stubbed(390), p = tools(f3), pd = p.d;
+    await until(function () { return p.rows().length === 5; }, "phone stub");
+    var pick = p.$(T("sort-select")), dir = p.$(T("sort-dir"));
+    check("Sort by lists every sortable column and shows the current sort", pick.options.length === 9 && pick.value === "revenue_share" && dir.textContent === "Descending", pick.options.length + " " + pick.value);
+    var choose = function (key) { pick.focus(); pick.value = key; pick.dispatchEvent(new p.w.Event("change", { bubbles: true })); };
+    var tops = function () { return p.rows().slice().sort(function (a, b) { return rect(a).top - rect(b).top; }).map(function (r) { return r.dataset.id; }).join(); };
+    choose("product_id");
+    check("choosing a column reorders the cards", tops() === "9,10,11,12,13" && dir.textContent === "Ascending", tops());
+    check("Sort by keeps the keyboard focus", pd.activeElement === pick);
+    p.press(dir);
+    check("the direction button turns the order and keeps the focus", tops() === "13,12,11,10,9" && dir.textContent === "Descending" && pd.activeElement === dir, tops());
+    check("phone control and headers share one sort", p.sortBtn("product_id").closest("th").getAttribute("aria-sort") === "descending");
+    choose("export_share");
+    var a = tops(); p.press(dir); var b = tops();
+    check("missing values stay last on the phone too, both ways", /(10,12|12,10)$/.test(a) && /(10,12|12,10)$/.test(b) && a !== b, a + " | " + b);
+
+    /* ---- load states ---- */
+    var bad = await stubbed(1100, function () {
+      var n = 0; ShelfApi.getIntelligence = function () { n++; return Promise.resolve(n === 1 ? { ok: false, error: "Server is down." } : { ok: true, data: [] }); };
+    });
+    var q = tools(bad);
+    await until(function () { return q.$(T("retry")); }, "load error");
+    check("load error: message and Retry", /could not be loaded: Server is down/.test(q.$(T("page-content")).textContent));
+    q.$(T("retry")).click(); await until(function () { return /No product profiles/.test(q.$(T("page-content")).textContent); }, "empty data");
+    check("no rows: empty state, no ledger", !q.$(T("ledger")) && !!q.$(T("state")));
   }
 
   (async function () {
     try {
-      await run("f1100", 1100, 4);
-      await run("f390", 390, 1);
+      await layout("f1440", 1440);
+      await layout("f1100", 1100);
+      await layout("f390", 390);
+      var deep = tools(await frame("deep"));
+      watch(deep.w);
+      await until(function () { return deep.$(T("profile-sentence")) && deep.$(T("spark")); }, "?product= drawer");
+      check("?product= opens that profile, from the mock files", /85123A/.test(deep.drawer().textContent) && deep.$$(T("pair")).length > 0, deep.drawer().textContent.slice(0, 80));
+      await deep.close();
+      check("closing it focuses that product's row", deep.d.activeElement.dataset.id === "85123A", deep.d.activeElement.tagName);
+      await behaviour();
+      deep.d.documentElement.dataset.theme = "dark"; var dark = deep.w.getComputedStyle(deep.$(".mcell")).color + deep.w.getComputedStyle(deep.d.body).backgroundColor;
+      deep.d.documentElement.dataset.theme = "light"; var light = deep.w.getComputedStyle(deep.$(".mcell")).color + deep.w.getComputedStyle(deep.d.body).backgroundColor;
+      check("both themes colour the page from the tokens", dark !== light, dark);
+      check("body has the kit class and every icon used exists", deep.d.body.classList.contains("kit") && deep.$$("use").every(function (u) { return deep.$(u.getAttribute("href")); }));
+      var src = (await (await fetch("../js/intelligence.js")).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+      check("intelligence.js: no innerHTML, insertAdjacentHTML, document.write, eval or inline handlers", src.length > 5000 && !/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bon[a-z]+=["']/.test(src), src.length);
+      // state.filters.abc_class = [...] is the chosen filter, not a product's class.
+      var worked = src.replace(/state\.filters\.\w+\s*=/g, "").match(/\.(adi|cv2)\s*[<>]|\.(abc_class|xyz_class|pattern_class|lifecycle_stage)\s*=[^=]|\.(revenue_share|weeks_since_last_sale)\s*[<>]/);
+      check("intelligence.js: no class or lifecycle stage is worked out", !worked, worked && worked[0]);
+      check("no script errors", !pageErrors.length, pageErrors.join("; "));
     } catch (e) {
       check("no exceptions", false, e && e.stack || e);
     }

@@ -462,7 +462,7 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     var src = await (await fetch("../js/ui.js")).text();
     check("ui.js: no innerHTML", src.length > 5000 && !/innerHTML/.test(src));
     check("ui.js: no outerHTML, insertAdjacentHTML, document.write, eval or inline handlers", !/outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bon[a-z]+=/.test(src));
-    var names = "S,barcode,button,callout,card,cls,code,drawer,filterChips,flag,gain,group,guide,httpChip,ledger,lifecycle,notServed,num,orderStatus,pattern,risk,search,segmented,slider,stamp,stat" + "Strip,state,toast,xyz";
+    var names = "S,barcode,button,callout,card,classTiles,cls,code,drawer,filterChips,flag,gain,glyphStrip,group,guide,httpChip,ledger,lifecycle,lifecycleGlyph,notServed,num,orderStatus,pattern,pills,risk,search,segmented,slider,spark,stamp,stat" + "Strip,state,toast,xyz";
     check("ui.js: exactly the planned functions", Object.keys(U).sort().join() === names.split(",").sort().join(), Object.keys(U).sort().join());
     check("the icons the kit asks for exist", Array.prototype.every.call(document.querySelectorAll("use"), function (u) { return document.querySelector(u.getAttribute("href")); }));
     check("no horizontal scroll", document.documentElement.scrollWidth <= window.innerWidth, document.documentElement.scrollWidth + " > " + window.innerWidth);

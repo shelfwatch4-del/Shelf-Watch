@@ -244,6 +244,28 @@ a{color:inherit}
 .fchip[aria-pressed="true"] .n{color:var(--y);border-color:var(--solid-edge)}
 .fchip svg{width:22px;height:14px}
 .fchip .bars rect{fill:currentColor}
+/* Glyph strip, active-filter pills, class tiles, sparkline caption (kit 05) */
+.gstrip{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.5em;column-gap:12px}
+.gstrip li{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;height:34px;border-bottom:1px solid var(--ln2)}
+.gstrip .trk{display:block;height:10px;background:var(--bin)}
+.gstrip .trk b{display:block;height:100%;width:var(--w);min-width:4px;background:var(--bar)}
+.gstrip .of{text-align:right;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pills:empty{display:none}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:28px;padding:3px 8px 3px 10px;border:1.5px solid var(--ink);background:var(--ysoft);color:var(--ink);font:600 13px var(--f-body);cursor:pointer}
+.pill:hover{background:var(--pn2)}
+.pill .ic{width:12px;height:12px}
+.ctiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--ln);border:1px solid var(--ln)}
+.ctiles>div{background:var(--pn);padding:10px 12px;display:grid;gap:6px;align-content:start;justify-items:start}
+.ctiles p{margin:0;font-size:13px;color:var(--mu);line-height:1.35}
+.spark-note{margin:4px 0 0;font-size:12.5px;color:var(--mu)}
+.fchip .ln{fill:none;stroke:currentColor;stroke-width:2}
+.fchip .cls{width:20px;height:20px;font-size:13px}
+.fchip[aria-pressed="true"] .cls{color:inherit;border-color:currentColor}
+.fchip .cls svg,.fchip .xyz svg{stroke:currentColor}
+.fchip .xyz{color:inherit}
+.fchip .cls.B{box-shadow:inset 0 -3px 0 var(--bar)}
+@media (max-width:760px){.gstrip{grid-template-columns:7em minmax(0,1fr) 4.5em}}
 
 /* =====================================================================
    7. LABELS AND BADGES
@@ -962,6 +984,15 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
           </div>
           <div class="card-foot"><span class="src mock"><svg class="ic" style="width:14px;height:14px"><use href="#i-db"/></svg>Sample data · mock mode</span><button class="btn btn-sm"><svg class="ic"><use href="#i-down"/></svg>Export CSV</button></div>
         </div>
+        <div class="card reveal"><div class="card-tape"><span class="loc">A5-02</span><h3>Glyph strip, active filters, class tiles</h3></div>
+          <div class="card-body stack">
+            <ul class="gstrip" aria-label="Demand pattern, sample counts">
+              <li><span class="glyph">smooth</span><span class="trk" aria-hidden="true"><b style="--w:80%"></b></span><span class="of">24 of 30</span></li>
+              <li><span class="glyph">erratic</span><span class="trk" aria-hidden="true"><b style="--w:20%"></b></span><span class="of">6 of 30</span></li>
+            </ul>
+            <div class="pills"><button type="button" class="pill">ABC A<svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><button type="button" class="pill">Search: bag<svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+            <div class="ctiles"><div><span class="micro">ABC class</span><span class="cls A">A</span><p>One of the products bringing in the most revenue.</p></div><div><span class="micro">XYZ class</span><span class="xyz">X</span><p>Demand is steady and easy to forecast.</p></div></div>
+          </div></div>
       </section>
 
       <!-- ============================== 06 CHARTS ============================== -->
@@ -1169,7 +1200,7 @@ var XYZ={X:'M1 6h20',Y:'M1 6c3-5 5-5 7 0s4 5 6 0 4-5 7 0',Z:'M1 9l3-7 3 9 3-10 3
 function xyz(k){var s=S('svg',{viewBox:'0 0 22 12','aria-hidden':'true'});s.append(S('path',{d:XYZ[k]}));return H('span',{class:'xyz',title:{X:'X: steady sales',Y:'Y: some variation',Z:'Z: erratic sales'}[k]},[s,k])}
 var PAT={smooth:[8,8,8,8],erratic:[4,12,6,10],intermittent:[8,0,8,0],lumpy:[3,0,12,0]};
 function pat(k){var s=S('svg',{viewBox:'0 0 22 14',class:'bars','aria-hidden':'true'});PAT[k].forEach(function(h,i){if(h)s.append(S('rect',{x:i*5.6,y:14-h,width:4,height:h}))});return H('span',{class:'glyph'},[s,k])}
-var LIFE={growing:'M2 12C8 12 12 9 19 3M14 3h5v5',mature:'M2 9c4-6 8-6 12-6h7M17 0l3 3-3 3',declining:'M2 3c6 0 10 3 17 9M14 12h5V7',new:'M3 9h4v4H3zM10 9l7-6M12 3h5v5',inactive:'M2 7h4M9 7h4M16 7h4'};
+var LIFE={growing:'M2 12C8 12 12 9 19 3M14 3h5v5',mature:'M2 10c4-6 8-6 12-6h6M17 1l3 3-3 3',declining:'M2 3c6 0 10 3 17 9M14 12h5V7',new:'M3 9h4v4H3zM10 9l7-6M12 3h5v5',inactive:'M2 7h4M9 7h4M16 7h4'};
 function life(k){var s=S('svg',{viewBox:'0 0 22 14','aria-hidden':'true'});s.append(S('path',{d:LIFE[k],class:'ln'}));return H('span',{class:'glyph'},[s,k])}
 ['X','Y','Z'].forEach(function(k){$('#xyz-demo').append(xyz(k))});
 ['smooth','erratic','intermittent','lumpy'].forEach(function(k){$('#pat-demo').append(pat(k))});

@@ -139,6 +139,12 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 - **Sliders**: icon, label, a value **readout** in a stencil box, a thick track filled up to the value (`--p`), a yellow tab thumb, and real tick labels underneath.
 - **Filter chips**: glyph + word + count, toggled with `aria-pressed`. Pressed chips are ink with the count in yellow.
 
+**Filtering and profile parts** [05]
+- **Active-filter pills**: one per active filter value, each a button with ✕. After removal the focus goes to the next pill, else the search box.
+- **Glyph strip**: word with its glyph, a bar scaled to the total, and "k of N". Display only; lists only the classes in the data.
+- **Class tiles**: a label, the class glyph and one line of meaning. A value without a known meaning gets none.
+- **Sparkline**: starts at zero, leaves a gap for a missing week, has the range in words under it, and is left out when there is no history.
+
 ### 6.4 Vocabulary of labels [03]
 | Thing | Look |
 |---|---|
@@ -163,6 +169,7 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 - Sticky header under the page header (2 px ink bottom); a table wider than its box scrolls inside the box and the header sticks there. Mono uppercase header labels, sort buttons inside `th` with `aria-sort`, and a triangle that flips.
 - Each column type looks different: **codes** in mono with a barcode, **names** in semibold and allowed to wrap, **classes** as glyph chips, **numbers** right-aligned and tabular, **shares and rates** as an in-cell bar plus value (bar max = the column max, or a fixed sensible max stated in the header tooltip). One "hot" value (above a threshold) gets a yellow bar.
 - Ledger rhythm: faint row rules, with a stronger rule every 5th row.
+- **Display rule, product ledger**: on Product intelligence a **return rate of 5% or more** is the "hot" value (yellow bar). It is a display rule only, to draw the eye: it changes no class, risk or action, no document or API defines it as a limit, and the number shown is the API's. The column tooltip states it.
 - **Row scanner**: a 4 px yellow bar slides down the left edge on hover or focus. The selected row is `--ysoft`. Rows are focusable (`tabindex=0`); Enter or Space opens the detail.
 - Density toggle (Comfortable / Compact), remembered in `localStorage`.
 - A count line above the table ("Showing 30 of 100 products, sorted by revenue share") with `aria-live="polite"`.
@@ -375,7 +382,8 @@ dashboard/
   js/motion.js              Shelf.motion: reveal, countUp, tilt, magnetic, headerScroll, sectionSpy, reducedMotion()
   js/ui.js                  Shelf.ui: card, stat, statStrip, callout, guide, spec, risk, stamp, cls, xyz, pattern,
                             lifecycle, group, orderStatus, httpChip, gain, flag, barcode, button, segmented, slider,
-                            filterChips, ledger(table spec), drawer, toast, state(loading|empty|error)
+                            filterChips, search, glyphStrip, pills, classTiles, spark, ledger(table spec), drawer, toast,
+                            state(loading|empty|error)
   js/charts.js              Shelf.charts: scales, hatch, frame (resize redraw), scanner, asTable toggle, forecast, hbars, diverging,
                             lollipop, waterfall, beeswarm, columns, bullet, replay, calendar (niceTicks: js/common.js)
   js/pictograms.js          Shelf.pict: cartons, chanceGrid, binGauge, leadRoad, abcXyzMatrix, balance, funnel,

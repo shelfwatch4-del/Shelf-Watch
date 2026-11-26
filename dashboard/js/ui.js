@@ -149,13 +149,11 @@
   function pattern(k) { return has(PATTERNS, k) ? badge("glyph", [patternGlyph(k), k]) : plain(k); }
 
   var LIFE = {
-    "new": "M3 9h4v4H3zM10 9l7-6M12 3h5v5", growing: "M2 12C8 12 12 9 19 3M14 3h5v5", mature: "M2 9c4-6 8-6 12-6h7M17 0l3 3-3 3",
+    "new": "M3 9h4v4H3zM10 9l7-6M12 3h5v5", growing: "M2 12C8 12 12 9 19 3M14 3h5v5", mature: "M2 10c4-6 8-6 12-6h6M17 1l3 3-3 3",
     declining: "M2 3c6 0 10 3 17 9M14 12h5V7", inactive: "M2 7h4M9 7h4M16 7h4"
   };
-  function lifecycle(k) {
-    if (!has(LIFE, k)) return plain(k);
-    return badge("glyph", [S("svg", { viewBox: "0 0 22 14", "aria-hidden": "true" }, S("path", { d: LIFE[k], "class": "ln" })), k]);
-  }
+  function lifecycleGlyph(k) { return has(LIFE, k) ? S("svg", { viewBox: "0 0 22 14", "aria-hidden": "true" }, S("path", { d: LIFE[k], "class": "ln" })) : null; }
+  function lifecycle(k) { return has(LIFE, k) ? badge("glyph", [lifecycleGlyph(k), k]) : plain(k); }
 
   function group(code) {
     var labels = window.ShelfLabels, short = labels && labels.groupShort(code);
@@ -272,13 +270,60 @@
         type: "button", class: "fchip", "data-test": "chip", on: {
           click: function () { pressed[item.key] = !pressed[item.key]; paint(); if (o.onChange) o.onChange(keys(), item.key); }
         }
-      }, [glyph, item.label, missing(item.count) ? null : H("span", { class: "n", text: num(item.count) })]);
+      , "aria-label": item.aria }, [glyph, item.label, missing(item.count) ? null : H("span", { class: "n", text: num(item.count) })]);
     });
     function paint() { chips.forEach(function (c, i) { c.setAttribute("aria-pressed", bool(pressed[o.items[i].key])); }); }
     var node = H("div", { class: "fchips", role: o.label ? "group" : null, "aria-label": o.label, "data-test": "chips" }, chips);
     node.set = function (list) { pressed = {}; list.forEach(function (k) { pressed[k] = true; }); paint(); };
     node.set(o.value || []);
     return node;
+  }
+
+  // A strip of classes: word with its glyph, a bar scaled to the total, and "k of N". items: [{node, count}]
+  function glyphStrip(o) {
+    return H("ul", { class: "gstrip", "aria-label": o.label, "data-test": "strip" }, o.items.map(function (item) {
+      var share = o.total ? item.count / o.total : 0;
+      return H("li", { "data-test": "strip-row" }, [
+        H("span", { "data-test": "strip-name" }, item.node),
+        H("span", { class: "trk", "aria-hidden": "true", "data-test": "strip-track" }, H("b", { style: "--w:" + (share * 100).toFixed(2) + "%", "data-test": "strip-fill" })),
+        H("span", { class: "of", "data-test": "strip-count", text: num(item.count) + " of " + num(o.total) })
+      ]);
+    }));
+  }
+
+  // Active filters, each removed by its own button. onRemove(key, index); node.set([{key, label}]) redraws.
+  function pills(o) {
+    var node = H("div", { class: "pills", role: "group", "aria-label": o.label, "data-test": "pills" });
+    node.set = function (items) {
+      Shelf.replace(node, items.map(function (item, i) {
+        return H("button", {
+          type: "button", class: "pill", "data-test": "pill", "aria-label": "Remove filter " + item.label,
+          on: { click: function () { o.onRemove(item.key, i); } }
+        }, [item.label, icon("x")]);
+      }));
+    };
+    return node;
+  }
+
+  // items: [{label, node, text}]
+  function classTiles(items) {
+    return H("div", { class: "ctiles", "data-test": "class-tiles" }, items.map(function (t) {
+      return H("div", { "data-test": "class-tile" }, [H("span", { class: "micro", text: t.label }), t.node, t.text ? H("p", { text: t.text }) : null]);
+    }));
+  }
+
+  // A line from zero to the largest value; a missing value leaves a gap. Returns null when there is nothing to draw.
+  function spark(values, label) {
+    var known = values.filter(function (v) { return !missing(v); }), top = Math.max.apply(null, known.concat([0])), pen = false, d = "";
+    if (!known.length) return null;
+    values.forEach(function (v, i) {
+      if (missing(v)) { pen = false; return; }
+      var x = values.length > 1 ? i / (values.length - 1) * 398 + 1 : 200, y = 68 - (top ? v / top * 66 : 0);
+      d += (pen ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1) + (pen ? "" : "h.1");
+      pen = true;
+    });
+    return S("svg", { viewBox: "0 0 400 70", "class": "spark", style: "height:70px", preserveAspectRatio: "none", role: "img", "aria-label": label, "data-test": "spark" },
+      S("path", { d: d, "vector-effect": "non-scaling-stroke" }));
   }
 
   var searches = [];
@@ -330,7 +375,7 @@
   // columns: [{key, label, group, type, sort, max, hotAbove, decimals, unit, format(v, row), render(v, row), text, href(row)}]
   //   type: code | name | class | num | bar | action. sort: false, or a function (row) -> the value to sort by.
   //   max: where an in-cell bar is full (default: the largest value). hotAbove: from this value the bar is yellow.
-  // rows, total, sortKey, sortDir ("asc" | "desc"), onRow(row, tr), rowKey, density, countLabel ("products"), caption, hint,
+  // rows, total, sortKey, sortDir ("asc" | "desc"), naturalSort, onRow(row, tr), rowKey, density, countLabel ("products"), caption, hint,
   // empty: {title, text, action}. node.update(rows, total) shows other rows; node.select(row or null) marks one.
   function ledger(o) {
     var cols = o.columns, rows = o.rows || [], total = o.total, noun = o.countLabel || "rows";
@@ -345,9 +390,12 @@
 
     function compare(a, b) {
       var c = colOf(sortKey), x = valueOf(c, a), y = valueOf(c, b);
-      if (missing(x) || missing(y)) return missing(x) - missing(y); // missing values stay last in both directions
-      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en-GB")) * dir;
+      if (missing(x) || missing(y)) return missing(x) - missing(y) || tie(a, b); // missing values stay last in both directions
+      return (typeof x === "number" && typeof y === "number" ? x - y : alpha(x, y)) * dir || tie(a, b);
     }
+    function alpha(x, y) { return String(x).localeCompare(String(y), "en-GB", o.naturalSort ? { numeric: true, sensitivity: "base" } : undefined); }
+    // naturalSort: numbers inside text count as numbers ("9" before "10"), and equal values go by row key in either direction.
+    function tie(a, b) { return o.naturalSort && o.rowKey ? alpha(a[o.rowKey], b[o.rowKey]) : 0; }
 
     function sortBy(key) {
       dir = key === sortKey ? -dir : isNumber(colOf(key)) ? -1 : 1;
@@ -369,6 +417,7 @@
     function starts(i) { return i > 0 && (cols[i].group || "") !== (cols[i - 1].group || ""); }
 
     function headTitle(c) {
+      if (c.title) return c.title;
       var parts = [];
       if (c.type === "bar" && !missing(c.max)) parts.push("Bars are full at " + withUnit(num(c.max), c.unit) + ".");
       if (c.type === "bar" && !missing(c.hotAbove)) parts.push("Yellow from " + withUnit(num(c.hotAbove), c.unit) + ".");
@@ -387,7 +436,7 @@
       else if (c.type === "code") kids = code(v);
       else if (c.type === "class") kids = has(CLASS_CELLS, c.key) ? CLASS_CELLS[c.key](v) : plain(v);
       else if (c.type === "bar") kids = missing(v) ? "n/a" : barCell(c, Number(v), text, max);
-      else if (c.type === "action") kids = H("a", { class: "go", href: c.href(row), "data-test": "go" }, [c.text || c.label, icon("arrow")]);
+      else if (c.type === "action") kids = H("a", { class: "go", href: c.href(row), "aria-label": c.linkLabel ? c.linkLabel(row) : null, "data-test": "go" }, [c.text || c.label, icon("arrow")]);
       else kids = isNumber(c) ? text : missing(v) ? "n/a" : String(v);
       var names = [c.type === "name" ? "name" : "", isNumber(c) ? "num" : "", starts(i) ? "gs" : ""].filter(Boolean).join(" ");
       return H("td", { role: "cell", class: names || null, "data-label": c.label || c.text, "data-test": "cell", dataset: { key: c.key } }, kids);
@@ -395,7 +444,7 @@
 
     function open(row, tr) { if (o.onRow) o.onRow(row, tr); }
     function rowNode(row, maxes) {
-      var tr = H("tr", { role: "row", "data-test": "row", tabindex: o.onRow ? 0 : null, "aria-selected": o.onRow ? bool(selected !== null && keyOf(row) === selected) : null },
+      var tr = H("tr", { role: "row", "data-test": "row", "data-id": o.rowKey ? row[o.rowKey] : null, tabindex: o.onRow ? 0 : null, "aria-selected": o.onRow ? bool(selected !== null && keyOf(row) === selected) : null },
         cols.map(function (c, i) { return cell(c, i, row, maxes[i]); }));
       if (!o.onRow) return tr;
       tr.addEventListener("click", function (e) { if (!e.target.closest("a, button, input, select, label")) open(row, tr); });
@@ -564,8 +613,8 @@
 
   Shelf.ui = {
     S: S, num: num, card: card, statStrip: statStrip, callout: callout, guide: guide, risk: risk, stamp: stamp, cls: cls, xyz: xyz,
-    pattern: pattern, lifecycle: lifecycle, group: group, orderStatus: orderStatus, httpChip: httpChip, gain: gain, flag: flag,
+    pattern: pattern, lifecycle: lifecycle, lifecycleGlyph: lifecycleGlyph, group: group, orderStatus: orderStatus, httpChip: httpChip, gain: gain, flag: flag,
     notServed: notServed, barcode: barcode, code: code, button: button, segmented: segmented, slider: slider, filterChips: filterChips,
-    search: search, ledger: ledger, drawer: drawer, toast: toast, state: state
+    glyphStrip: glyphStrip, pills: pills, classTiles: classTiles, spark: spark, search: search, ledger: ledger, drawer: drawer, toast: toast, state: state
   };
 })();
