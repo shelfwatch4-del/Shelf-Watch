@@ -14,13 +14,13 @@ Each card follows the same order: a few numbers you can scan, one plain sentence
 
 ### Seven rules
 
-1. **One story per card.** Every card opens with a headline sentence computed from the data ("Next week is forecast at 902 units, below the 12-week average of 1,205"). Never a generic sentence.
+1. **One story per card.** Every card that shows data opens with a headline sentence computed from that data ("Next week is forecast at 902 units, below the 12-week average of 1,205"). Never a generic sentence. A sentence is said once on a page: where a section band already says it, the card under it says something shorter. Cards that show no data (fixed text, forms, controls: H1-01, H2-01 to H2-04, P1-01, P3-01, V1-01, V4-01) need none.
 2. **Colour has three jobs only:** risk (red, orange, green), feature groups (five fixed hues, only where features are discussed), and the accent (safety yellow = "this one", the served model, the thing to act on). Everything else is ink, steel and shape.
 3. **Word plus shape for every class.** Risk has ▲ ◆ ●, ABC has solid, underlined and dashed tiles, XYZ has a line glyph, demand pattern has a bar glyph, lifecycle has an arrow. Nothing depends on colour alone.
 4. **Use the width.** Pages run up to 1440 px on a 12-column grid. Charts take 8 columns and the reading guide takes 4. There are no thin columns of text in the middle of empty space.
 5. **Numbers are for scanning.** Use stat strips, tabular figures, right-aligned numeric columns, bars inside cells, and a unit on every value.
 6. **Motion explains a change.** It is small (at most 3 degrees of tilt, 4 px of pull), plays once, and stops completely under `prefers-reduced-motion`.
-7. **Be honest about the data.** Every card has a source stamp, mock data is hatched, non-zero axes are labelled, small samples are tagged, ties are called ties, and anything that comes from a stored run rather than the served model is flagged.
+7. **Be honest about the data.** Every card that shows data has one source stamp, mock data is hatched, non-zero axes are labelled, small samples are tagged, ties are called ties, and anything that comes from a stored run rather than the served model is flagged.
 
 ### Avoid these (they make a site look AI-generated)
 
@@ -63,9 +63,11 @@ Light theme = **Day shift**, dark theme = **Night shift**. Set `data-theme` on `
 
 Other tokens: radius `--r: 2px` (never more), spacing `4 8 12 16 24 32 48 64`, easing `--ease: cubic-bezier(.2,.8,.2,1)` and `--ease-pop: cubic-bezier(.3,1.45,.55,1)`, durations `--t-fast 120ms`, `--t-mid 220ms`, `--t-slow 650ms`, page width `--page: 1440px`, gutter `clamp(16px, 3vw, 40px)`, header height `--hdr-h: 64px`.
 
-**Measured contrast** (WCAG, on `--pn` / `--bg`): Day shift: ink 15.3 / 13.4, muted 5.8 / 5.1, high text 6.2 / 5.4, medium text 5.9 / 5.1, low text 5.7 / 5.0. Night shift: ink 13.8 / 15.3, muted 6.3 / 7.0, high text 6.6, medium text 8.1, low text 7.9; text on `--solid` 6.6; `--bar` and every group colour at least 4.4 against the panel. Ink on yellow 10.5. Labels on fills and tints (kit, Day / Night): "Received" text `#041811` on `--lo` 4.50 / 6.86; matrix cell code (`.mcell .k`, opacity .86) on the deepest cell, AY, 5.18 / 4.54; text on an empty matrix cell (BZ, CX, CZ: `--mu` at full opacity) 5.80 / 6.29 on the panel and 4.59 / 5.20 on the hatch stripes. All pass AA for body text; re-measure any token or label you change.
+**Measured contrast** (WCAG, on `--pn` / `--bg`): Day shift: ink 15.3 / 13.4, muted 5.8 / 5.1, high text 6.2 / 5.4, medium text 5.9 / 5.1, low text 5.7 / 5.0. Night shift: ink 13.8 / 15.3, muted 6.3 / 7.0, high text 6.6, medium text 8.1, low text 7.9; text on `--solid` 6.6; `--bar` and every group colour at least 4.4 against the panel. Ink on yellow 10.5. Labels on fills and tints (Day / Night): "Received" is `--pn` on `--lo-t` (see 6.4); text on a deep matrix cell is `--mx-on` at full opacity, at least 4.7 / 5.6; a marked week in the stockout calendar is `--pn` on `--hi-t`; text on a what-if bar segment is `--pn` on the risk text colour; text on an empty matrix cell (BZ, CX, CZ: `--mu` at full opacity) 5.80 / 6.29 on the panel and 4.59 / 5.20 on the hatch stripes. All pass AA for body text; re-measure any token or label you change. **Measured on the pages (Task R11)**, lowest ratio of any small text, Day / Night: Home 4.99 / 6.29, Predict 4.70 / 5.90, Product intelligence 4.76 / 5.47, Inventory manager 5.03 / 5.78, Analysis 4.99 / 4.90. The outlined section numbers are decoration (`aria-hidden`) and are not counted. The yellow focus ring and input shadow are about 1.5:1 against a Day panel, below the 3:1 asked of a focus indicator; this is open.
 
-**Changes from v1** (record them in `CHANGE_REQUESTS.md`): added `--pn2 --ln2 --ysoft --shadow --dot`, text variants of the risk colours (the old orange failed AA as text), group colours, hatch and grid colours. The rule "no shadows" becomes "no blurred shadows; hard offset shadows only on things you can press."
+`css/tokens.css` also holds the three font stacks (`--f-display`, `--f-body`, `--f-mono`) and the spacing steps `--s1` to `--s8`. No page rule uses a colour that is not a token, except the text and edges on yellow (`#16212B`), the hazard stripe (`#141414`) and white paper in print.
+
+**Added over the first design system** (recorded in CR-005): `--pn2 --ln2 --ysoft --shadow --dot`, text variants of the risk colours (the old orange failed AA as text), group colours, hatch and grid colours. The rule "no shadows" becomes "no blurred shadows; hard offset shadows only on things you can press."
 
 ---
 
@@ -82,7 +84,7 @@ Other tokens: radius `--r: 2px` (never more), spacing `4 8 12 16 24 32 48 64`, e
 | Table numbers | Public Sans | 14.5px, `font-variant-numeric: tabular-nums` |
 | Codes, axis labels, location codes, micro labels | system mono `ui-monospace, 'Cascadia Mono', Consolas, monospace` | 11–13.5px; micro labels uppercase with 0.09em tracking |
 
-Rules: sentence case everywhere. Numbers use `en-GB` formatting with thousands separators. Every value carries its unit ("units", "%", "pts", "weeks"). Percentages have one decimal place, WAPE differences two ("−1.19 pts"), and minus signs are the real minus (−). No mono font is downloaded: the system mono is enough.
+Rules: sentence case everywhere. **Every number a page prints goes through `Shelf.formatNumber`** (`js/common.js`; `Shelf.ui.num` and the count-up are the same function): `en-GB` thousands separators, the real minus (−) and never "−0". Input fields and the CSV export keep plain values. Every value carries its unit ("units", "%", "pts", "weeks"), in the cell or in the column header. Percentages have one decimal place. A WAPE difference has two decimals and says its direction in words, with no sign: "1.19 pts better", "0.12 pts worse", "0.00 pts". No mono font is downloaded: the system mono is enough.
 
 ---
 
@@ -93,6 +95,7 @@ Rules: sentence case everywhere. Numbers use `en-GB` formatting with thousands s
 - **H1 size**: *superseded; section 3 now holds the page-title size and width.* Why 30ch: it is the narrowest measure at which Home's live sentence fits in 2 lines at 1440 px (4 at 390 px) for every wording, up to "100 of 100 products".
 - **Common splits**: `8 + 4` (chart + reading guide), `6 + 6` (two related pictures), `4 + 4 + 4` (states, small multiples), full width (tables, long charts).
 - **Analysis**: a sticky "aisle index" on the left (230 px) and the content on the right.
+- **One pair that stays side by side**: Interval coverage and Over/under-forecast (A4-05, A4-06) are two equal-height columns from 900 px up; the coverage bar grows to fill its card.
 - **Breakpoints**:
   - At 1240 px and below, the nav gets tighter: 13 px text, 16 px icons and smaller gaps.
   - At 1100 px and below, every split stacks and the aisle index becomes a horizontal scroller.
@@ -119,7 +122,17 @@ Rules: sentence case everywhere. Numbers use `en-GB` formatting with thousands s
 | Skip link | "Skip to content", visible on focus. |
 | Icons | One sprite (`js/icons.js` injects `<svg><symbol>` once per page). 24 px grid, 2 px stroke, square caps, miter joins, `currentColor`. The icon set is listed in the kit. |
 
-**Location codes**: every card has a small mono tag. The format is `<page letter><section>-<card>`: H = Home, P = Predict, I = Intelligence, V = Inventory, A = Analysis (for example "A2-03"). It ties the stockroom idea together and lets you point to a card in the viva ("look at card P1-02").
+**Location codes**: every card has a small mono tag. The format is `<page letter><section>-<card>`: H = Home, P = Predict, I = Intelligence, V = Inventory, A = Analysis (for example "A2-03"). A code is used for one card on a page; a card that replaces another in the same place (the two Predict result modes, the empty and filled A7-01) keeps its code. It ties the stockroom idea together and lets you point to a card in the viva ("look at card P1-02").
+
+| Page | Codes |
+|---|---|
+| Home | H1-01 What if, H1-02 What to order, H1-03 The shelf; H2-01 How it works, H2-02 Who this is for, H2-03 Where it is used, H2-04 Live API and Kaggle |
+| Predict | P1-01 Forecast and order, P1-02 result; P2-01 weekly chart, P2-02 Stock against the rule, P2-03 delivery; P3-01 What if?, P3-02 Now vs What-if |
+| Product intelligence | I1-01, I1-02, I2-01 |
+| Inventory manager | V1-01 API key, V2-01 Stock ledger, V3-01 Purchase orders, V4-01 Create order |
+| Analysis | A1-01 to A8-02, the first digit is the section |
+
+Pages declare an empty icon (`<link rel="icon" href="data:,">`), so the browser asks for no file.
 
 ---
 
@@ -127,7 +140,7 @@ Rules: sentence case everywhere. Numbers use `en-GB` formatting with thousands s
 
 ### 6.1 Card [04]
 `card` → `card-tape` (location code, title, optional actions on the right) → `card-body` (headline sentence, content) → `card-foot` (**source stamp** on the left, secondary actions on the right).
-- **Source stamp**: live mode shows "Source · MySQL · `table, table`" with a database icon. Mock mode shows "Sample data · mock mode" on a hatched background. One stamp per card, always in the footer.
+- **Source stamp**: live mode shows "Source · " and where the figures come from, with a database icon: MySQL and its tables (Inventory), the file or source the API names (Product intelligence, Analysis), the endpoint that worked the figures out (Home and Predict, for example "POST /api/risk"), or "Your input". Mock mode shows "Sample data · mock mode" on a hatched background. One stamp per card that shows data, always in the footer; a card with no data has none, because the stamp would be false.
 
 ### 6.2 Stat strip [04]
 A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon if useful), a big number that **counts up** once when revealed, a small unit, and a note line with an optional **delta chip** (▲/▼ plus value; `good` uses the low-risk text colour, `bad` the high-risk text colour, `flat` uses muted). The first or most important tile gets the yellow inset edge (`accent`). Tiles tilt toward the pointer.
@@ -135,7 +148,7 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 ### 6.3 Controls [02]
 - **Buttons**: primary (yellow, ink border), secondary (panel), small, ghost. Pressables have the hard shadow: they lift 1 px on hover and sink to 0 when pressed. Primary buttons are **magnetic** (move up to 4 px toward the pointer). Disabled buttons drop the shadow and get a `title` with the reason.
 - **Segmented control**: for exclusive choices (Validation / Test, view modes, ablation run), using `aria-pressed`.
-- **Inputs**: 2 px ink border; focus adds a yellow 3 px offset shadow. Search has an icon and a `/` shortcut hint. Errors sit under the field with an alert icon and `aria-invalid` + `aria-describedby`.
+- **Inputs**: 2 px ink border; focus adds a yellow 3 px offset shadow to the yellow focus outline. Search has an icon and a `/` shortcut hint. Errors sit under the field with an alert icon and `aria-invalid` + `aria-describedby`.
 - **Sliders**: icon, label, a value **readout** in a stencil box, a thick track filled up to the value (`--p`), a yellow tab thumb, and real tick labels underneath.
 - **Filter chips**: glyph + word + count, toggled with `aria-pressed`. Pressed chips are ink with the count in yellow.
 - **Stepper**: − and + beside a number field. Whole units, one at a time, never below the minimum; from a decimal the first press goes to the next whole number. Typing is checked by the page, as for any field.
@@ -178,13 +191,13 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 - Actions in a row use a small link with an arrow that slides 3 px on hover ("Forecast →"), not a full button.
 
 - **Detail row**: one full-width row may be open under a ledger row (the inline stock editor). It stays under its row through sorting and updates; below 760 px it is a card of its own.
-- **Cover bar**: weeks of cover on a fixed scale of 0 to 8 weeks with the lead time as a mark. Below the lead time it is hatched red and says "below"; the caller passes the API's answer, the component compares nothing.
+- **Cover bar**: weeks of cover on a fixed scale of 0 to 8 weeks with the lead time as a mark. Below the lead time it is hatched red and says "below"; the caller passes the API's answer, the component compares nothing. In the stock ledger it takes the spare width: at least 120 px of track above 1240 px, at least 96 px from 761 to 1240 px, the full card on a phone.
 - **Order docket and board**: a docket is one order as a card (code, status, name, quantity, number, note, updated, buttons). The board sets dockets in columns; a column may be folded under its title and count. At 760 px and below the columns stack.
 
 ### 6.7 Drawer, toast, states [05, 08]
 - **Drawer**: right side, 460 px, 2 px ink left edge plus a hard shadow, scrim behind. It has focus on open, closes with Esc and the scrim, and returns focus to the row. Used for product profiles and order details.
 - **Toast** ("docket"): bottom right, ink background, a status-coloured left edge, a yellow hard shadow, `role="status"`, gone after 3.2 s. Used after every write. Where the page already announces the same words in its own status line, the toast is quiet (`aria-hidden`), so it is read once.
-- **States**: loading (three "shelf board" skeleton bars that breathe), empty (empty carton icon, "Nothing on this shelf", one action), error (unplugged icon, the plain-language message from `api.js`, Retry). Every async card uses them.
+- **States** (`Shelf.ui.state`, used by every page): loading (three "shelf board" skeleton bars that breathe), empty (empty carton icon, "Nothing on this shelf", one action), error (unplugged icon, the plain-language message from `api.js`, Retry). Every async card uses them.
 
 ---
 
@@ -201,7 +214,8 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 - **Narrow charts**: below 520 px of chart width, row charts put the label above its row; the diverging rows stack below 660 px of their own width.
 - **Draw-in**, once on reveal: lines stroke in (1.1 s), bars grow with a 35 ms stagger capped at 600 ms total, labels fade in last. Under reduced motion, everything appears at once.
 - **Size**: render in CSS pixels at the container width (ResizeObserver, debounced), so text stays 11–12 px. Never scale a fixed viewBox up or down by more than 15%.
-- **Accessibility**: `role="img"` plus an `aria-label` summary sentence, and a "Show as table" toggle that swaps the chart for a ledger table of the same data.
+- **Accessibility**: `role="img"` plus an `aria-label` summary sentence, and a "Show as table" toggle that swaps the chart for a ledger table of the same data. This covers every chart of section 7 that plots a series (the stockout calendar shares the replay's table). The pictograms of section 8 carry the `aria-label` only.
+- **Edges**: an axis label at either end of a chart is moved inwards, so it is never cut.
 - Theme: all colours come from CSS variables in `style` or `class`, so switching theme needs no redraw.
 
 **Which chart for which question**
@@ -209,7 +223,7 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 |---|---|
 | How did units move over time, and what is next? | Line + hatched area, forecast **pin** + hatched p10–p90 band in a shaded "Next week" column |
 | Which feature matters most? | Horizontal bars, group colour, not-served rows hatched and tagged |
-| Did adding a group help? | **Diverging bars** around 0: "better →" to the right in steel, "← worse" to the left hatched red. WAPE in mono, gain badge, served row flagged |
+| Did adding a group help? | **Diverging bars** around 0: "better →" to the right in steel, "← worse" to the left hatched red, each labelled in words ("1.19 pts better"). The longest bar leaves 118 px of its half for the label. A change under 0.10 pts is badged "No real change". WAPE in mono, gain badge, served row flagged |
 | Which model is best? | **Lollipop scoreboard** (sorted, served yellow, best baseline steel, others grey) with a **tie bracket** when the gap is under 0.5 pts |
 | How was this forecast built? | **Waterfall** with dashed connectors: base and output bars ink and yellow, raises solid steel, lowers hatched |
 | How did trials spread? | Strip / beeswarm per candidate, best trial flagged |
@@ -231,13 +245,13 @@ Each pictogram answers one question in one glance. All are built from data with 
 | 8.2 | **Chance grid** (20 squares) | How likely is a stockout? | `stockout_probability` rounded to the nearest 1/20; sentence "About k in 20 weeks like this one would run out" | Predict result |
 | 8.3 | **Bin gauge** | Where is stock against the rule? | on_hand, forecast_lead_time, reorder_point and the **risk class from the API**, which alone decides the fill (the component never works it out); direct labels; the stamp next to it | Predict, Inventory drawer |
 | 8.4 | **Lead-time road** | Will it last until the delivery? | days of cover vs lead time in days; green stock bar, hatched red gap, a truck that drives to the delivery day | Predict |
-| 8.5 | **ABC × XYZ matrix** | Which policy group is this product in? | counts per cell; cell tint by count; generic policy hint per cell labelled "common practice"; click = filter | Intelligence (hero), Home (small, optional) |
+| 8.5 | **ABC × XYZ matrix** | Which policy group is this product in? | counts per cell; cell tint by count (a tint over 52% is drawn at 70% or more with light text, because between them no text colour reaches 4.5:1); generic policy hint per cell labelled "common practice"; click = filter | Intelligence |
 | 8.6 | **Balance scale** | Does the model over- or under-forecast? | over and under units (solid and hatched steel, not risk colours); the heavier side goes down (max 10°); the sentence "Under-forecasting leads to stockouts." | Analysis 4 |
 | 8.7 | **Cleaning funnel** | How much data survived each step? | rows per step; square-root widths so the last step stays visible (say so); the cut per step in red | Analysis 1 |
 | 8.8 | **Conveyor** | How is an output made? | the four stations with the real values from the last prediction; the parcel rides **twice**, then stops; Replay button | Analysis 7, Predict "How this forecast was made" |
 | 8.9 | **Barcode** | (identity) | stock code; decorative only | Every code cell |
 | 8.10 | **Routine route map** | Where am I in the weekly routine? | 7 stations: 1 See what needs attention (Home), 2 Understand one product (Predict), 3 Decide the order (Predict), 4 Act (Inventory), 5 Test assumptions (Predict what-if), 6 Set policy (Intelligence), 7 Trust the numbers (Analysis). The current station is yellow with a "You are here" label; stations link to their page. Predict marks 2, 3 and 5 | Every page head |
-| 8.11 | **Shelf wall** (existing) | What needs attention? | keep the bins; add shelf boards every row, tilt on hover, and a label-card tooltip | Home |
+| 8.11 | **Shelf wall** | What needs attention? | one bin per product, shelf boards every row, tilt on hover, a label-card tooltip | Home |
 
 ---
 
@@ -286,7 +300,7 @@ Sketches use 12 columns. **Bold** = a pictogram from §8.
 [ How it works: 4 stations (sales → features → model → risk rule), Conveyor style, static ]
 [ Who it is for (persona docket) 6 | Where it is used 6 ]
 ```
-The pick list replaces the plain action list. Group headers are stamps with counts, and HOLD is collapsed. Sliders update the wall and the list live (debounced) with an `aria-live` summary.
+The pick list replaces the plain action list. Group headers are stamps with counts, and HOLD is collapsed. Sliders update the wall and the list live (debounced) with an `aria-live` summary. The pick list's headline counts the products per action; the shelf's counts the bins at high and medium risk. The delivery slider starts at 1 week, the default of `POST /api/risk`.
 
 ### Predict (`predict.html`): steps 2, 3 and 5
 ```
@@ -300,6 +314,8 @@ The pick list replaces the plain action list. Group headers are stamps with coun
 [ what-if simulator: sliders 4 | Now vs What-if stacked bars + "LOW → HIGH" transition chips 8 ]
 [ "How this forecast was made" (F13): waterfall mini + CONVEYOR + history ledger ]
 ```
+
+Built (Task R11): everything above except the "How this forecast was made" card (F13), which is not built. The forecast form starts at a lead time of 1 week (`POST /api/predict`); the what-if sliders start at 2 weeks, the default of `POST /api/simulate` (CR-008), and the caption states the defaults.
 
 ### Product intelligence (`intelligence.html`): step 6, set policy
 ```
@@ -318,7 +334,8 @@ Every element filters the same table: matrix cell, chips, search. The count line
 [ page head | route map ]
 [ stat strip: products below reorder point | open orders | units on order | last write ]
 [ API key box (session only) — compact, in a card with a lock icon ]
-[ STOCK ledger: product · forecast · on hand · cover bar (weeks of cover vs lead time) · risk · stamp · source · Edit ]
+[ STOCK ledger: search (/) · risk chips                                                      ]
+[ product · forecast · on hand · cover bar (weeks of cover vs lead time) · risk · stamp · source · Edit ]
 [  inline editor row with steppers; mini BIN GAUGE preview while editing ]
 [ ORDERS: view toggle Board | Table ]
 [  Board: Pending → Approved → Received columns of order dockets (Cancelled collapsed); ]
@@ -334,6 +351,7 @@ Rules of this page (Task R8):
 - **Cover** is `days_of_cover / 7` against the product's saved lead time, else the lead time `/api/risk` used. It is red when the API says High, which is the same condition (SRS 6.2).
 - **Preview gauge** in the editor: the typed stock; the API's risk colour only while every figure equals the saved one; the forecast and reorder lines only for the saved lead time and service level. The page works out no risk.
 - **Board dockets** show only the allowed actions; the Table shows all four, each disabled one with its reason.
+- **Search and risk chips** choose which stock rows are drawn, by code or description and by the API's risk class. The headline and the stats still cover every product, and the row being edited always stays, with its form.
 - The weekly plan (F13) is not built yet.
 
 ### Analysis (`analysis.html`): step 7, trust the numbers
@@ -349,6 +367,10 @@ Layout: aisle index (sticky, numbered, with a status dot per section: loaded, em
 | 6 Explain a forecast | base, output, interval | product and week pickers; history chart; **waterfall** (8 cols) + reading guide (4); feature ledger with contribution mini-diverging bars; calendar and last-year docket; interval bar with pin |
 | 7 How to get an output | — | **conveyor** with the last prediction's values (empty state with a link to Predict if none) |
 | 8 System log | requests in the log, median duration, error share | log ledger (mono, status chips, duration bars, auto-refresh LED); table row counts as database tiles; the sentence "The middleware writes these rows." |
+
+Rules of sections 1–4 (Task R11):
+- **Section 2** ablation labels are words (section 7); the short lead sentence names the run and how many sets it has, and the note on the served model sits in the selection-rule callout's details.
+- **Section 4** the band holds the one full sentence comparing the served model with the best baseline. The scoreboard's headline is shorter (who has the lowest WAPE, and the tie or the lead); its chart's `aria-label` keeps the full sentence.
 
 Rules of sections 5–8 (Task R10):
 - **Section 5** band and bullets show the API's summary rows, which cover all products; nothing is worked out again. One picker (policy and lead time) drives the band, the bullets' "(selected)" mark and the replay. The sentence under one product's replay is the only count made on the page, and it says so.
@@ -381,7 +403,7 @@ Night shift is the **same palette translated, never inverted**. Wherever Day shi
 - [ ] `aria-live="polite"` on headline counts, table counts and status messages, and `role="status"` on toasts.
 - [ ] Charts and pictograms: `role="img"` plus an `aria-label` sentence; charts get a "Show as table" alternative.
 - [ ] Reduced motion stops everything; nothing moves for more than 5 s without a stop control (conveyor: 2 loops plus Replay).
-- [ ] Targets are at least 24 × 24 px (WCAG 2.2).
+- [ ] Targets are at least 24 × 24 px (WCAG 2.2). Task R11 measured every Tab stop on the five pages at 390 and 1440 px.
 - [ ] The skip link works; there is one `h1` per page and headings are in order.
 
 ---
@@ -402,24 +424,26 @@ dashboard/
   js/ui.js                  Shelf.ui: card, stat, statStrip, callout, guide, spec, risk, stamp, cls, xyz, pattern,
                             lifecycle, group, orderStatus, httpChip, gain, flag, barcode, button, segmented, slider,
                             filterChips, search, glyphStrip, pills, classTiles, spark, ledger(table spec), drawer, toast,
-                            state(loading|empty|error)
+                            state(loading|empty|error), code, stepper, coverBar, docket, board
   js/charts.js              Shelf.charts: scales, hatch, frame (resize redraw), scanner, asTable toggle, forecast, hbars, diverging,
                             lollipop, waterfall, beeswarm, columns, bullet, replay, calendar (niceTicks: js/common.js)
   js/pictograms.js          Shelf.pict: cartons, chanceGrid, binGauge, leadRoad, abcXyzMatrix, balance, funnel,
                             conveyor, shelfBin (route map: js/common.js, class glyphs: js/ui.js)
-  js/common.js, api.js, labels.js, <page>.js   existing; pages call the kits above
+  js/common.js              the shell, Shelf.el, formatNumber, formatDate, niceTicks
+  js/api.js, labels.js      the API client with its mock, and display labels
+  js/<page>.js              one file per page; pages call the kits above
 ```
 - Every DOM string from the API goes through `textContent` (the kit's `H()`/`S()` helpers do this). No `innerHTML` with data.
-- **Opting in**: the kit rules in `components.css` and `charts.css` apply only on a page with `<body class="kit">`. The gate uses `:where()`, which adds no specificity, so a rule for the same class in `pages.css` wins over the kit. All five pages have opted in, and the v1 component set was removed (Task R10).
+- **Opting in**: the kit rules in `components.css` and `charts.css` apply only on a page with `<body class="kit">`. The gate uses `:where()`, which adds no specificity, so a rule for the same class in `pages.css` wins over the kit. All five pages have opted in.
 - `data-test="…"` hooks on everything a smoke test touches, so tests do not depend on class names.
-- **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. If the cap is reached, raise it through a change request; do not cut features.
+- **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. 1 KB = 1,000 bytes; files are counted with LF line endings and gzip is the sum of the files compressed one by one at level 9. At the end of Task R11: 447,272 raw and 138,915 gzip. If the cap is reached, raise it through a change request; do not cut features.
 
 ---
 
 ## 14. Definition of done (per page)
 
 1. Matches the blueprint in §10 and uses only kit components.
-2. Day and night shift checked at 390, 1100 and 1440 px, with screenshots in `docs/screens/after/<page>/`. They stay on disk: the folder is in `.gitignore`, and screenshots are not committed.
+2. Day and night shift checked at 390, 1100 and 1440 px, with screenshots in `docs/screens/after/<page>/`. They stay on disk: `docs/screens/` is in `.gitignore`. The one exception is the curated set in `docs/screens/final/` (Task R11, at most 3 MB), added with `git add -f`.
 3. No horizontal page scroll, no console errors, no text clipped.
 4. Keyboard-only run-through passes, and reduced motion is checked (DevTools → Rendering → Emulate CSS `prefers-reduced-motion`).
 5. All smoke pages and `pytest -q` pass, with the real output pasted.

@@ -299,8 +299,8 @@
   function stockColumns() {
     return [
       { key: "product_id", label: "Product", type: "name", render: function (v, i) { return productCell(v, i.description || names[v] || ""); } },
-      { key: "forecast_weekly", label: "Forecast", type: "num", title: "Forecast for next week, in units." },
-      { key: "on_hand", label: "On hand", type: "num" },
+      { key: "forecast_weekly", label: "Forecast (units)", type: "num", title: "Forecast for next week, in units." },
+      { key: "on_hand", label: "On hand (units)", type: "num" },
       { key: "days_of_cover", label: "Cover", title: "Weeks of cover on a scale of 0 to " + COVER_MAX + " weeks. The mark is the lead time.",
         render: function (v, i) {
           // Cover is below the lead time exactly when the API calls the risk high (SRS 6.2), so its class decides the red.
@@ -325,6 +325,33 @@
     return fmt(high) + " of " + fmt(items.length) + " products " + (high === 1 ? "has" : "have") + " less stock than the forecast demand over the lead time.";
   }
 
+  /* The search box and the risk chips only choose which rows are drawn: the headline and the figures cover every product. */
+
+  var query = "", risks = [];
+
+  // The row being edited always stays, so its open form is never filtered away.
+  function shownStock() {
+    var want = query.trim().toLowerCase();
+    return items.filter(function (i) {
+      if (editor && editor.dataset.id === i.product_id) return true;
+      if (risks.length && risks.indexOf(i.risk_level) < 0) return false;
+      return !want || (i.product_id + " " + (i.description || names[i.product_id] || "")).toLowerCase().indexOf(want) >= 0;
+    });
+  }
+
+  function filterStock() { ui.stock.update(shownStock(), items.length); }
+
+  function stockFilter() {
+    var search = U.search({ label: "Search stock", placeholder: "Code or description", onInput: function (v) { query = v; filterStock(); } });
+    var chips = U.filterChips({
+      label: "Filter the stock by risk",
+      items: ["HIGH", "MEDIUM", "LOW"].map(function (k, n) { return { key: k, label: RISK_WORDS[k], glyph: el("span", { class: "hm-gl " + k }, Shelf.icon(["tri", "dia", "dot"][n])) }; }),
+      onChange: function (keys) { risks = keys; filterStock(); }
+    });
+    ui.clearFilters = function () { query = search.input.value = ""; risks = []; chips.set(risks); filterStock(); search.input.focus(); };
+    return el("div", { class: "iv-filter", "data-test": "stock-filter" }, [search, chips]);
+  }
+
   function rememberStock() {
     sigs = {};
     items.forEach(function (i) { sigs[i.product_id] = stockSig(i); });
@@ -335,12 +362,13 @@
     ui.stock = U.ledger({
       columns: stockColumns(), rows: items, total: items.length, countLabel: "products", rowKey: "product_id", naturalSort: true,
       caption: "Stock, forecast, cover, risk and recommended action for every product",
+      empty: { title: "No products match", text: "Clear the search or the risk filter.", action: { text: "Clear filters", onClick: function () { ui.clearFilters(); } } },
       rowAttrs: function (i) { return { "data-test": "stock-row", dataset: { sig: stockSig(i) } }; }
     });
     ui.stockHeadline = el("p", { class: "headline", "data-test": "stock-headline", text: stockHeadline() });
     var card = ui.stockCard = block("stock-panel", {
       loc: "V2-01", title: "Stock ledger", source: "MySQL and CSV", sourceTables: ["inventory_levels", "next_week_forecast.csv"],
-      body: [ui.stockHeadline, el("p", { class: "hint iv-lead", text: "Forecast is for next week, in units. Edit stock to enter what is really on the shelf; the risk badge updates straight away." }), ui.stock]
+      body: [ui.stockHeadline, el("p", { class: "hint iv-lead", text: "Forecast is for next week. Edit stock to enter what is really on the shelf; the risk badge updates straight away." }), stockFilter(), ui.stock]
     });
     card.classList.add("iv-stock");
     card.addEventListener("click", onStockClick);
@@ -350,7 +378,7 @@
 
   function syncStock() {
     var changed = items.filter(function (i) { return sigs[i.product_id] !== stockSig(i); }).map(function (i) { return i.product_id; });
-    ui.stock.update(items, items.length);
+    filterStock();
     changed.forEach(function (id) {
       var row = rowOf(ui.stockCard, "stock-row", id);
       if (row) flash(row);
@@ -385,7 +413,7 @@
     var gauge = el("div", { "data-test": "preview-gauge" });
     var caption = el("p", { class: "hint", "data-test": "preview-note" });
     var shown = null;
-    var form = el("form", { class: "iv-edit", "data-test": "edit-form", novalidate: true, "aria-label": "Edit stock for " + id }, [
+    var form = el("form", { class: "iv-edit", "data-id": id, "data-test": "edit-form", novalidate: true, "aria-label": "Edit stock for " + id }, [
       el("div", { class: "iv-edit-fields" }, [
         el("div", { class: "iv-fields" }, [fOn.wrap, fLead.wrap, fSl.wrap]),
         el("p", { class: "hint", text: inv ? "Saving updates your stock entry for this product." : "Saving replaces the simulated stock with the value you enter." }),
@@ -506,7 +534,7 @@
       columns: [
         { key: "id", label: "ID", type: "num" },
         { key: "product_id", label: "Product", type: "name", render: function (v) { return productCell(v, names[v] || ""); } },
-        { key: "quantity", label: "Quantity", type: "num" },
+        { key: "quantity", label: "Quantity (units)", type: "num" },
         { key: "supplier_note", label: "Note", render: function (v) { return el("span", { class: "iv-note", text: v || "" }); } },
         { key: "status", label: "Status", render: function (v) { return U.orderStatus(v); } },
         { key: "updated_at", label: "Updated", render: function (v, o) { return updated(o); } },
@@ -712,7 +740,7 @@
       if (e.target === qty) drawCartons();
     });
     drawCartons();
-    var card = block("create-panel", { loc: "V4-01", title: "Create order", sourceTables: "purchase_orders", body: createForm });
+    var card = block("create-panel", { loc: "V4-01", title: "Create order", source: false, body: createForm });
     card.classList.add("iv-docket");
     return card;
   }

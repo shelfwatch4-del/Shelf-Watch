@@ -10,6 +10,7 @@
 if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
 document.documentElement.dataset.theme=t})();
 </script>
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -473,15 +474,15 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .scale-note{display:flex;justify-content:space-between;font:600 11px var(--f-mono);color:var(--mu);border-top:1px solid var(--ln);margin-top:8px;padding-top:6px}
 
 .div{display:grid;gap:0;container-type:inline-size}
-.div-row{display:grid;grid-template-columns:minmax(200px,1.3fr) minmax(220px,1.4fr) 5.2em 10em;gap:14px;align-items:center;padding:10px 10px;border-bottom:1px solid var(--ln2);position:relative;transition:background var(--t-fast)}
+.div-row{display:grid;grid-template-columns:minmax(180px,1fr) minmax(300px,1.8fr) 5.2em 10em;gap:14px;align-items:center;padding:10px 10px;border-bottom:1px solid var(--ln2);position:relative;transition:background var(--t-fast)}
 .div-row:hover{background:var(--pn2)}
 .div-row.hd{border-bottom:2px solid var(--ink);padding-top:4px;padding-bottom:8px}
 .div-row.served{background:var(--ysoft);box-shadow:inset 4px 0 0 var(--y)}
 .div-row .nm{font-weight:600;font-size:14px;line-height:1.3}
 .div-row .nm small{display:block;font:600 11px var(--f-mono);color:var(--mu);margin-top:3px}
-.dtrack{position:relative;height:18px}
+.dtrack{--room:max(8%,calc(50% - 118px));position:relative;height:18px} /* 118px holds the label */
 .dtrack::before{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;border-left:1.5px solid var(--ink)}
-.dtrack b{position:absolute;top:2px;bottom:2px;width:var(--w)}
+.dtrack b{position:absolute;top:2px;bottom:2px;width:calc(var(--f) * var(--room))}
 .dtrack b.better{left:50%;background:var(--bar)}
 .dtrack b.worse{right:50%;background:repeating-linear-gradient(-45deg,var(--hi) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1.5px var(--hi)}
 .dtrack em{position:absolute;top:50%;transform:translateY(-50%);font:700 11.5px var(--f-mono);font-style:normal;white-space:nowrap}
@@ -514,7 +515,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .bullet .trk i{position:absolute;top:-4px;bottom:-4px;left:var(--at);border-left:3px solid var(--ink)}
 .cal{display:flex;flex-wrap:wrap;gap:3px}
 .cal i{display:grid;place-items:center;width:18px;height:18px;border:1.5px solid var(--ln);background:var(--pn);font:700 12px/1 var(--f-mono);font-style:normal}
-.cal .on{background:var(--hi);border-color:var(--hi);color:var(--pn)}
+.cal .on{background:var(--hi-t);border-color:var(--hi-t);color:var(--pn)}
 
 /* =====================================================================
    11. PICTOGRAMS
@@ -558,6 +559,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .mcell{all:unset;cursor:pointer;position:relative;min-height:104px;padding:10px 12px;border:1.5px solid var(--ln);background:color-mix(in srgb,var(--mx-c) var(--a,0%),var(--pn));color:var(--ink);display:flex;flex-direction:column;justify-content:space-between;gap:6px;
   transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform var(--t-mid) var(--ease),border-color var(--t-fast),box-shadow var(--t-fast)}
 .mcell.dark{color:var(--mx-on)}
+.mcell.dark .k,.mcell.dark .pol{opacity:1}
 .mcell:hover{border-color:var(--ink);box-shadow:3px 3px 0 var(--shadow)}
 .mcell:focus-visible{outline:3px solid var(--y)}
 .mcell[aria-pressed="true"]{border:2px solid var(--y);box-shadow:3px 3px 0 var(--y)}
@@ -1387,7 +1389,7 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
 
 /* ---------- chart 3: scoreboard lollipop with tie bracket ---------- */
 (function(){var D=[['ensemble',47.9,'served'],['moving_avg_4',48.0,'base'],['ridge_raw',48.8],['rf_scale_aware',48.9],['lightgbm_raw',49.0],['rf_raw',49.1],['lgbm_scale_aware',50.1],['naive',57.9],['ridge_scale_aware',83.3]];
-  var W=330,rh=30,m={l:118,r:40,t:10,b:30},Hh=m.t+D.length*rh+m.b,lo=40,hi=90,iw=W-m.l-m.r;function x(v){return m.l+(v-lo)/(hi-lo)*iw}
+  var W=330,rh=30,m={l:130,r:40,t:10,b:30},Hh=m.t+D.length*rh+m.b,lo=40,hi=90,iw=W-m.l-m.r;function x(v){return m.l+(v-lo)/(hi-lo)*iw}
   var svg=S('svg',{viewBox:'0 0 '+W+' '+Hh,class:'draw'});
   [40,50,60,70,80,90].forEach(function(t){svg.append(S('line',{x1:x(t),x2:x(t),y1:m.t,y2:Hh-m.b,class:'gridl'}));svg.append(S('text',{x:x(t),y:Hh-10,'text-anchor':'middle',class:'ax'},t+'%'))});
   D.forEach(function(d,i){var cy=m.t+i*rh+rh/2,hl=d[2];
@@ -1402,9 +1404,9 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
 /* ---------- chart 4: ablation diverging bars ---------- */
 (function(){var A=[['Core + order shape + last year','base+g1+g3_no_calendar',52.68,-1.19],['All groups','all_groups_no_calendar',52.73,-1.14],['Core + last year','base+g3_no_calendar',52.80,-1.08,1],['Core only','base_no_calendar',53.29,-0.58],['Core + last year, with month and week','base+g3',53.40,-0.48],['Core + returns','base+g4',53.76,-0.12],['Core, with month and week (reference)','base',53.87,0,0,1],['Core + order shape','base+g1',53.93,0.05],['Core + weeks until Christmas','base_plus_christmas',54.00,0.12]];
   var box=$('#abl'),mx=1.5;box.append(H('div',{class:'div-row hd'},[H('span',{class:'micro',text:'Feature set'}),H('div',{class:'axis-ends'},[H('span',{text:'← worse'}),H('span',{text:'0'}),H('span',{text:'better →'})]),H('span',{class:'micro',style:'text-align:right',text:'Val WAPE'}),H('span',{class:'micro',text:'Meaningful gain?'})]));
-  A.forEach(function(a,i){var imp=-a[3],w=Math.min(50,Math.abs(imp)/mx*50),better=imp>0,tr=H('div',{class:'dtrack'});
-    if(imp!==0)tr.append(H('b',{class:'grow grow-x '+(better?'better':'worse grow-l'),style:'--i:'+i+';--w:'+w+'%'}));
-    tr.append(H('em',{style:(better?'left:calc(50% + '+w+'% + 6px)':imp<0?'right:calc(50% + '+w+'% + 6px)':'left:calc(50% + 6px)'),text:(a[3]>0?'+':a[3]<0?'−':'')+Math.abs(a[3]).toFixed(2)+' pts'}));
+  A.forEach(function(a,i){var imp=-a[3],f=Math.min(1,Math.abs(imp)/mx),better=imp>0,tr=H('div',{class:'dtrack',style:'--f:'+f});
+    if(imp!==0)tr.append(H('b',{class:'grow grow-x '+(better?'better':'worse grow-l'),style:'--i:'+i}));
+    tr.append(H('em',{style:(imp<0?'right':'left')+':calc(50% + var(--f) * var(--room) + 6px)',text:Math.abs(a[3]).toFixed(2)+' pts'+(better?' better':imp<0?' worse':'')}));
     var g=a[5]?H('span',{class:'gain flat',text:'reference'}):Math.abs(a[3])<0.10?H('span',{class:'gain flat',text:'≈ no real change'}):a[3]<0?H('span',{class:'gain yes'},[icon('check'),'yes']):H('span',{class:'gain worse'},[icon('x'),'worse']);
     box.append(H('div',{class:'div-row'+(a[4]?' served':'')},[H('span',{class:'nm'},[a[0],a[4]?H('span',{class:'flag',style:'margin-left:8px'},['Served']):null,H('small',{text:a[1]})]),tr,H('span',{class:'wape',text:a[2].toFixed(2)+'%'}),H('span',{class:'g'},[g])]))})})();
 
@@ -1482,7 +1484,7 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
   var box=$('#matrix'),mx=14;box.append(H('span'));
   [['X','steady'],['Y','some variation'],['Z','erratic']].forEach(function(h){box.append(H('span',{class:'hx'},[H('b',{text:h[0]}),h[1]]))});
   [['A','80% revenue'],['B','next 15%'],['C','last 5%']].forEach(function(r){box.append(H('span',{class:'hy'},[H('b',{text:r[0]}),r[1]]));
-    ['X','Y','Z'].forEach(function(c){var n=C[r[0]][c],a=n?Math.round(10+n/mx*70):0,cell=H('button',{class:'mcell'+(n?'':' zero')+(a>45?' dark':''),style:'--a:'+a+'%','aria-pressed':'false',type:'button','aria-label':r[0]+c+': '+n+' products. '+P[r[0]+c]},[H('span',{class:'k',text:r[0]+c}),H('span',{class:'cnt',text:String(n)}),H('span',{class:'pol',text:P[r[0]+c]})]);
+    ['X','Y','Z'].forEach(function(c){var n=C[r[0]][c],a=n?Math.round(10+n/mx*70):0;if(a>52)a=Math.max(70,a);var cell=H('button',{class:'mcell'+(n?'':' zero')+(a>=70?' dark':''),style:'--a:'+a+'%','aria-pressed':'false',type:'button','aria-label':r[0]+c+': '+n+' products. '+P[r[0]+c]},[H('span',{class:'k',text:r[0]+c}),H('span',{class:'cnt',text:String(n)}),H('span',{class:'pol',text:P[r[0]+c]})]);
       cell.addEventListener('click',function(){var on=cell.getAttribute('aria-pressed')!=='true';$$('.mcell',box).forEach(function(x){x.setAttribute('aria-pressed','false')});cell.setAttribute('aria-pressed',String(on));$('#mx-sel').textContent=on?'Filter: '+r[0]+c+' ('+n+')':'Select a cell to filter'});
       bindTilt(cell,6);box.append(cell)})})})();
 

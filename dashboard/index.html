@@ -10,6 +10,7 @@
 if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
 document.documentElement.dataset.theme=t})();
 </script>
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
@@ -37,20 +38,20 @@ document.documentElement.dataset.theme=t})();
     <div id="page-content"></div>
 
     <section class="card hm-section" aria-labelledby="how-h" data-test="how-it-works">
-      <div class="card-tape"><span class="loc">Process</span><h3 id="how-h">How it works</h3></div>
+      <div class="card-tape"><span class="loc">H2-01</span><h3 id="how-h">How it works</h3></div>
       <div class="card-body">
         <ol class="hm-belt">
           <li><span class="no">01</span><b>Sales</b><p>Past sales are grouped by week for the top 100 products.</p></li>
-          <li><span class="no">02</span><b>Features</b><p>Each week is described by its recent sales and the calendar, so the model can see the pattern.</p></li>
+          <li><span class="no">02</span><b>Features</b><p>Recent sales and the calendar describe each week.</p></li>
           <li><span class="no">03</span><b>Model</b><p>A model forecasts next week's sales, with a low-to-high range.</p></li>
-          <li><span class="no">04</span><b>Risk rule</b><p>Stock is entered or simulated and compared with the demand expected before the next delivery plus a safety margin. Each product gets a risk class and an action: order now, order soon, review to stop, or hold.</p></li>
+          <li><span class="no">04</span><b>Risk rule</b><p>Stock against demand gives a risk and an action.</p></li>
         </ol>
       </div>
     </section>
 
     <div class="hm-two hm-section">
       <section class="card" aria-labelledby="who-h" data-test="persona">
-        <div class="card-tape"><span class="loc">Persona</span><h3 id="who-h">Who this is for</h3></div>
+        <div class="card-tape"><span class="loc">H2-02</span><h3 id="who-h">Who this is for</h3></div>
         <div class="card-body hm-persona">
           <dl>
             <div><dt>Role</dt><dd>The Retail Inventory and Replenishment Manager at a UK online giftware wholesaler.</dd></div>
@@ -71,14 +72,14 @@ document.documentElement.dataset.theme=t})();
       </section>
       <div class="hm-persona">
         <section class="card" aria-labelledby="use-h">
-          <div class="card-tape"><span class="loc">Context</span><h3 id="use-h">Where it is used</h3></div>
+          <div class="card-tape"><span class="loc">H2-03</span><h3 id="use-h">Where it is used</h3></div>
           <div class="card-body">
             <p>Retailers, e-commerce sellers and wholesalers use demand forecasts with safety stock and reorder points to balance two costs: running out, which loses sales, and holding too much, which ties up cash and causes waste.</p>
             <p>The same weekly routine applies to grocery, pharmacy, spare parts and warehouse operations. Here it is applied to a UK online giftware business, where bulk wholesale orders and the Christmas build-up are the main patterns to handle.</p>
           </div>
         </section>
         <section class="card" aria-labelledby="links-h">
-          <div class="card-tape"><span class="loc">Links</span><h3 id="links-h">Live API and Kaggle</h3></div>
+          <div class="card-tape"><span class="loc">H2-04</span><h3 id="links-h">Live API and Kaggle</h3></div>
           <div class="card-body">
             <ul class="hm-links" id="home-links" data-test="home-links">
               <li data-key="docs">API documentation</li>

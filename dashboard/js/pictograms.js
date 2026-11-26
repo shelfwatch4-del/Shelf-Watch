@@ -52,7 +52,7 @@
     return C.frame(H("div", { class: "gauge" }), {
       aria: "Stock on hand " + num(o.onHand) + " units" + (hasNeed ? ", needed before delivery " + num(o.needed) : "") + (hasRop ? ", reorder point " + num(o.reorderPoint) : "") + "." + (known ? " " + o.risk.charAt(0) + o.risk.slice(1).toLowerCase() + " risk." : ""),
       height: o.height || 250, draw: function (svg, w) {
-        var bx = w < 380 ? 46 : 70, bw = w < 380 ? 56 : 90, top = 18, bottom = (o.height || 250) - 32, y = C.linear(0, ax.top, bottom, top), lx = bx + bw;
+        var bx = w < 380 ? 50 : 70, bw = w < 380 ? 44 : 90, top = 18, bottom = (o.height || 250) - 32, y = C.linear(0, ax.top, bottom, top), lx = bx + bw;
         ax.ticks.forEach(function (t) { text(svg, bx - 16, y(t) + 4, num(t), "", "end"); });
         rect(svg, bx, top, bw, bottom - top, "g-tank");
         rect(svg, bx + 2, y(hand), bw - 4, Math.max(0, bottom - y(hand) - 1), "g-fill grow" + (known ? " " + o.risk : ""), { "data-test": "gauge-fill" });
@@ -117,8 +117,9 @@
       [["A", "80% revenue"], ["B", "next 15%"], ["C", "last 5%"]].map(function (r) {
         return [H("span", { class: "hy" }, [H("b", { text: r[0] }), r[1]])].concat(["X", "Y", "Z"].map(function (c) {
           var k = r[0] + c, n = Number(o.counts[k]) || 0, tint = n ? Math.round(10 + n / max * 70) : 0;
+          if (tint > 52) tint = Math.max(70, tint); // between the two neither ink nor white reaches 4.5:1
           cells[k] = H("button", {
-            type: "button", class: "mcell" + (n ? "" : " zero") + (tint > 45 ? " dark" : ""), style: "--a:" + tint + "%", "data-test": "cell", dataset: { key: k },
+            type: "button", class: "mcell" + (n ? "" : " zero") + (tint >= 70 ? " dark" : ""), style: "--a:" + tint + "%", "data-test": "cell", dataset: { key: k },
             "aria-label": k + ": " + count(n, "product") + ". Common practice: " + POLICY[k] + ".", on: { click: function () { node.set(current === k ? null : k); if (o.onSelect) o.onSelect(current); } }
           }, [H("span", { class: "k", text: k }), H("span", { class: "cnt", text: num(n) }), H("span", { class: "pol", text: POLICY[k] })]);
           if (M) M.tilt(cells[k], { max: 3 });

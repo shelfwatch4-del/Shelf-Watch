@@ -62,6 +62,9 @@
     var host = el("section", {}, "old"); Shelf.replace(host); return want(host.childNodes.length, 0);
   });
   check("no children argument", function () { return want(el("div").childNodes.length, 0); });
+  check("formatNumber: en-GB grouping and the real minus", function () { return want(Shelf.formatNumber(-1234.5, 1), "\u22121,234.5"); });
+  check("formatNumber: a rounded zero has no sign", function () { return want(Shelf.formatNumber(-0.04, 1), "0.0") || want(Shelf.formatNumber(-0), "0"); });
+  check("formatNumber: missing or not a number is n/a", function () { return [null, undefined, "", "x", Infinity].map(function (v) { return want(Shelf.formatNumber(v), "n/a"); }).join(""); });
 
   document.querySelector('[data-test="verdict"]').textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
   document.querySelector('[data-test="verdict"]').className = bad ? "fail" : "pass";

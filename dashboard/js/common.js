@@ -74,12 +74,13 @@
     parent.replaceChildren(fresh);
   }
 
-  // formatNumber(1234.5) -> "1,235"; formatNumber(0.8123, 2) -> "0.81"; missing -> "n/a"
+  // The one number formatter: en-GB with the real minus, never "−0".
+  // formatNumber(1234.5) -> "1,235"; formatNumber(-1.19, 2) -> "−1.19"; missing or not a number -> "n/a"
   function formatNumber(value, digits) {
-    var n = Number(value);
+    var d = digits || 0, n = Number(value);
     if (value === null || value === undefined || value === "" || !isFinite(n)) return "n/a";
-    var d = digits || 0;
-    return n.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+    var t = n.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+    return /[1-9]/.test(t) ? t.replace("-", "−") : t.replace("-", ""); // a rounded zero has no sign
   }
 
   // formatDate("2010-12-06") -> "6 Dec 2010". Date-only strings are read as UTC so the day never shifts.
@@ -119,31 +120,6 @@
       if (a.getAttribute("href") === target) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
-  }
-
-  // renderState({loading: "text"} | {error: "text"} | {empty: "text"}, retryFn) -> element to mount.
-  // Pass a string for your own wording, or true for the default wording.
-  function renderState(opts, retryFn) {
-    opts = opts || {};
-    if (opts.error) {
-      var msg = opts.error === true
-        ? "The data could not be loaded. Check that the API is running, then try again."
-        : opts.error;
-      var kids = [el("p", { text: msg })];
-      if (typeof retryFn === "function") {
-        kids.push(el("button", { type: "button", class: "btn btn-primary", on: { click: retryFn } }, "Try again"));
-      }
-      return el("div", { class: "state is-error", role: "alert" }, kids);
-    }
-    if (opts.loading) {
-      return el("div", { class: "state is-loading", role: "status", "aria-live": "polite" },
-        el("p", { text: opts.loading === true ? "Loading..." : opts.loading }));
-    }
-    if (opts.empty) {
-      return el("div", { class: "state is-empty", role: "status" },
-        el("p", { text: opts.empty === true ? "Nothing to show yet." : opts.empty }));
-    }
-    return el("div", { class: "state", hidden: true });
   }
 
   /* ---------- shell ---------- */
@@ -366,7 +342,7 @@
     if (tape) tape.replaceChildren(buildDisclaimer());
     if (route) route.replaceChildren(buildRoute(file));
     if (foot) foot.replaceChildren(buildFooter());
-    wireMotion();
+    if (top || tape || route || foot) wireMotion(); // a page without the shell wires its own motion
   }
 
   // Added to window.Shelf, not replacing it: js/icons.js and js/motion.js may be there already.
@@ -377,8 +353,7 @@
     formatDate: formatDate,
     niceTicks: niceTicks,
     roundMax: roundMax,
-    isPublishedUrl: isPublishedUrl,
-    renderState: renderState
+    isPublishedUrl: isPublishedUrl
   });
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

@@ -68,11 +68,6 @@
 
   var runs = new WeakMap();
 
-  function format(value, decimals) {
-    var n = Number(value.toFixed(decimals)) || 0; // || 0 turns -0 into 0
-    return n.toLocaleString("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).replace("-", "−");
-  }
-
   // countUp(el, {to, decimals, duration}) counts from 0. A newer call on the same element replaces a running one.
   function countUp(el, opts) {
     var to = parseFloat(opts.to), decimals = Number(opts.decimals) || 0, duration = opts.duration || 900;
@@ -82,7 +77,7 @@
     (function frame() {
       if (runs.get(el) !== run) return;
       var p = reducedMotion() ? 1 : Math.min(1, (performance.now() - start) / duration);
-      el.textContent = format(to * (1 - Math.pow(1 - p, 3)), decimals);
+      el.textContent = window.Shelf.formatNumber(to * (1 - Math.pow(1 - p, 3)), decimals); // js/common.js
       if (p < 1) requestAnimationFrame(frame);
     })();
   }

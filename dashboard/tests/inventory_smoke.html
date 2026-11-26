@@ -412,10 +412,30 @@
       return (cover.dataset.below === "true") !== (i.risk_level === "HIGH") || (short && i.risk_level !== "HIGH") || cover.textContent.indexOf("lead " + lead + " wk") < 0;
     });
     check("cover is red exactly on the High rows, and names the product's lead time", !wrong.length, wrong.map(function (i) { return i.product_id; }).join());
+    var wideT = await open({ width: 1440 }), track = wideT.$(T("cover") + " .trk").getBoundingClientRect().width;
+    check("at 1440px the cover bar is at least 120px long", track >= 120, track);
+    close(wideT);
     var highs = risk.items.filter(function (i) { return i.risk_level === "HIGH"; }).length;
     check("the ledger headline counts the High products", highs ? t.$(T("stock-headline")).textContent.indexOf(highs + " of 30 ") === 0 : /^No product/.test(t.$(T("stock-headline")).textContent), t.$(T("stock-headline")).textContent);
     var first = t.stocks()[0];
     check("a row: code with barcode, name, forecast, stock, risk, stamp, source", !!t.$("svg", t.cell(first, "product_id")) && t.cell(first, "product_id").textContent.indexOf(risk.items[0].description) >= 0 && /High|Medium|Low/.test(t.cell(first, "risk_level").textContent) && !!t.$(".stamp.sm", first) && /Your entry|Simulated/.test(t.cell(first, "on_hand_source").textContent));
+
+    var find = t.$(T("search"), t.$(T("stock-filter"))), count = function () { return t.$(T("count"), t.$(T("stock-panel"))).textContent; };
+    var chips = t.$$(T("chip"), t.$(T("stock-filter"))), headline = t.$(T("stock-headline")).textContent;
+    t.type(find, "84077");
+    check("search: a code narrows the ledger and the count says so", t.stocks().length === 1 && /^Showing 1 of 30 products/.test(count()), count());
+    t.act(t.stock("84077"), "edit").click();
+    t.type(find, "no such product");
+    check("search: the row being edited stays, with its form", t.stocks().length === 1 && !!t.edit() && t.$(T("edit-row")).previousElementSibling === t.stock("84077"), count());
+    t.act(t.edit(), "cancel-edit").click();
+    t.type(find, "no such product ");
+    check("search: nothing found says so", !t.stocks().length && /No products match/.test(t.$(T("stock-panel")).textContent), count());
+    t.$$("button", t.$(T("stock-panel"))).filter(function (b) { return b.textContent === "Clear filters"; })[0].click();
+    check("search: Clear filters brings every row back", t.stocks().length === 30 && find.value === "" && t.d.activeElement === find, count());
+    chips[0].click();
+    check("risk chip: only High rows, word and shape on the chip, headline unchanged", t.stocks().length === highs && chips[0].getAttribute("aria-pressed") === "true" && /High/.test(chips[0].textContent) && !!t.$("svg", chips[0]) && t.$(T("stock-headline")).textContent === headline, count());
+    chips[0].click();
+    check("risk chip: released, every row is back", t.stocks().length === 30, count());
 
     var item = risk.items.filter(function (i) { return i.product_id === "84077"; })[0], start = Math.round(item.on_hand);
     t.act(t.stock("84077"), "edit").click();

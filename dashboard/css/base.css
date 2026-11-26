@@ -58,7 +58,7 @@ main:focus{outline:none} /* only focused by the skip link */
 .tape::before{content:"";position:absolute;inset:0 auto 0 0;width:18px;background:repeating-linear-gradient(-45deg,var(--y) 0 7px,#141414 7px 14px)}
 .tape b{white-space:nowrap}
 .tape details{margin-left:auto}
-.tape summary{cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap}
+.tape summary{cursor:pointer;padding:2px 0;font-weight:600;font-size:13px;white-space:nowrap}
 
 .phead{display:grid;grid-template-columns:minmax(0,1fr);gap:44px;padding:40px 0 28px}
 .phead h1{font-size:clamp(40px,5vw,72px);max-width:30ch;text-wrap:balance}
@@ -90,7 +90,8 @@ main:focus{outline:none} /* only focused by the skip link */
 .foot h2{margin:0 0 10px;font:700 11px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mu)}
 .foot p{font-size:14px;margin:0 0 10px}
 .foot ul+ul{margin-top:6px}
-.foot ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
+.foot ul{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:14px}
+.foot a{display:inline-block;min-height:24px}
 .foot .perf{height:12px;background:radial-gradient(circle at 6px -2px,var(--bg) 5px,transparent 5.5px) 0 0/16px 12px repeat-x}
 .foot .stampline{font:600 11.5px/1.7 var(--f-mono);color:var(--mu)}
 
@@ -130,7 +131,7 @@ main:focus{outline:none} /* only focused by the skip link */
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
 @media print{
-  .hdr,.skip,.index,.tape details,.foot,.toasts,.drawer,.scrim,.btn{display:none!important}
+  .hdr,.skip,.an-index,.tape details,.foot,.toasts,.drawer,.scrim,.btn{display:none!important}
   body{background:#fff;color:#000}
   .board{grid-template-columns:1fr}
   .card{break-inside:avoid}

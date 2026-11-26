@@ -74,12 +74,13 @@
   function gridX(svg, x, y0, y1, ax, unit) {
     ax.ticks.forEach(function (t, i) {
       line(svg, x(t), y0, x(t), y1, "gridl");
-      if (ax.ticks.length < 7 || i % 2 === 0) text(svg, x(t), y1 + 18, num(t, ax.decimals) + (unit === "%" ? unit : ""), "ax", "middle");
+      if (ax.ticks.length < 7 || i % 2 === 0) text(svg, Math.max(14, x(t)), y1 + 18, num(t, ax.decimals) + (unit === "%" ? unit : ""), "ax", "middle");
     });
   }
   function labelsX(svg, x, labels, y, room) {
     var every = Math.max(1, Math.ceil(labels.length * 58 / room)), last = labels.length - 1;
-    labels.forEach(function (l, i) { if ((last - i) % every === 0) text(svg, x(i), y, l, "ax", "middle"); });
+    var end = svg.viewBox.baseVal.width - 21; // a centred label at the edge would be cut
+    labels.forEach(function (l, i) { if ((last - i) % every === 0) text(svg, Math.min(end, x(i)), y, l, "ax", "middle"); });
   }
 
   // A line through [x, y] points; null leaves a gap. area: the y of the baseline, for the hatched area under it.
@@ -210,7 +211,7 @@
     return shown([chips, list, scaleRow(["0", o.scaleLabel || "", unitText(max, 0, o.unit)])]);
   }
 
-  // diverging({rows: [{label, sub, delta, value, gain, served}], unit, decimals, valueUnit, heads: [name, value, gain], aria}).
+  // diverging({rows: [{label, sub, delta, value, gain, served}], unit, format(delta), decimals, valueUnit, heads: [name, value, gain], aria}).
   // delta below zero is better and goes right. gain: yes | flat | worse | reference, decided by the caller. served: true, or
   // the words for the flag when "Served" alone would say too much.
   function diverging(o) {
@@ -219,10 +220,10 @@
     return shown(htmlChart("div", o.aria, [
       H("div", { class: "div-row hd" }, [micro(heads[0]), H("div", { class: "axis-ends" }, ["← worse", "0", "better →"].map(function (t) { return H("span", { text: t }); })), micro(heads[1]), micro(heads[2])])
     ].concat(o.rows.map(function (r, i) {
-      var v = missing(r.delta) ? 0 : Number(r.delta), w = Math.abs(v) / max * 27, side = v > 0 ? "right" : "left"; // 27%: room for the label
+      var v = missing(r.delta) ? 0 : Number(r.delta), f = Math.abs(v) / max, side = v > 0 ? "right" : "left"; // --room (charts.css) leaves space for the label
       return H("div", { class: r.served ? "div-row served" : "div-row", "data-test": "div-row", "data-mark": r.served ? "served" : null }, [
         H("span", { class: "nm" }, [r.label, r.served ? [" ", U.flag(r.served === true ? "Served" : r.served)] : null, r.sub ? H("small", {}, r.sub) : null]),
-        H("div", { class: "dtrack" }, [v ? bar(i, w, v < 0 ? "better" : "worse grow-l") : null, H("em", { style: side + ":calc(50% + " + w.toFixed(2) + "% + 6px)", text: signed(r.delta, d, o.unit) })]),
+        H("div", { class: "dtrack", style: "--f:" + f.toFixed(4) }, [v ? bar(i, f * 100, v < 0 ? "better" : "worse grow-l") : null, H("em", { style: side + ":calc(50% + var(--f) * var(--room) + 6px)", text: o.format ? o.format(r.delta) : signed(r.delta, d, o.unit) })]),
         H("span", { class: "wape", text: unitText(r.value, d, o.valueUnit) }), H("span", { class: "g" }, r.gain ? U.gain(r.gain) : null)
       ]);
     }))));
@@ -255,7 +256,7 @@
         put(svg, "path", { d: "M" + (bx - 6) + " " + y0 + "H" + bx + "V" + y1 + "H" + (bx - 6), "class": "bracket fade", "data-test": "tie" });
         text(svg, bx + 5, (y0 + y1) / 2 + 4, "tied", "annot fade");
       }
-    }), (axisNote(ax, o) + (gap < TIE ? " Tied: " + num(gap, d) + " apart, less than " + TIE + "." : "")).trim());
+    }), (axisNote(ax, o) + (gap < TIE ? " Tied: " + num(gap, d) + (o.unit === "%" ? " pts" : "") + " apart, less than " + TIE + "." : "")).trim());
   }
 
   // Greedy word wrap to lines of about `max` characters.
@@ -308,11 +309,11 @@
     var ax = span(Math.min.apply(null, all.concat(all.length ? [] : 0)), all.length ? Math.max.apply(null, all) : 1);
     return withNote(chart({
       // A lane holds the flag above the dots (they stack up to 36 px each way); on a narrow chart also the name above that.
-      aria: o.aria, height: function (w) { return names.length * (w < NARROW ? 124 : 96) + 30; }, draw: function (svg, w, h) {
+      aria: o.aria, height: function (w) { return names.length * (w < NARROW ? 136 : 110) + 30; }, draw: function (svg, w, h) {
         var narrow = w < NARROW, l = narrow ? 12 : o.lane || 130, x = linear(ax.lo, ax.hi, l, w - 24);
         gridX(svg, x, 4, h - 30, ax, o.unit);
         names.forEach(function (g, k) {
-          var cy = narrow ? 124 * k + 80 : 96 * k + 56, placed = [];
+          var cy = narrow ? 136 * k + 88 : 110 * k + 64, placed = [];
           text(svg, narrow ? 0 : l - 14, narrow ? cy - 66 : cy + 4, g, "ax strong", narrow ? "start" : "end");
           rows.filter(function (r) { return r.group === g; }).sort(function (a, b) { return (b.best ? 1 : 0) - (a.best ? 1 : 0); }).forEach(function (r) {
             var px = x(r.value), dy = 0, s = 1;

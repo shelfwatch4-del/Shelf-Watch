@@ -21,12 +21,7 @@
   function missing(v) { return v === null || v === undefined || v === "" || (typeof v === "number" && !isFinite(v)); }
   function bool(v) { return v ? "true" : "false"; }
 
-  // num(-1.19, 2) -> "−1.19": en-GB with the real minus; missing or not a number -> "n/a"
-  function num(value, decimals) {
-    if (missing(value) || !isFinite(Number(value))) return "n/a";
-    var d = decimals || 0, n = Number(Number(value).toFixed(d)) || 0; // || 0 turns -0 into 0
-    return n.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d }).replace("-", "−");
-  }
+  var num = Shelf.formatNumber; // one formatter for every page (js/common.js)
 
   // withUnit("6.4", "%") -> "6.4%"; withUnit("902", "units") -> "902 units"
   function withUnit(text, unit) { return !unit || text === "n/a" ? text : text + (unit === "%" ? "" : " ") + unit; }

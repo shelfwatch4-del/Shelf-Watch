@@ -123,7 +123,7 @@
     ]);
     strip.classList.add("pr-strip");
     var result = U.card({
-      loc: "Result", title: describe(r.product_id), source: "Forecast model",
+      loc: "P1-02", title: describe(r.product_id), source: "POST /api/predict",
       actions: [U.risk(r.risk_level), U.stamp(r.action, { thunk: true })],
       body: [el("p", { class: "headline", "data-test": "plain", text: sentence(r) }), strip, cartonRow(r.forecast_weekly)]
     });
@@ -135,19 +135,19 @@
       ? forecastChart(pts, next, "Recent weekly sales for " + describe(r.product_id) + ". Forecast " + fmt(r.forecast_weekly) + " units, likely range " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + ".", "Week of")
       : U.state({ kind: "empty", title: "No sales history", text: "The sales history for the chart could not be loaded." });
     var chartCard = U.card({
-      loc: "Forecast", title: "Recent weeks and next week", source: "weekly_sales",
+      loc: "P2-01", title: "Recent weeks and next week", source: "GET /api/forecast",
       body: [el("p", { class: "headline", text: "Next week: about " + fmt(r.forecast_weekly) + " units, most likely " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + "." }), chart]
     });
     chartCard.classList.add("pr-8");
     // Only values the API returned go to the gauge. /api/predict has no "needed before delivery" value, so that tick is left out (CR-007).
     var side = U.card({
-      loc: "Stock", title: "Stock against the rule", source: "Risk rule",
-      body: [P.binGauge({ onHand: r.on_hand, reorderPoint: r.reorder_point, risk: r.risk_level }), el("div", { class: "pr-chance" }, [P.chanceGrid(r.stockout_probability)])]
+      loc: "P2-02", title: "Stock against the rule", source: "POST /api/predict",
+      body: [el("p", { class: "headline", text: "On hand " + fmt(r.on_hand) + " units against a reorder point of " + fmt(r.reorder_point) + "." }), P.binGauge({ onHand: r.on_hand, reorderPoint: r.reorder_point, risk: r.risk_level }), el("div", { class: "pr-chance" }, [P.chanceGrid(r.stockout_probability)])]
     });
     side.classList.add("pr-4");
     var road = U.card({
-      loc: "Delivery", title: "Will stock last until the delivery?", source: "Risk rule",
-      body: [P.leadRoad({ daysCover: r.days_of_cover, leadDays: leadWeeks * 7 })]
+      loc: "P2-03", title: "Will stock last until the delivery?", source: "POST /api/predict",
+      body: [el("p", { class: "headline", text: (cover ? "No demand is forecast, so stock lasts" : "Stock covers about " + fmt(r.days_of_cover, 1) + " days") + "; the delivery takes " + fmt(leadWeeks * 7) + " days." }), P.leadRoad({ daysCover: r.days_of_cover, leadDays: leadWeeks * 7 })]
     });
     road.classList.add("pr-12");
     return { result: result, detail: [chartCard, side, road] };
@@ -162,7 +162,7 @@
     strip.classList.add("pr-strip");
     var features = r.features_used && r.features_used.length ? el("p", { class: "note", text: "Inputs used: " + r.features_used.join(", ") }) : null;
     var result = U.card({
-      loc: "Result", title: "Forecast for " + Shelf.formatDate(target), source: "Forecast model",
+      loc: "P1-02", title: "Forecast for " + Shelf.formatDate(target), source: "POST /api/predict/custom",
       body: [
         el("p", { class: "headline", "data-test": "plain", text: "Expect about " + fmt(r.forecast_weekly) + " units that week, most likely between " + fmt(r.forecast_p10) + " and " + fmt(r.forecast_p90) + "." }),
         strip,
@@ -174,8 +174,8 @@
     result.dataset.kind = "custom";
     var pts = units.map(function (u, i) { return { label: "Week " + (i + 1), value: u }; });
     var chartCard = U.card({
-      loc: "Forecast", title: "The weeks you entered", source: "Your input",
-      body: [forecastChart(pts, { label: shortDate(target), full: Shelf.formatDate(target), value: r.forecast_weekly, lo: r.forecast_p10, hi: r.forecast_p90 }, "The weeks you entered. Forecast " + fmt(r.forecast_weekly) + " units, likely range " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + ".", "Week")]
+      loc: "P2-01", title: "The weeks you entered", source: "Your input",
+      body: [el("p", { class: "headline", text: "You entered " + units.length + " weeks, from " + fmt(Math.min.apply(null, units)) + " to " + fmt(Math.max.apply(null, units)) + " units." }), forecastChart(pts, { label: shortDate(target), full: Shelf.formatDate(target), value: r.forecast_weekly, lo: r.forecast_p10, hi: r.forecast_p90 }, "The weeks you entered. Forecast " + fmt(r.forecast_weekly) + " units, likely range " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + ".", "Week")]
     });
     chartCard.classList.add("pr-12");
     return { result: result, detail: [chartCard] };
@@ -195,7 +195,7 @@
     var fService = stepper({ id: "p-service", label: "Service level", min: 0.8, max: 0.99, step: 0.01, decimals: 2, value: "0.95", hint: "0.80 to 0.99" });
     var button = U.button({ kind: "primary", text: "Predict", test: "predict" });
     button.type = "submit";
-    var form = el("form", { id: "form-product", novalidate: true, class: "form pr-form", "data-test": "form-product" }, [
+    var form = el("form", { id: "form-product", novalidate: true, class: "pr-form", "data-test": "form-product" }, [
       fProduct.wrap, tag, fStock.wrap, el("div", { class: "pr-two" }, [fLead.wrap, fService.wrap]), el("div", { class: "pr-bar" }, [button])
     ]);
 
@@ -345,7 +345,7 @@
       showResult(view.result, view.detail);
     }
 
-    var form = el("form", { id: "form-custom", novalidate: true, class: "form pr-form", "data-test": "form-custom" }, [
+    var form = el("form", { id: "form-custom", novalidate: true, class: "pr-form", "data-test": "form-custom" }, [
       el("p", { class: "note", text: "Enter units sold in each week, oldest first. At least " + MIN_WEEKS + " and at most " + MAX_WEEKS + " weeks. Prices are optional: fill in all weeks or leave them all blank." }),
       el("div", { role: "group", "aria-label": "Weekly units", "aria-describedby": "weeks-err" }, [grid, weeksErr]),
       el("div", { class: "pr-bar" }, [addBtn, removeBtn, count]),
@@ -469,6 +469,7 @@
       var b = base.data.summary, w = cur.data.summary, total = b.n_high + b.n_medium + b.n_low;
       output.removeAttribute("aria-busy");
       output.replaceChildren(
+        el("p", { class: "headline", "data-test": "sim-headline", text: "What-if: " + fmt(w.n_high) + " of " + fmt(total) + " products at high risk, against " + fmt(b.n_high) + " now." }),
         el("div", { class: "draw" }, [stackRow("Now", b, total), stackRow("What-if", w, total)]),
         changeList(b, w),
         changed ? el("h4", { class: "pr-sub", "data-test": "changed-count", text: changed.length + (changed.length === 1 ? " product changed class" : " products changed class") }) : null,
@@ -490,8 +491,8 @@
 
     run();
     var resetBtn = U.button({ kind: "small", icon: "refresh", text: "Reset", test: "sim-reset", onClick: reset });
-    var left = U.card({ loc: "Assumptions", title: "What if?", source: "Risk rule", actions: resetBtn, body: [el("p", { class: "note", text: "Move a slider to test an assumption across all products. A yellow dot marks a slider that is not at its default." }), el("div", { class: "pr-sliders" }, ctls)] });
-    var right = U.card({ loc: "Result", title: "Now vs What-if", source: "Risk rule", body: [el("p", { class: "note pr-cap", "data-test": "sim-caption", text: caption }), output] });
+    var left = U.card({ loc: "P3-01", title: "What if?", source: false, actions: resetBtn, body: [el("p", { class: "note", text: "Move a slider to test an assumption across all products. A yellow dot marks a slider that is not at its default." }), el("div", { class: "pr-sliders" }, ctls)] });
+    var right = U.card({ loc: "P3-02", title: "Now vs What-if", source: "POST /api/risk", body: [el("p", { class: "note pr-cap", "data-test": "sim-caption", text: caption }), output] });
     left.classList.add("pr-4"); right.classList.add("pr-8");
     return el("div", { class: "pr-grid pr-sim", "data-test": "sim" }, [left, right]);
   }
@@ -532,7 +533,7 @@
     });
 
     var ticket = U.card({
-      loc: "Order ticket", title: "Forecast and order", source: "Forecast model",
+      loc: "P1-01", title: "Forecast and order", source: false,
       body: [el("p", { class: "sr", id: "mode-label", text: "Forecast mode" }), seg, panels.product, panels.custom]
     });
     ticket.classList.add("pr-4");

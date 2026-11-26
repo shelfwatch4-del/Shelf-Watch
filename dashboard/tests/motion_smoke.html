@@ -15,6 +15,7 @@
 var media = { reduce: true, fine: true };
 window.matchMedia = function (q) { return { matches: /reduced-motion/.test(q) ? media.reduce : media.fine }; };
 </script>
+<script src="../js/common.js"></script>
 <script src="../js/motion.js"></script>
 <script>
 (function () {

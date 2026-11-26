@@ -240,6 +240,9 @@
       /* ---- ?product= in the other frames ---- */
       var pd = preset.contentDocument;
       await until(function () { return pd.querySelector('[data-kind="product"]'); }, "preset result");
+      await until(function () { return pd.querySelector('[data-test="srow"]'); }, "preset what-if");
+      var locs = [].map.call(pd.querySelectorAll(".card .card-tape .loc"), function (e) { return e.textContent; });
+      check("card codes: P<section>-<card>, each used once", locs.length === 7 && locs.every(function (c, i) { return /^P\d-\d\d$/.test(c) && locs.indexOf(c) === i; }), locs.join());
       check("?product=85123A preselects the product and runs it", pd.querySelector("#p-product").value === "85123A" && !!pd.querySelector('[data-kind="product"]') && /85123A/.test(pd.querySelector('[data-kind="product"] h3').textContent));
       var ud = unknown.contentDocument;
       await until(function () { return ud.querySelector(T("state")); }, "unknown product message");

@@ -67,13 +67,16 @@
       check("aria-live kept on headline and pick-list summary", $(T("headline-live")).getAttribute("aria-live") === "polite" && $(T("pick-summary")).getAttribute("aria-live") === "polite");
       check("pick list: one group per action, HOLD collapsed", $$(T("group")).length === 4 && !$(T("group") + '[data-action="HOLD"]').open && $(T("group") + '[data-action="ORDER_NOW"]').open);
 
+      var locs = $$(".card .card-tape .loc").map(function (e) { return e.textContent; });
+      check("card codes: H<section>-<card>, each used once", locs.length === 7 && locs.every(function (c, i) { return /^H\d-\d\d$/.test(c) && locs.indexOf(c) === i; }), locs.join());
+
       // pick list: order inside groups, header alignment
       var now = $$(T("pick-row"), $(T("group") + '[data-action="ORDER_NOW"]'));
       var revs = now.map(function (tr) { return Number($(".cellbar span:last-child", tr).textContent.replace(/[^0-9.]/g, "")); });
       check("pick list: revenue at risk descending inside Order now", revs.length > 0 && revs.every(function (v, i) { return !i || revs[i - 1] >= v; }), revs.join());
       var table = $("table.docket"), ths = $$("th", table), tds = $$("tbody tr:first-child td", table);
       var misaligned = [2, 4].filter(function (i) { return Math.abs(ths[i].getBoundingClientRect().right - tds[i].getBoundingClientRect().right) > 1.5 || w.getComputedStyle(ths[i]).textAlign !== "right" || w.getComputedStyle(tds[i]).textAlign !== "right"; });
-      check("pick list: right-aligned columns have right-aligned headers", !misaligned.length && ths[2].textContent === "Order quantity", misaligned.join());
+      check("pick list: right-aligned columns have right-aligned headers", !misaligned.length && ths[2].textContent === "Order quantity (units)", misaligned.join());
 
       // keyboard reach
       $$(T("group")).forEach(function (g) { g.open = true; });

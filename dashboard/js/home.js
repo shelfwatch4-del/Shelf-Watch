@@ -95,7 +95,7 @@
     } });
 
     var form = el("form", { "aria-label": "Simulation controls", on: { submit: function (e) { e.preventDefault(); } } }, [ui.lead, ui.level, ui.stock, reset]);
-    return el("div", { class: "hm-ctl" }, U.card({ loc: "Controls", title: "What if", body: form, source: "POST /api/risk" }));
+    return el("div", { class: "hm-ctl" }, U.card({ loc: "H1-01", title: "What if", body: form, source: false }));
   }
 
   /* ---------- stat strip ---------- */
@@ -141,7 +141,7 @@
   }
 
   function buildPick() {
-    ui.summary = el("p", { class: "hm-sum", "aria-live": "polite", "aria-atomic": "true", "data-test": "pick-summary" });
+    ui.summary = el("p", { class: "headline", "aria-live": "polite", "aria-atomic": "true", "data-test": "pick-summary" });
     var list = el("div", { id: "action-groups", "data-test": "pick-list" });
     GROUPS.forEach(function (g) {
       var count = el("span", { class: "n", "data-test": "group-count", text: "0" });
@@ -168,7 +168,7 @@
       open(row);
     });
 
-    return el("div", { class: "hm-pick" }, U.card({ loc: "Pick list", title: "What to order", body: [ui.summary, list], source: "POST /api/risk" }));
+    return el("div", { class: "hm-pick" }, U.card({ loc: "H1-02", title: "What to order", body: [ui.summary, list], source: "POST /api/risk" }));
   }
 
   function actionRow(item, tone, maxRev) {
@@ -179,7 +179,7 @@
     return el("tr", { tabindex: "0", "data-test": "pick-row", dataset: { id: id, risk: item.risk_level || "" } }, [
       el("td", { class: "cd", "data-label": "Product" }, U.code(id)),
       el("td", { class: "nm", "data-label": "Name" }, el("span", { text: item.description || "" })),
-      el("td", { class: "num", "data-label": "Order quantity" }, el("span", { class: "hm-qty" }, [el("b", { text: fmt(item.recommended_order_qty) }), miniCartons(item.recommended_order_qty)])),
+      el("td", { class: "num", "data-label": "Order quantity (units)" }, el("span", { class: "hm-qty" }, [el("b", { text: fmt(item.recommended_order_qty) }), miniCartons(item.recommended_order_qty)])),
       el("td", { "data-label": "Days to reorder" }, el("span", { class: "hm-due" + (tone ? " " + tone : ""), text: days })),
       el("td", { class: "num", "data-label": "Revenue at risk" }, el("span", { class: "cellbar", "data-test": "bar" }, [
         el("i", { "aria-hidden": "true" }, el("b", { style: "--w:" + share.toFixed(1) + "%" })), el("span", { text: money(item.revenue_at_risk) })
@@ -188,7 +188,7 @@
     ]);
   }
 
-  var HEADS = [["Product", ""], ["Name", ""], ["Order quantity", "num"], ["Days to reorder", ""], ["Revenue at risk", "num"], ["", ""]];
+  var HEADS = [["Product", ""], ["Name", ""], ["Order quantity (units)", "num"], ["Days to reorder", ""], ["Revenue at risk", "num"], ["", ""]];
 
   function renderActions(items) {
     var by = {}, maxRev = 0;
@@ -353,12 +353,14 @@
       el("span", {}, [el("s", { class: "k-rp" }), "Reorder point"]),
       el("span", {}, [el("s", { class: "k-lt" }), "Demand while the delivery is on its way"])
     ]);
+    ui.shelfLine = el("p", { class: "headline", "data-test": "shelf-headline" });
     var body = [
+      ui.shelfLine,
       el("div", { class: "hm-bar" }, [chips, el("div", {}, [el("span", { class: "hint", text: "Sort by" }), sort])]),
       ui.wall, marks,
-      el("p", { class: "hint", text: "Each bin is one product, filled to its stock in weeks of sales (up to 6). Select a bin to open its forecast. Choose a risk above to dim the others, on the shelf and in the list." })
+      el("p", { class: "hint", text: "A bin fills with weeks of stock (up to 6). Select one for its forecast; a risk chip dims the rest." })
     ];
-    return U.card({ loc: "Shelf wall", title: "The shelf", body: body, source: "POST /api/risk" });
+    return U.card({ loc: "H1-03", title: "The shelf", body: body, source: "POST /api/risk" });
   }
 
   /* ---------- data ---------- */
@@ -394,6 +396,7 @@
       " at low risk. Revenue at risk: " + money(s.total_revenue_at_risk) + ".";
 
     lastItems = items;
+    ui.shelfLine.textContent = "Of " + fmt(m) + " " + plural(m, "bin", "bins") + ", " + fmt(n) + " " + plural(n, "is", "are") + " high risk and " + fmt(s.n_medium || 0) + " medium.";
     renderStats(s, m);
     renderActions(items);
     renderWall(items);
@@ -409,7 +412,7 @@
 
     if (!res.ok) {
       if (!wallBuilt) showHeadline("The shelf could not be loaded.", 0, 0);
-      setStatus(Shelf.renderState({ error: res.error || true }, refresh));
+      setStatus(U.state({ kind: "error", text: res.error || "The data could not be loaded. Check that the API is running, then try again.", action: refresh }));
       return;
     }
     setStatus(null);
@@ -453,7 +456,7 @@
       el("div", { class: "hm-grid" }, [buildControls(), ui.pick]),
       el("div", { class: "hm-section" }, buildWall())
     );
-    setStatus(Shelf.renderState({ loading: "Loading the shelf..." }));
+    setStatus(U.state({ kind: "loading", title: "Loading the shelf..." }));
   }
 
   async function start() {

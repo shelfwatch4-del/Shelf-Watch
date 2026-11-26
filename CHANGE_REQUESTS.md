@@ -1,5 +1,18 @@
 # Change Requests
 
+## Status of the dashboard change requests (Task R11, 2026-11-27)
+
+"Proposed" means the team has not ratified the document or API change. "In the dashboard" says what the code does today.
+
+| CR | Subject | Status | In the dashboard | Still open |
+|---|---|---|---|---|
+| CR-005 | Stockroom v2 design system and size cap (500,000 raw / 150,000 gzip) | Proposed | Done: all five pages and the kit | SRS Section 8.4 still holds the first design system's tokens |
+| CR-006 | `data_to` and `forecast_week` in `GET /api/model-info` | Proposed | Not possible without the API: the footer shows the fields the contract has | Contract and API |
+| CR-007 | `forecast_lead_time` in `POST /api/predict` | Proposed | The Predict gauge leaves out the "needed before delivery" mark | Contract and API |
+| CR-008 | What-if compares with the default settings | Proposed (team decided the dashboard change) | Done | `baseline` object in `/api/simulate`; SRS and contract text |
+| CR-009 | Product intelligence also reads `GET /api/forecast/{id}` | Proposed (team decided the dashboard change) | Done | SRS page table |
+| CR-010 | Design rules clarified in the final audit | Proposed | Done | Team to confirm |
+
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
 - **Date:** 2026-11-12
@@ -150,6 +163,7 @@ The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does no
 - **The one pre-authorised raise was USED in Task R5 (2026-11-26):** the cap is now **150 KB gzip and 500 KB uncompressed**. Figures: before R5 119,703 gzip / 382,975 raw bytes (same file set, level 9, per file); after deleting the v1 Home code and building R5, 123,824 gzip / 397,579 raw. Per file (gzip bytes, before to after): `js/home.js` 4,766 to 7,388; `css/pages.css` 2,946 to 3,615; `css/charts.css` 4,917 to 5,376 (the bin base styles moved in from the kit); `index.html` 1,774 to 2,138. The v1 Home code was deleted first and the cap is still exceeded. No further raise exists: any more growth needs a new decision. Original wording: One raise was pre-authorised for Tasks R5 to R10 (2026-11-25, before Task R4): to 150 KB gzip and 500 KB uncompressed, through this entry, SRS NFR-12 and `.agents/rules/04-frontend-rules.md`. Only if truly needed, and only after the v1 code each page replaces is deleted and the figures are reported. It does not apply to Task R4. Any further growth needs a new decision.
 - **Task R6 (2026-11-26), no raise used:** before R6 397,579 raw / 123,824 gzip; after deleting the v1 Predict code and CSS 386,784 / 120,899; after building R6 403,911 / 125,494 (same file set, level 9, per file). Caps unchanged at 500,000 / 150,000.
 - **Task R10 (2026-11-27), no raise used:** before R10 440,549 raw / 137,346 gzip; after deleting the last v1 code and CSS 402,657 / 127,322; after building R10 439,092 / 137,088 (committed LF files, same file set, level 9, per file). Caps unchanged.
+- **Task R11 (2026-11-27), no raise used:** before R11 439,092 raw / 137,088 gzip; after, 447,272 raw / 138,915 gzip (same file set and method). Caps unchanged.
 
 ### Open Points
 - The product files were **already above 150 KB** before R0.
@@ -235,3 +249,18 @@ Add `GET /api/forecast/{id}` to the Product intelligence row of the SRS page tab
 
 ### Until Agreed
 The behaviour above is in the dashboard. No API, contract or SRS text is changed.
+
+---
+
+## CR-010: Design rules clarified in the final audit
+
+- **Date:** 2026-11-27
+- **Status:** Proposed (Task R11). The dashboard and `dashboard/DESIGN.md` already say this.
+- **Affected Spec:** `dashboard/DESIGN.md` Sections 1, 3, 4, 6.1, 7 and 8.5. No contract, API or SRS change.
+
+### Changes
+1. A headline sentence and a source stamp are required on every card **that shows data**. Cards with fixed text, forms or controls have neither: a "Sample data" stamp on fixed text would be false.
+2. A WAPE difference is written with its direction in words ("1.19 pts better") instead of a signed number.
+3. "Show as table" is required on charts of section 7; the pictograms of section 8 carry an `aria-label`.
+4. Interval coverage and Over/under-forecast stay side by side from 900 px, an exception to "every split stacks at 1100 px".
+5. ABC x XYZ matrix tints between 52% and 70% are not used, so that cell text keeps 4.5:1.
