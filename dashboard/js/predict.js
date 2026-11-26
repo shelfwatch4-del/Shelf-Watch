@@ -417,7 +417,7 @@
     }
 
     function chips(changed) {
-      if (!changed.length) return el("p", { class: "note", text: "No product changes class under these assumptions." });
+      if (!changed.length) return el("p", { class: "note pr-none", "data-test": "no-change", text: "No product changes class under these assumptions." });
       return el("div", { class: "pr-chips", tabindex: "0", role: "group", "aria-label": "Products that changed class", "data-test": "chips" }, changed.map(function (c) {
         var from = c.from === undefined ? c.from_risk : c.from, to = c.to === undefined ? c.to_risk : c.to;
         return el("a", { class: "pr-chip", href: "predict.html?product=" + encodeURIComponent(c.product_id), "data-test": "chip", "aria-label": describe(c.product_id) + " changed from " + from + " to " + to + " risk" }, [

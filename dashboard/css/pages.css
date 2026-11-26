@@ -205,18 +205,18 @@ table.ex .gtag { white-space: nowrap; gap: 6px; }
 .pr-cartons { margin-top: var(--s4); }
 .pr-chance { margin-top: var(--s4); }
 .pr-sliders { display: grid; gap: var(--s5); margin-top: var(--s4); }
-.pr-srow { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
+.pr-srow { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: var(--s3); margin-bottom: var(--s4); }
 .pr-sname { font: 600 12px var(--f-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--mu); }
-.pr-stack { display: flex; height: 40px; border: 1px solid var(--ln); background: var(--bin); overflow: hidden; }
-.pr-seg { display: flex; align-items: center; gap: 6px; padding: 0 8px; min-width: 0; overflow: hidden; font: 700 14px var(--f-mono); color: #fff; white-space: nowrap; }
-.pr-seg svg { width: 14px; height: 14px; flex: none; }
+.pr-stack { display: flex; height: 64px; border: 1px solid var(--ln); background: var(--bin); overflow: hidden; }
+.pr-seg { display: flex; align-items: center; gap: 6px; padding: 0 8px; min-width: 0; overflow: hidden; font: 800 24px/1 var(--f-mono); color: #fff; white-space: nowrap; }
+.pr-w { font-size: 14px; font-weight: 700; }
 .pr-seg.HIGH { background: var(--hi-t); } .pr-seg.MEDIUM { background: var(--me-t); } .pr-seg.LOW { background: var(--lo-t); }
 .pr-seg.MEDIUM, .pr-seg.HIGH { background-image: repeating-linear-gradient(-45deg, transparent 0 7px, rgba(255,255,255,.14) 7px 9px); }
-.pr-deltas { list-style: none; margin: var(--s4) 0 0; padding: 0; display: grid; gap: var(--s2); }
+.pr-deltas { list-style: none; margin: var(--s4) 0 0; padding: 0; display: grid; gap: var(--s3); }
 .pr-deltas li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: 14px; }
 .pr-sub { margin: var(--s4) 0 var(--s2); font: 700 16px var(--f-body); }
-.pr-chips { display: flex; flex-wrap: wrap; gap: var(--s2); max-height: 220px; overflow: auto; padding: 2px; }
-.pr-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--ln); background: var(--pn2); color: var(--ink); text-decoration: none; font-size: 13px; }
+.pr-chips { display: flex; flex-wrap: wrap; align-content: flex-start; gap: var(--s3); max-height: 220px; overflow: auto; padding: 4px; }
+.pr-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--ln); background: var(--pn2); color: var(--ink); text-decoration: none; font-size: 13px; }
 .pr-chip:hover { border-color: var(--ink); }
 .pr-cname { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mu); }
 @media (max-width: 1099px) {
@@ -237,3 +237,17 @@ table.ex .gtag { white-space: nowrap; gap: 6px; }
 @media (max-width: 640px) { .pr-strip .stat:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .pr-w { display: none; } .pr-seg { justify-content: center; padding: 0 4px; } }
 @media (max-width: 640px) { .pr-strip .stat .val { font-size: 34px; white-space: nowrap; } }
+.pr-none { margin: 0; padding: var(--s4); border: 1px dashed var(--ln); }
+/* From 900 px the two what-if cards sit side by side at the same height. The right card takes the height of the left
+   one (height 0 + min-height 100%), so a long list of changed products scrolls inside it instead of stretching the row. */
+@media (min-width: 900px) {
+  .pr-sim { align-items: stretch; }
+  .pr-sim > .pr-4 { grid-column: span 4; } .pr-sim > .pr-8 { grid-column: span 8; height: 0; min-height: 100%; }
+  .pr-sim > .card { display: flex; flex-direction: column; }
+  .pr-sim > .card > .card-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .pr-sim #sim-result { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .pr-sim .pr-chips { flex: 1; min-height: 72px; max-height: none; }
+  .pr-sim .pr-none { flex: 1; display: grid; place-content: center; text-align: center; font-size: 15px; }
+}
+.pr-seg { container-type: inline-size; }
+@container (max-width: 118px) { .pr-w { display: none; } }
