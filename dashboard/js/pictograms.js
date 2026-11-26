@@ -12,13 +12,13 @@
   function onceSeen(host, fn) { if (still()) fn(); else M.once(host, fn); }
 
   function carton(share, i) {
-    // A part carton is drawn between a quarter and three fifths full, so both parts show; the number beside it is exact.
-    var part = share < 1, w = part ? 3 + 24 * Math.max(0.25, Math.min(0.6, share)) : 30, edges = "M3 9l12 6 12-6M15 15v13M9 6l12 6";
+    // A part carton is filled in proportion, held between 10% and 90% so both parts show; the number beside it is exact.
+    var part = share < 1, w = part ? 3 + 24 * Math.max(0.1, Math.min(0.9, share)) : 30, edges = "M3 9l12 6 12-6M15 15v13M9 6l12 6";
     // The inner <svg> clips at its own edge, so a part carton needs no clip path.
     return S("svg", { viewBox: "0 0 30 30", "class": still() ? "" : "pop", style: "--i:" + Math.min(i, 10), "data-test": part ? "carton-part" : "carton" }, [
       part ? S("path", { d: CARTON + edges, "class": "box-rest" }) : null,
       S("svg", { width: w, height: 30 }, [S("path", { "class": "box", d: CARTON }), S("path", { "class": "box-l", d: edges })]),
-      part ? S("path", { d: "M" + w + " 2v26", "class": "box-cut" }) : null
+      part ? S("path", { d: "M" + (share > 0.5 ? w - 1 : w + 1) + " 2v26", "class": "box-cut" }) : null
     ]);
   }
 

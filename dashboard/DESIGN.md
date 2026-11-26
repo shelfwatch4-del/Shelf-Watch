@@ -241,7 +241,7 @@ Each pictogram answers one question in one glance. All are built from data with 
 
 | # | Pictogram | Question it answers | Inputs | Where |
 |---|---|---|---|---|
-| 8.1 | **Cartons (isotype)** | How much is that? | forecast units; 1 carton = a round unit (100 if forecast ≥ 300, else 10). A part carton is a yellow share over an empty outlined box with an ink edge between them; the share is drawn between 25% and 60% so both always show (the number and `aria-label` are exact) | Predict result, Home pick list (small) |
+| 8.1 | **Cartons (isotype)** | How much is that? | forecast units; 1 carton = a round unit (100 if forecast ≥ 300, else 10). A part carton is a yellow share over an empty outlined box with an ink edge between them; the filled width is in proportion to the real fraction, clamped 10–90% so both always show, and the 2 px edge lies on the larger side so it never covers the smaller part (the number and `aria-label` are exact) | Predict result, Home pick list (small) |
 | 8.2 | **Chance grid** (20 squares) | How likely is a stockout? | `stockout_probability` rounded to the nearest 1/20; sentence "About k in 20 weeks like this one would run out" | Predict result |
 | 8.3 | **Bin gauge** | Where is stock against the rule? | on_hand, forecast_lead_time, reorder_point and the **risk class from the API**, which alone decides the fill (the component never works it out); direct labels; the stamp next to it | Predict, Inventory drawer |
 | 8.4 | **Lead-time road** | Will it last until the delivery? | days of cover vs lead time in days; green stock bar, hatched red gap, a truck that drives to the delivery day | Predict |
@@ -444,7 +444,7 @@ dashboard/
 - Every DOM string from the API goes through `textContent` (the kit's `H()`/`S()` helpers do this). No `innerHTML` with data.
 - **Opting in**: the kit rules in `components.css` and `charts.css` apply only on a page with `<body class="kit">`. The gate uses `:where()`, which adds no specificity, so a rule for the same class in `pages.css` wins over the kit. All five pages have opted in.
 - `data-test="…"` hooks on everything a smoke test touches, so tests do not depend on class names.
-- **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. 1 KB = 1,000 bytes; files are counted with LF line endings and gzip is the sum of the files compressed one by one at level 9. At the end of Task R11 and its follow-up: 449,955 raw and 139,664 gzip. If the cap is reached, raise it through a change request; do not cut features.
+- **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. 1 KB = 1,000 bytes; files are counted with LF line endings and gzip is the sum of the files compressed one by one at level 9. At the end of Task R11c: 449,982 raw and 139,671 gzip. If the cap is reached, raise it through a change request; do not cut features.
 
 ---
 

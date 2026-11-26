@@ -165,6 +165,7 @@ The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does no
 - **Task R10 (2026-11-27), no raise used:** before R10 440,549 raw / 137,346 gzip; after deleting the last v1 code and CSS 402,657 / 127,322; after building R10 439,092 / 137,088 (committed LF files, same file set, level 9, per file). Caps unchanged.
 - **Task R11 (2026-11-27), no raise used:** before R11 439,092 raw / 137,088 gzip; after, 447,272 raw / 138,915 gzip (same file set and method). Caps unchanged.
 - **Task R11 follow-up (2026-11-27), no raise used:** what-if caption line, Day focus ring and part carton: before 447,272 raw / 138,915 gzip; after 449,955 raw / 139,664 gzip.
+- **Task R11c (2026-11-27), no raise used:** carton proportion: before 449,955 raw / 139,664 gzip; after 449,982 raw / 139,671 gzip.
 
 ### Open Points
 - The product files were **already above 150 KB** before R0.
@@ -266,4 +267,4 @@ The behaviour above is in the dashboard. No API, contract or SRS text is changed
 4. Interval coverage and Over/under-forecast stay side by side from 900 px, an exception to "every split stacks at 1100 px".
 5. ABC x XYZ matrix tints between 52% and 70% are not used, so that cell text keeps 4.5:1.
 6. The Day shift focus ring has an ink line inside the yellow outline; yellow alone is 1.5:1 on a panel. Night shift is unchanged.
-7. A part carton is drawn between 25% and 60% full, so that its empty portion is always visible.
+7. A part carton is filled in proportion to the real fraction, clamped 10–90%, so that a filled and an empty part are always visible.
