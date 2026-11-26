@@ -1,16 +1,19 @@
 /* Inventory manager: edit stock, raise and move purchase orders, with risk refreshed in place after
    every successful write. All data comes from ShelfApi (js/api.js). Writes are sent once and never
-   retried; a busy flag blocks a second submit while one is in flight. */
+   retried; a busy flag blocks a second submit while one is in flight. Built with the kit (Shelf.ui,
+   Shelf.pict), so inventory.html has body.kit. Risk, actions and cover are the API's: none is worked out here. */
 (function () {
   "use strict";
 
-  var el = Shelf.el, fmt = Shelf.formatNumber;
+  var el = Shelf.el, fmt = Shelf.formatNumber, U = Shelf.ui, P = Shelf.pict;
   var KEY_STORE = "shelfwatch-api-key";   // sessionStorage: lasts for this browser tab only
+  var VIEW_STORE = "shelfwatch-orders-view"; // localStorage: "board" or "table"
   var LEAD_MIN = 1, LEAD_MAX = 6;
   var SL_MIN = 0.8, SL_MAX = 0.99;
+  var COVER_MAX = 8;                      // weeks: the full width of a cover bar
 
-  var ACTIONS = { ORDER_NOW: "Order now", ORDER_SOON: "Order soon", REVIEW_STOP: "Review to stop", HOLD: "Hold" };
   var RISK_WORDS = { HIGH: "High risk", MEDIUM: "Medium risk", LOW: "Low risk" };
+  var RISK_RANK = { LOW: 1, MEDIUM: 2, HIGH: 3 };
 
   // One table drives which order buttons are enabled and what the title says when they are not.
   var OPS = {
@@ -24,6 +27,7 @@
       why: { Approved: "Only Pending or Cancelled orders can be deleted", Received: "Only Pending or Cancelled orders can be deleted" } }
   };
   var OP_ORDER = ["approve", "receive", "cancel", "delete"];
+  var COLUMNS = ["Pending", "Approved", "Received", "Cancelled"];
 
   var root = document.getElementById("page-content");
   var cfg = window.SHELFWATCH = window.SHELFWATCH || { apiBase: "", apiKey: "" };
@@ -32,12 +36,21 @@
   var names = {};        // product_id -> description
   var items = [];        // latest risk items, API order
   var riskById = {};
-  var invById = {};      // saved stock records (lead time and service level for the edit form)
+  var riskParams = {};   // the settings the API used where a product has no saved ones
+  var records = [];      // saved stock records
+  var invById = {};      // the same, by product (lead time and service level for the edit form)
   var orders = [];
   var busy = false;
   var refocus = null;
+  var lastWrite = null;  // "14:05" of the last successful write in this tab
+  var sigs = {};         // product_id -> what its stock row last showed
+  var orderSigs = {};    // order id -> the same
+  var editor = null;     // the open edit form
+  var view = savedView();
+  var cancelledOpen = false;
 
-  var statusEl, alertEl, keyInput, keyNote, stockBody, ordersBody, ordersHead, stockHead, createForm, createBtn, productSel, qtyField, noteInput;
+  var ui = {};           // the parts that follow the data
+  var statusEl, alertEl, keyInput, keyNote, createForm, createBtn, productSel, qtyField, noteInput, fProduct;
 
   /* ---------- API key (kept per tab, never written to config.js) ---------- */
 
@@ -63,17 +76,13 @@
 
   /* ---------- small helpers ---------- */
 
-  function riskIcon(level) {
-    return Shelf.icon(level === "HIGH" ? "tri" : level === "MEDIUM" ? "dia" : "dot", "ico-inline");
-  }
-
-  function riskBadge(level) { return el("span", { class: "badge " + level }, [riskIcon(level), " " + (RISK_WORDS[level] || level)]); }
-
   function describe(id) { return names[id] ? id + " " + names[id] : id; }
 
   function safeId(s) { return String(s).replace(/[^A-Za-z0-9_-]/g, "_"); }
 
   function q(v) { return window.CSS && CSS.escape ? CSS.escape(String(v)) : String(v).replace(/"/g, '\\"'); }
+
+  function missing(v) { return v === null || v === undefined || v === ""; }
 
   function parseNonNegative(raw, label) {
     var t = String(raw).trim();
@@ -82,21 +91,39 @@
     return { value: Number(t) };
   }
 
-  function field(id, label, input, hint) {
+  // control: what to show for the input when it sits inside something else (the stepper).
+  function field(id, label, input, control) {
     var hook = input.getAttribute("data-test");
-    var err = el("p", { class: "ferr", id: id + "-err", role: "alert", "data-test": hook ? hook + "-err" : null });
-    var kids = [el("label", { for: id, text: label }), input];
-    if (hint) kids.push(el("small", { class: "hint", id: id + "-hint", text: hint }));
-    kids.push(err);
-    return { wrap: el("div", { class: "fld" }, kids), input: input, err: err, hasHint: !!hint };
+    var err = el("p", { class: "iv-err", id: id + "-err", role: "alert", "data-test": hook ? hook + "-err" : null });
+    return { wrap: el("div", { class: "iv-fld" }, [el("label", { for: id, text: label }), control || input, err]), input: input, err: err };
   }
 
   function setError(f, message) {
     f.err.textContent = message || "";
     if (message) f.input.setAttribute("aria-invalid", "true"); else f.input.removeAttribute("aria-invalid");
-    f.input.setAttribute("aria-describedby", (f.hasHint ? f.input.id + "-hint " : "") + f.input.id + "-err");
+    f.input.setAttribute("aria-describedby", f.input.id + "-err");
     f.wrap.classList.toggle("bad", !!message);
   }
+
+  function submitButton(text, test, kind) {
+    var b = U.button({ kind: kind, text: text, test: test });
+    b.type = "submit";
+    return b;
+  }
+
+  // A button the delegated click handlers recognise by data-act.
+  function actButton(act, options) {
+    var b = U.button(Object.assign({ test: "act-" + act }, options));
+    b.dataset.act = act;
+    return b;
+  }
+
+  function rowButton(act, label, aria, disabled, why) {
+    return actButton(act, { kind: "small", text: label, disabled: disabled, title: disabled ? why : null,
+      label: disabled && why ? aria + " (unavailable: " + why + ")" : aria });
+  }
+
+  function productCell(id, name) { return el("span", { class: "iv-prod" }, [U.code(id), el("span", { text: name })]); }
 
   /* ---------- messages ---------- */
 
@@ -114,9 +141,11 @@
   /* ---------- data ---------- */
 
   function setData(risk, inventory, orderList) {
-    items = risk;
+    items = risk.items;
+    riskParams = risk.params || {};
     riskById = {};
     items.forEach(function (i) { riskById[i.product_id] = i; });
+    records = inventory;
     invById = {};
     inventory.forEach(function (r) { invById[r.product_id] = r; });
     orders = orderList.slice().sort(function (a, b) { return b.id - a.id; });
@@ -126,14 +155,15 @@
     var out = await Promise.all([ShelfApi.getRisk({}), ShelfApi.getInventory(), ShelfApi.getOrders()]);
     var bad = out.filter(function (r) { return !r.ok; })[0];
     if (bad) return { ok: false, error: bad.error };
-    return { ok: true, risk: out[0].data.items, inventory: out[1].data, orders: out[2].data };
+    return { ok: true, risk: out[0].data, inventory: out[1].data, orders: out[2].data };
   }
 
-  // Re-fetch everything and update the tables in place. Never throws.
+  // Re-fetch everything and update the page in place. Never throws.
   async function refresh() {
     var r = await fetchAll();
     if (!r.ok) return r;
     setData(r.risk, r.inventory, r.orders);
+    syncStats();
     syncStock();
     syncOrders();
     return { ok: true };
@@ -161,6 +191,11 @@
     [].forEach.call(root.querySelectorAll("button[type=submit]"), function (btn) { btn.disabled = b; });
   }
 
+  function clock() {
+    var d = new Date();
+    return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+  }
+
   // opts: ok(result, before) -> message; after() runs before the refresh; unsure = message for a network error.
   async function write(call, opts) {
     if (busy) return null;
@@ -176,10 +211,17 @@
       else runRefocus();
       return r;
     }
+    lastWrite = clock();
     if (opts.after) opts.after(r);
     var f = await refresh();
-    if (f.ok) say(opts.ok(r, before));
-    else warn("The change was saved, but the latest figures could not be loaded (" + (f.error || "unknown error") + "). Reload the page to see them.");
+    if (f.ok) {
+      var message = opts.ok(r, before);
+      say(message);
+      U.toast(message, "ok", true); // quiet: the status line has just announced the same words
+    } else {
+      warn("The change was saved, but the latest figures could not be loaded (" + (f.error || "unknown error") + "). Reload the page to see them.");
+      U.toast("Saved. The latest figures could not be loaded.", "warn", true);
+    }
     setBusy(false);
     runRefocus();
     return r;
@@ -187,40 +229,17 @@
 
   function runRefocus() { var f = refocus; refocus = null; if (f) f(); }
 
-  function focusRow(body, id, act, fallback) {
+  function rowOf(host, hook, id) { return host.querySelector('[data-test="' + hook + '"][data-id="' + q(id) + '"]'); }
+
+  // Back to the button that was used, wherever the row is shown now. In a closed column, to that column's title.
+  function focusRow(host, hook, id, act, fallback) {
     return function () {
-      var row = body.querySelector('tr[data-id="' + q(id) + '"]');
+      var row = rowOf(host, hook, id);
+      var closed = row && row.closest("details:not([open])");
+      if (closed) { closed.querySelector("summary").focus(); return; }
       var btn = row && (row.querySelector('button[data-act="' + q(act) + '"]:not(:disabled)') || row.querySelector("button:not(:disabled)"));
       if (btn) btn.focus(); else if (fallback) fallback.focus();
     };
-  }
-
-  /* ---------- stock table ---------- */
-
-  function isUserSource(i) { return i.on_hand_source !== "simulated"; }
-
-  function stockSig(i) { return [i.forecast_weekly, i.on_hand, i.on_hand_source, i.risk_level, i.action].join("|"); }
-
-  function rowButton(act, label, aria, disabled, why) {
-    return el("button", { type: "button", class: "btn sm", "data-act": act, "data-test": "act-" + act, text: label,
-      disabled: disabled, title: disabled ? why : null, "aria-label": disabled && why ? aria + " (unavailable: " + why + ")" : aria });
-  }
-
-  function stockRow(i) {
-    var id = i.product_id, user = isUserSource(i);
-    var tr = el("tr", { "data-test": "stock-row", dataset: { id: id, sig: stockSig(i) } }, [
-      el("td", { class: "prod" }, [el("strong", { text: id }), el("small", { text: i.description || names[id] || "" })]),
-      el("td", { class: "n", text: fmt(i.forecast_weekly) }),
-      el("td", { class: "n", text: fmt(i.on_hand) }),
-      el("td", {}, riskBadge(i.risk_level)),
-      el("td", {}, el("span", { class: "badge action " + i.action, text: ACTIONS[i.action] || i.action })),
-      el("td", { text: user ? "Your entry" : "Simulated" }),
-      el("td", { class: "n" }, el("div", { class: "rowbtns" }, [
-        rowButton("edit", "Edit stock", "Edit stock for " + id, false),
-        rowButton("reset", "Reset to simulated", "Reset " + id + " to simulated stock", !user, "Already simulated")
-      ]))
-    ]);
-    return tr;
   }
 
   function flash(node) {
@@ -228,26 +247,125 @@
     setTimeout(function () { node.classList.remove("flash"); }, 1800);
   }
 
-  function syncStock() {
-    var existing = {};
-    [].forEach.call(stockBody.querySelectorAll("tr[data-id]"), function (tr) { existing[tr.dataset.id] = tr; });
-    var first = !stockBody.children.length;
-    items.forEach(function (i) {
-      var tr = existing[i.product_id];
-      if (!tr) { stockBody.appendChild(stockRow(i)); return; }
-      if (tr.dataset.sig === stockSig(i)) return;
-      var fresh = stockRow(i);
-      tr.replaceWith(fresh);
-      if (!first) flash(fresh);
+  // A card with the page's spacing and its own hook.
+  function block(hook, options) {
+    var card = U.card(options);
+    card.classList.add("iv-block");
+    card.setAttribute("data-test", hook);
+    card.title3 = card.querySelector("h3");
+    card.title3.setAttribute("tabindex", "-1");
+    return card;
+  }
+
+  /* ---------- stat strip ---------- */
+
+  function openOrders() { return orders.filter(function (o) { return o.status === "Pending" || o.status === "Approved"; }); }
+  function unitsOnOrder() { return items.reduce(function (sum, i) { return sum + (Number(i.on_order) || 0); }, 0); }
+  function countRisk(levelsWanted) { return items.filter(function (i) { return levelsWanted.indexOf(i.risk_level) >= 0; }).length; }
+
+  // After a write in this tab: its time. Before that: the newest saved record, with the time as the API wrote it (no time
+  // zone change). A delete leaves no record behind, which is why the two differ.
+  function lastChange() {
+    if (lastWrite) return { value: lastWrite, note: "In this tab" };
+    var newest = records.concat(orders).map(function (r) { return String(r.updated_at || ""); }).sort().pop();
+    if (!newest || newest.length < 16) return { value: "None", note: "No saved records" };
+    return { value: newest.slice(11, 16), note: "Newest saved record, " + Shelf.formatDate(newest.slice(0, 10)) };
+  }
+
+  // The figures count up once; a redrawn strip shows them at once.
+  function syncStats() {
+    var still = !!ui.stats, change = lastChange();
+    var strip = U.statStrip([
+      { label: "Below reorder point", icon: "alert", value: countRisk(["HIGH", "MEDIUM"]), unit: "products", note: "High or medium risk, of " + fmt(items.length), accent: true, still: still },
+      { label: "Open orders", icon: "clip", value: openOrders().length, note: "Pending or approved", still: still },
+      { label: "Units on order", icon: "boxes", value: unitsOnOrder(), unit: "units", note: "In open orders", still: still },
+      { label: "Last change", icon: "clock", value: change.value, note: change.note, still: still }
+    ]);
+    strip.classList.add("iv-block");
+    if (ui.stats) ui.stats.replaceWith(strip);
+    ui.stats = strip;
+  }
+
+  /* ---------- stock ledger ---------- */
+
+  function isUserSource(i) { return i.on_hand_source !== "simulated"; }
+
+  // The settings behind a product's risk: its saved record, else what the API used for everyone else.
+  function leadOf(i) { var r = invById[i.product_id]; return r ? r.lead_time_weeks : riskParams.lead_time_weeks; }
+  function serviceOf(i) { var r = invById[i.product_id]; return r ? r.service_level : riskParams.service_level; }
+
+  function stockSig(i) { return [i.forecast_weekly, i.on_hand, i.on_hand_source, i.risk_level, i.action, i.days_of_cover, leadOf(i)].join("|"); }
+
+  function stockColumns() {
+    return [
+      { key: "product_id", label: "Product", type: "name", render: function (v, i) { return productCell(v, i.description || names[v] || ""); } },
+      { key: "forecast_weekly", label: "Forecast", type: "num", title: "Forecast for next week, in units." },
+      { key: "on_hand", label: "On hand", type: "num" },
+      { key: "days_of_cover", label: "Cover", title: "Weeks of cover on a scale of 0 to " + COVER_MAX + " weeks. The mark is the lead time.",
+        render: function (v, i) {
+          // Cover is below the lead time exactly when the API calls the risk high (SRS 6.2), so its class decides the red.
+          return U.coverBar({ weeks: missing(v) || v >= 999 ? null : v / 7, lead: leadOf(i), max: COVER_MAX, below: i.risk_level === "HIGH" });
+        } },
+      { key: "risk_level", label: "Risk", sort: function (i) { return RISK_RANK[i.risk_level]; }, render: function (v) { return U.risk(v); } },
+      { key: "action", label: "Action", render: function (v) { return U.stamp(v, { small: true }); } },
+      { key: "on_hand_source", label: "Stock source", render: function (v, i) { return isUserSource(i) ? "Your entry" : "Simulated"; } },
+      { key: "tools", label: "Change", sort: false, render: function (v, i) {
+        var id = i.product_id;
+        return el("span", { class: "iv-tools" }, [
+          rowButton("edit", "Edit stock", "Edit stock for " + id, false),
+          rowButton("reset", "Reset to simulated", "Reset " + id + " to simulated stock", !isUserSource(i), "Already simulated")
+        ]);
+      } }
+    ];
+  }
+
+  function stockHeadline() {
+    var high = countRisk(["HIGH"]);
+    if (!high) return "No product has less stock than its forecast demand over the lead time.";
+    return fmt(high) + " of " + fmt(items.length) + " products " + (high === 1 ? "has" : "have") + " less stock than the forecast demand over the lead time.";
+  }
+
+  function rememberStock() {
+    sigs = {};
+    items.forEach(function (i) { sigs[i.product_id] = stockSig(i); });
+  }
+
+  function stockCard() {
+    rememberStock();
+    ui.stock = U.ledger({
+      columns: stockColumns(), rows: items, total: items.length, countLabel: "products", rowKey: "product_id", naturalSort: true,
+      caption: "Stock, forecast, cover, risk and recommended action for every product",
+      rowAttrs: function (i) { return { "data-test": "stock-row", dataset: { sig: stockSig(i) } }; }
     });
+    ui.stockHeadline = el("p", { class: "headline", "data-test": "stock-headline", text: stockHeadline() });
+    var card = ui.stockCard = block("stock-panel", {
+      loc: "V2-01", title: "Stock ledger", source: "MySQL and CSV", sourceTables: ["inventory_levels", "next_week_forecast.csv"],
+      body: [ui.stockHeadline, el("p", { class: "hint iv-lead", text: "Forecast is for next week, in units. Edit stock to enter what is really on the shelf; the risk badge updates straight away." }), ui.stock]
+    });
+    card.classList.add("iv-stock");
+    card.addEventListener("click", onStockClick);
+    card.addEventListener("submit", onStockSubmit);
+    return card;
+  }
+
+  function syncStock() {
+    var changed = items.filter(function (i) { return sigs[i.product_id] !== stockSig(i); }).map(function (i) { return i.product_id; });
+    ui.stock.update(items, items.length);
+    changed.forEach(function (id) {
+      var row = rowOf(ui.stockCard, "stock-row", id);
+      if (row) flash(row);
+    });
+    rememberStock();
+    ui.stockHeadline.textContent = stockHeadline();
+    if (editor) editor.preview();
   }
 
   function closeEdit() {
-    var open = stockBody.querySelector("tr.edit-row");
-    if (open) open.remove();
+    ui.stock.collapse();
+    editor = null;
   }
 
-  function editRow(i) {
+  function editForm(i) {
     var id = i.product_id, sid = safeId(id), inv = invById[id];
     var onHand = Math.round(inv ? inv.on_hand : i.on_hand);
     var lead = inv ? inv.lead_time_weeks : 1;
@@ -256,21 +374,47 @@
     var leadOpts = [];
     for (var n = LEAD_MIN; n <= LEAD_MAX; n++) leadOpts.push(n);
     if (leadOpts.indexOf(lead) < 0) leadOpts.push(lead); // keep a stored value the list cannot show, never change it silently
-    var leadSel = el("select", { id: "e-" + sid + "-lead", "data-test": "edit-lead" }, leadOpts.map(function (n) {
+    var leadSel = el("select", { id: "e-" + sid + "-lead", class: "select", "data-test": "edit-lead" }, leadOpts.map(function (n) {
       return el("option", { value: n, selected: n === lead, text: n + (n === 1 ? " week" : " weeks") + (n < LEAD_MIN || n > LEAD_MAX ? " (stored)" : "") });
     }));
-    var fOn = field("e-" + sid + "-on", "Stock on hand (units)", el("input", { id: "e-" + sid + "-on", "data-test": "edit-on-hand", type: "number", step: "1", min: "0", inputmode: "numeric", autocomplete: "off", value: String(onHand) }));
+    var onInput = el("input", { id: "e-" + sid + "-on", class: "input", "data-test": "edit-on-hand", type: "text", inputmode: "numeric", autocomplete: "off", value: String(onHand) });
+    var fOn = field("e-" + sid + "-on", "Stock on hand (units)", onInput, U.stepper(onInput, { label: "Stock on hand", test: "edit-on-hand" }));
     var fLead = field("e-" + sid + "-lead", "Lead time", leadSel);
-    var fSl = field("e-" + sid + "-sl", "Service level (0.80 to 0.99)", el("input", { id: "e-" + sid + "-sl", "data-test": "edit-service", type: "text", inputmode: "decimal", autocomplete: "off", value: String(sl) }));
+    var fSl = field("e-" + sid + "-sl", "Service level (0.80 to 0.99)", el("input", { id: "e-" + sid + "-sl", class: "input", "data-test": "edit-service", type: "text", inputmode: "decimal", autocomplete: "off", value: String(sl) }));
 
-    var form = el("form", { class: "form", "data-test": "edit-form", novalidate: true, "aria-label": "Edit stock for " + id }, [
-      el("div", { class: "fgrid" }, [fOn.wrap, fLead.wrap, fSl.wrap]),
-      el("p", { class: "note", text: inv ? "Saving updates your stock entry for this product." : "Saving replaces the simulated stock with the value you enter." }),
-      el("div", { class: "fbar" }, [
-        el("button", { type: "submit", class: "btn btn-primary", "data-test": "save-edit", text: "Save stock" }),
-        el("button", { type: "button", class: "btn", "data-act": "cancel-edit", "data-test": "act-cancel-edit", text: "Cancel" })
-      ])
+    var gauge = el("div", { "data-test": "preview-gauge" });
+    var caption = el("p", { class: "hint", "data-test": "preview-note" });
+    var shown = null;
+    var form = el("form", { class: "iv-edit", "data-test": "edit-form", novalidate: true, "aria-label": "Edit stock for " + id }, [
+      el("div", { class: "iv-edit-fields" }, [
+        el("div", { class: "iv-fields" }, [fOn.wrap, fLead.wrap, fSl.wrap]),
+        el("p", { class: "hint", text: inv ? "Saving updates your stock entry for this product." : "Saving replaces the simulated stock with the value you enter." }),
+        el("div", { class: "btn-row" }, [submitButton("Save stock", "save-edit", "primary"), actButton("cancel-edit", { text: "Cancel", test: "act-cancel-edit" })])
+      ]),
+      el("div", { class: "iv-preview" }, [el("span", { class: "micro", text: "Preview" }), gauge, caption])
     ]);
+
+    // The gauge follows the typed figure. The API's risk colour and its two lines belong to the saved figures, so the
+    // colour is dropped once any figure differs and the lines once the lead time or service level does.
+    form.preview = function () {
+      var now = riskById[id], typed = parseNonNegative(onInput.value, "Stock on hand");
+      if (!now || typed.error) {
+        shown = null;
+        gauge.replaceChildren(el("p", { class: "hint", text: "Enter a number to see the preview." }));
+        caption.textContent = "";
+        return;
+      }
+      var unchanged = typed.value === Math.round(now.on_hand) || typed.value === now.on_hand;
+      var sameSettings = Number(leadSel.value) === leadOf(now) && Number(fSl.input.value) === serviceOf(now);
+      var spec = {
+        onHand: unchanged ? now.on_hand : typed.value, risk: unchanged && sameSettings ? now.risk_level : null,
+        needed: sameSettings ? now.forecast_lead_time : null, reorderPoint: sameSettings ? now.reorder_point : null, height: 180
+      };
+      var key = JSON.stringify(spec);
+      if (key !== shown) { shown = key; gauge.replaceChildren(P.binGauge(spec)); }
+      caption.textContent = (sameSettings ? "Lines are for the saved lead time and service level. " : "The lines are hidden: they belong to the saved lead time and service level. ") +
+        "Risk is worked out again when you save.";
+    };
 
     // Returns the request body, or null after marking the fields that are wrong.
     form.validate = function () {
@@ -288,19 +432,19 @@
     };
     form.addEventListener("input", function (e) {
       if (e.target.getAttribute("aria-invalid") === "true") form.validate();
+      form.preview();
     });
-
-    return el("tr", { class: "edit-row", "data-test": "edit-row", dataset: { edit: id } }, el("td", { colspan: 7 }, form));
+    form.preview();
+    return form;
   }
 
   function openEdit(id) {
     var i = riskById[id];
     if (!i) return;
     closeEdit();
-    var row = stockBody.querySelector('tr[data-id="' + q(id) + '"]');
-    var er = editRow(i);
-    row.after(er);
-    er.querySelector("input").focus();
+    editor = editForm(i);
+    ui.stock.expand(id, editor, { "data-test": "edit-row", dataset: { edit: id } });
+    editor.querySelector("input").focus();
   }
 
   function onStockClick(e) {
@@ -311,15 +455,14 @@
     if (act === "cancel-edit") {
       var eid = tr.dataset.edit;
       closeEdit();
-      var rb = stockBody.querySelector('tr[data-id="' + q(eid) + '"] button[data-act="edit"]');
-      if (rb) rb.focus();
+      focusRow(ui.stockCard, "stock-row", eid, "edit", ui.stockCard.title3)();
       return;
     }
     var id = tr.dataset.id;
     if (act === "edit") return openEdit(id);
     if (act === "reset") {
       if (!window.confirm("Reset " + describe(id) + " to simulated stock? The stock, lead time and service level you saved for this product will be removed.")) return;
-      refocus = focusRow(stockBody, id, "edit", stockHead);
+      refocus = focusRow(ui.stockCard, "stock-row", id, "edit", ui.stockCard.title3);
       write(function () { return ShelfApi.deleteInventory(id); }, {
         ok: function (r, before) { return id + " is back to simulated stock." + riskNote(id, before); }
       });
@@ -333,7 +476,7 @@
     var id = tr.dataset.edit;
     var body = form.validate();
     if (!body) { var bad = form.querySelector('[aria-invalid="true"]'); if (bad) bad.focus(); return; }
-    refocus = focusRow(stockBody, id, "edit", stockHead);
+    refocus = focusRow(ui.stockCard, "stock-row", id, "edit", ui.stockCard.title3);
     // A failed save keeps the form open with the user's values so they can fix and retry.
     write(function () { return ShelfApi.putInventory(id, body); }, {
       failFocus: function () { var s = form.querySelector("button[type=submit]"); if (s) s.focus(); },
@@ -348,49 +491,133 @@
 
   function canDo(act, status) { return OPS[act].from.indexOf(status) >= 0; }
 
-  function orderRow(o) {
-    var buttons = OP_ORDER.map(function (act) {
+  // The table shows all four buttons, each disabled one with its reason; a docket shows only the allowed ones.
+  function orderButtons(o, allowedOnly) {
+    return OP_ORDER.filter(function (act) { return !allowedOnly || canDo(act, o.status); }).map(function (act) {
       var ok = canDo(act, o.status);
       return rowButton(act, OPS[act].label, OPS[act].label + " order " + o.id, !ok, OPS[act].why[o.status] || "Not available for a " + o.status + " order");
     });
-    return el("tr", { "data-test": "order-row", dataset: { id: o.id, sig: orderSig(o) } }, [
-      el("td", { class: "n", text: String(o.id) }),
-      el("td", { class: "prod" }, [el("strong", { text: o.product_id }), el("small", { text: names[o.product_id] || "" })]),
-      el("td", { class: "n", text: fmt(o.quantity) }),
-      el("td", { class: "wrapcell", text: o.supplier_note || "" }),
-      el("td", {}, el("span", { class: "badge st-" + o.status, text: o.status })),
-      el("td", { title: o.updated_at || "", text: Shelf.formatDate(o.updated_at) }),
-      el("td", { class: "n" }, el("div", { class: "rowbtns" }, buttons))
-    ]);
   }
 
-  function emptyRow() {
-    return el("tr", { class: "none-row" }, el("td", { colspan: 7, text: "No purchase orders yet. Create one above." }));
+  function updated(o) { return el("span", { title: o.updated_at || "", text: Shelf.formatDate(o.updated_at) }); }
+
+  function orderTable() {
+    return U.ledger({
+      columns: [
+        { key: "id", label: "ID", type: "num" },
+        { key: "product_id", label: "Product", type: "name", render: function (v) { return productCell(v, names[v] || ""); } },
+        { key: "quantity", label: "Quantity", type: "num" },
+        { key: "supplier_note", label: "Note", render: function (v) { return el("span", { class: "iv-note", text: v || "" }); } },
+        { key: "status", label: "Status", render: function (v) { return U.orderStatus(v); } },
+        { key: "updated_at", label: "Updated", render: function (v, o) { return updated(o); } },
+        { key: "tools", label: "Change", sort: false, render: function (v, o) { return el("span", { class: "iv-tools" }, orderButtons(o, false)); } }
+      ],
+      rows: orders, total: orders.length, countLabel: "orders", rowKey: "id", naturalSort: true, caption: "Purchase orders, newest first",
+      rowAttrs: function (o) { return { "data-test": "order-row", dataset: { sig: orderSig(o) } }; },
+      empty: { text: "No purchase orders yet. Create one below." }
+    });
+  }
+
+  function orderDocket(o) {
+    return U.docket({
+      code: o.product_id, name: names[o.product_id] || o.product_id, status: U.orderStatus(o.status),
+      facts: [["Quantity", fmt(o.quantity) + " units"], ["Order", "No. " + o.id], ["Note", o.supplier_note || "None"], ["Updated", updated(o)]],
+      actions: orderButtons(o, true),
+      attrs: { "data-test": "order-row", "aria-label": "Order " + o.id + ", " + o.status, dataset: { id: o.id, sig: orderSig(o) } }
+    });
+  }
+
+  function orderBoard() {
+    return U.board({
+      label: "Purchase orders by status", describedBy: "iv-board-note",
+      columns: COLUMNS.map(function (status) {
+        return {
+          key: status, title: status, fold: status === "Cancelled", open: cancelledOpen,
+          items: orders.filter(function (o) { return o.status === status; }).map(orderDocket),
+          empty: orders.length ? "No " + status.toLowerCase() + " orders" : "No purchase orders yet. Create one below."
+        };
+      })
+    });
+  }
+
+  function ordersHeadline() {
+    var open = openOrders().length;
+    if (!orders.length) return "No purchase orders yet.";
+    if (!open) return "No open orders.";
+    return fmt(open) + (open === 1 ? " open order" : " open orders") + " for " + fmt(unitsOnOrder()) + " units.";
+  }
+
+  // Where each order sits, measured from the view, so that page scrolling does not count as movement.
+  function places() {
+    var found = {}, base = ui.ordersHost.getBoundingClientRect();
+    [].forEach.call(ui.ordersHost.querySelectorAll('[data-test="order-row"]'), function (n) {
+      var r = n.getBoundingClientRect();
+      if (r.width) found[n.dataset.id] = { x: r.left - base.left, y: r.top - base.top, sig: n.dataset.sig };
+    });
+    return found;
+  }
+
+  // A docket that changed slides from where it was to where it is now.
+  function slide(before) {
+    var after = places();
+    Object.keys(after).forEach(function (id) {
+      var a = before[id], b = after[id];
+      if (!a || a.sig === b.sig || Shelf.motion.reducedMotion()) return;
+      var node = rowOf(ui.ordersHost, "order-row", id);
+      var dx = Math.round(a.x - b.x), dy = Math.round(a.y - b.y);
+      if (!dx && !dy) return;
+      node.dataset.slid = dx + "," + dy;
+      node.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 360, easing: "cubic-bezier(.2,.8,.2,1)" });
+    });
+  }
+
+  function rememberOrders() {
+    orderSigs = {};
+    orders.forEach(function (o) { orderSigs[o.id] = orderSig(o); });
+  }
+
+  // Draws the chosen view. Only that one is in the page, so each order has one set of buttons.
+  function drawOrders() {
+    var fold = ui.ordersHost.querySelector("details");
+    if (fold) cancelledOpen = fold.open;
+    ui.table = view === "table" ? orderTable() : null;
+    ui.ordersHost.replaceChildren(ui.table || orderBoard());
+    ui.boardNote.hidden = view !== "board";
   }
 
   function syncOrders() {
-    var existing = {};
-    [].forEach.call(ordersBody.querySelectorAll("tr[data-id]"), function (tr) { existing[tr.dataset.id] = tr; });
-    var first = ordersBody.dataset.ready !== "1";
-    ordersBody.dataset.ready = "1";
-    var rows = orders.map(function (o) {
-      var tr = existing[o.id];
-      if (tr && tr.dataset.sig === orderSig(o)) return tr;
-      var fresh = orderRow(o);
-      if (!first) flash(fresh);
-      return fresh;
+    var before = view === "board" ? places() : null;
+    var changed = orders.filter(function (o) { return orderSigs[o.id] !== orderSig(o); }).map(function (o) { return o.id; });
+    if (ui.table) ui.table.update(orders, orders.length); else drawOrders();
+    changed.forEach(function (id) {
+      var row = rowOf(ui.ordersHost, "order-row", id);
+      if (row) flash(row);
     });
-    ordersBody.replaceChildren.apply(ordersBody, rows.length ? rows : [emptyRow()]);
+    if (before) slide(before);
+    rememberOrders();
+    ui.ordersHeadline.textContent = ordersHeadline();
+  }
+
+  function savedView() {
+    var v = null;
+    try { v = window.localStorage.getItem(VIEW_STORE); } catch (e) { /* storage blocked */ }
+    return v === "table" ? "table" : "board";
+  }
+
+  function setView(v) {
+    view = v;
+    try { window.localStorage.setItem(VIEW_STORE, v); } catch (e) { /* storage blocked */ }
+    drawOrders();
   }
 
   function onOrdersClick(e) {
     var btn = e.target.closest("button[data-act]");
     if (!btn || busy || btn.disabled) return;
-    var act = btn.dataset.act, id = Number(btn.closest("tr").dataset.id);
+    var act = btn.dataset.act, id = Number(btn.closest("[data-id]").dataset.id);
     var o = orders.filter(function (x) { return x.id === id; })[0];
     if (!o || !OPS[act] || !canDo(act, o.status)) return;
     var label = "order " + id + " for " + o.product_id + " (" + fmt(o.quantity) + " units)";
-    refocus = focusRow(ordersBody, id, act, ordersHead);
+    refocus = focusRow(ui.ordersHost, "order-row", id, act, ui.ordersCard.title3);
 
     if (act === "delete") {
       if (!window.confirm("Delete " + label + "? This cannot be undone.")) return;
@@ -408,7 +635,39 @@
     });
   }
 
+  function ordersCard() {
+    var toggle = U.segmented({
+      label: "Orders view", value: view, options: [{ value: "board", label: "Board" }, { value: "table", label: "Table" }], onChange: setView
+    });
+    toggle.setAttribute("data-test", "view-toggle");
+    ui.ordersHost = el("div", { "data-test": "orders-view" });
+    ui.ordersHeadline = el("p", { class: "headline", "data-test": "orders-headline", text: ordersHeadline() });
+    ui.boardNote = el("p", { class: "hint iv-lead", id: "iv-board-note", "data-test": "board-note", text: "The Table view lists the same orders as a table, with the same actions." });
+    var card = ui.ordersCard = block("orders-panel", {
+      loc: "V3-01", title: "Purchase orders", sourceTables: "purchase_orders",
+      actions: [toggle, U.button({ kind: "small", icon: "down", text: "Export orders to CSV", test: "export-orders", onClick: exportCsv })],
+      body: [ui.ordersHeadline, ui.boardNote, ui.ordersHost]
+    });
+    card.addEventListener("click", onOrdersClick);
+    rememberOrders();
+    drawOrders();
+    return card;
+  }
+
   /* ---------- create order ---------- */
+
+  // A quantity the form accepts, or null.
+  function wholeQuantity(text) {
+    var n = Number(text);
+    return /^\d+$/.test(text) && Number.isSafeInteger(n) && n > 0 ? n : null;
+  }
+
+  function drawCartons() {
+    var qty = wholeQuantity(qtyField.input.value.trim());
+    if (qty === null) { ui.cartons.replaceChildren(el("p", { class: "hint", text: "Enter a quantity to see it as cartons." })); return; }
+    var row = P.cartons(qty);
+    ui.cartons.replaceChildren(row, el("p", { class: "hint", "data-test": "carton-caption", text: "1 carton = " + row.per + " units" }));
+  }
 
   function onCreate(e) {
     e.preventDefault();
@@ -416,8 +675,8 @@
     var ok = true, body = {};
     if (!productSel.value) { setError(fProduct, "Choose a product"); ok = false; } else { setError(fProduct, ""); body.product_id = productSel.value; }
     var qtxt = qtyField.input.value.trim();
-    var qty = Number(qtxt);
-    if (!/^\d+$/.test(qtxt) || !Number.isSafeInteger(qty) || qty <= 0) { setError(qtyField, qtxt === "" ? "Quantity is required" : "Enter a whole number above zero, for example 120"); ok = false; }
+    var qty = wholeQuantity(qtxt);
+    if (qty === null) { setError(qtyField, qtxt === "" ? "Quantity is required" : "Enter a whole number above zero, for example 120"); ok = false; }
     else { setError(qtyField, ""); body.quantity = qty; }
     var note = noteInput.value.trim();
     if (note) body.supplier_note = note;
@@ -426,12 +685,37 @@
     refocus = function () { createBtn.focus(); };
     write(function () { return ShelfApi.createOrder(body); }, {
       unsure: "No answer from the server, so the order may or may not have been saved. The list has been refreshed: check it before trying again.",
-      after: function () { qtyField.input.value = ""; noteInput.value = ""; },
+      after: function () { qtyField.input.value = ""; noteInput.value = ""; drawCartons(); },
       ok: function (r) { return "Order " + r.data.id + " created for " + describe(body.product_id) + ": " + fmt(body.quantity) + " units, Pending."; }
     });
   }
 
-  var fProduct;
+  function createCard(products) {
+    productSel = el("select", { id: "o-product", class: "select", "data-test": "order-product" }, [el("option", { value: "", text: "Choose a product..." })].concat(products.map(function (p) {
+      return el("option", { value: p.product_id, text: p.product_id + " - " + p.description });
+    })));
+    fProduct = field("o-product", "Product", productSel);
+    var qty = el("input", { id: "o-qty", class: "input", "data-test": "order-qty", type: "text", inputmode: "numeric", autocomplete: "off" });
+    qtyField = field("o-qty", "Quantity (units)", qty, U.stepper(qty, { label: "Quantity", min: 1, test: "order-qty" }));
+    noteInput = el("input", { id: "o-note", class: "input", "data-test": "order-note", type: "text", autocomplete: "off" });
+    var fNote = field("o-note", "Note for the supplier (optional)", noteInput);
+    createBtn = submitButton("Create order", "create-order", "primary");
+    ui.cartons = el("div", { class: "iv-cartons", "data-test": "carton-preview" });
+    createForm = el("form", { class: "iv-create", novalidate: true, "aria-label": "Create purchase order" }, [
+      el("div", { class: "iv-fields" }, [fProduct.wrap, qtyField.wrap, fNote.wrap]),
+      ui.cartons,
+      el("div", { class: "btn-row" }, [createBtn])
+    ]);
+    createForm.addEventListener("submit", onCreate);
+    createForm.addEventListener("input", function (e) {
+      if (e.target.getAttribute("aria-invalid") === "true") e.target.removeAttribute("aria-invalid");
+      if (e.target === qty) drawCartons();
+    });
+    drawCartons();
+    var card = block("create-panel", { loc: "V4-01", title: "Create order", sourceTables: "purchase_orders", body: createForm });
+    card.classList.add("iv-docket");
+    return card;
+  }
 
   /* ---------- CSV export ---------- */
 
@@ -460,15 +744,15 @@
 
   /* ---------- page ---------- */
 
-  function buildKeyPanel() {
-    keyInput = el("input", { id: "api-key", "data-test": "api-key", type: "password", autocomplete: "off", spellcheck: "false", "aria-describedby": "api-key-note" });
-    keyNote = el("p", { class: "note", id: "api-key-note", text: keyState() });
-    var form = el("form", { class: "form keyform", novalidate: true }, [
-      el("div", { class: "fld" }, [el("label", { for: "api-key", text: "API key (needed to save changes)" }), keyInput]),
-      el("button", { type: "submit", class: "btn", "data-test": "save-key", text: "Save key" }),
-      el("button", { type: "button", class: "btn", "data-test": "clear-key", text: "Clear key", on: { click: function () {
+  function keyCard() {
+    keyInput = el("input", { id: "api-key", class: "input", "data-test": "api-key", type: "password", autocomplete: "off", spellcheck: "false", "aria-describedby": "api-key-note" });
+    keyNote = el("p", { class: "hint", id: "api-key-note", "data-test": "key-note", text: keyState() });
+    var form = el("form", { class: "iv-keyform", novalidate: true }, [
+      el("div", { class: "iv-fld" }, [el("label", { for: "api-key", text: "API key (needed to save changes)" }), keyInput]),
+      submitButton("Save key", "save-key"),
+      U.button({ text: "Clear key", test: "clear-key", onClick: function () {
         storeKey(""); keyInput.value = ""; keyNote.textContent = keyState(); say("API key cleared.");
-      } } })
+      } })
     ]);
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -479,84 +763,34 @@
       keyNote.textContent = keyState();
       say("API key saved for this tab.");
     });
-    return el("section", { class: "panel", "aria-labelledby": "key-title" }, [
-      el("h2", { id: "key-title", text: "API key" }),
-      form,
-      keyNote,
-      el("p", { class: "note", text: "Kept in this browser tab only and sent with changes. It is never stored in the page files." })
-    ]);
-  }
-
-  function th(text, num) { return el("th", { scope: "col", class: num ? "n" : null, text: text }); }
-
-  function buildStockPanel() {
-    stockHead = el("h2", { id: "stock-title", tabindex: "-1", text: "Stock" });
-    stockBody = el("tbody", {});
-    stockBody.addEventListener("click", onStockClick);
-    stockBody.addEventListener("submit", onStockSubmit);
-    return el("section", { class: "panel", "data-test": "stock-panel", "aria-labelledby": "stock-title" }, [
-      stockHead,
-      el("p", { class: "note", text: "Forecast is for next week, in units. Edit stock to enter what is really on the shelf; the risk badge updates straight away." }),
-      el("div", { class: "scroll" }, el("table", { class: "inv" }, [
-        el("caption", { class: "sr-only", text: "Stock, forecast, risk and recommended action for every product" }),
-        el("thead", {}, el("tr", {}, [th("Product"), th("Forecast", true), th("On hand", true), th("Risk"), th("Action"), th("Stock source"), th("", true)])),
-        stockBody
-      ]))
-    ]);
-  }
-
-  function buildOrdersPanel(products) {
-    ordersHead = el("h2", { id: "orders-title", tabindex: "-1", text: "Purchase orders" });
-    productSel = el("select", { id: "o-product", "data-test": "order-product" }, [el("option", { value: "", text: "Choose a product..." })].concat(products.map(function (p) {
-      return el("option", { value: p.product_id, text: p.product_id + " - " + p.description });
-    })));
-    fProduct = field("o-product", "Product", productSel);
-    qtyField = field("o-qty", "Quantity (units)", el("input", { id: "o-qty", "data-test": "order-qty", type: "text", inputmode: "numeric", autocomplete: "off" }));
-    noteInput = el("input", { id: "o-note", "data-test": "order-note", type: "text", autocomplete: "off" });
-    var fNote = field("o-note", "Note for the supplier (optional)", noteInput);
-    createBtn = el("button", { type: "submit", class: "btn btn-primary", "data-test": "create-order", text: "Create order" });
-    createForm = el("form", { class: "form", novalidate: true, "aria-label": "Create purchase order" }, [
-      el("div", { class: "fgrid" }, [fProduct.wrap, qtyField.wrap, fNote.wrap]),
-      el("div", { class: "fbar" }, [createBtn])
-    ]);
-    createForm.addEventListener("submit", onCreate);
-    createForm.addEventListener("input", function (e) { if (e.target.getAttribute("aria-invalid") === "true") e.target.removeAttribute("aria-invalid"); });
-
-    ordersBody = el("tbody", {});
-    ordersBody.addEventListener("click", onOrdersClick);
-    return el("section", { class: "panel", "data-test": "orders-panel", "aria-labelledby": "orders-title" }, [
-      ordersHead,
-      createForm,
-      el("div", { class: "fbar" }, [
-        el("h3", { text: "All orders" }),
-        el("button", { type: "button", class: "btn", "data-test": "export-orders", text: "Export orders to CSV", on: { click: exportCsv } })
-      ]),
-      el("div", { class: "scroll" }, el("table", { class: "inv" }, [
-        el("caption", { class: "sr-only", text: "Purchase orders, newest first" }),
-        el("thead", {}, el("tr", {}, [th("ID", true), th("Product"), th("Quantity", true), th("Note"), th("Status"), th("Updated"), th("", true)])),
-        ordersBody
-      ]))
-    ]);
+    return block("key-panel", {
+      loc: "V1-01", title: "API key", source: false,
+      body: el("div", { class: "iv-key" }, [
+        el("span", { class: "iv-lock" }, Shelf.icon("lock")),
+        el("div", {}, [form, keyNote, el("p", { class: "hint", text: "Kept in this browser tab only and sent with changes. It is never stored in the page files." })])
+      ])
+    });
   }
 
   async function start() {
-    root.replaceChildren(Shelf.renderState({ loading: "Loading stock and orders..." }));
+    root.replaceChildren(U.state({ kind: "loading", title: "Loading stock and orders..." }));
     var res = await Promise.all([ShelfApi.getProducts(), fetchAll()]);
-    if (!res[0].ok) { root.replaceChildren(Shelf.renderState({ error: res[0].error || "Products could not be loaded." }, start)); return; }
-    if (!res[1].ok) { root.replaceChildren(Shelf.renderState({ error: res[1].error || "Stock data could not be loaded." }, start)); return; }
+    if (!res[0].ok) { root.replaceChildren(U.state({ kind: "error", text: res[0].error || "Products could not be loaded.", action: start })); return; }
+    if (!res[1].ok) { root.replaceChildren(U.state({ kind: "error", text: res[1].error || "Stock data could not be loaded.", action: start })); return; }
     res[0].data.forEach(function (p) { names[p.product_id] = p.description; });
     setData(res[1].risk, res[1].inventory, res[1].orders);
 
-    statusEl = el("div", { class: "msg ok", id: "inv-status", "data-test": "inv-status", role: "status", "aria-live": "polite" });
-    alertEl = el("div", { class: "msg err", id: "inv-alert", "data-test": "inv-alert", role: "alert" });
+    statusEl = el("div", { class: "iv-msg ok", id: "inv-status", "data-test": "inv-status", role: "status", "aria-live": "polite" });
+    alertEl = el("div", { class: "iv-msg err", id: "inv-alert", "data-test": "inv-alert", role: "alert" });
+    syncStats();
     root.replaceChildren(
-      el("div", { class: "livebox" }, [statusEl, alertEl]),
-      buildKeyPanel(),
-      buildStockPanel(),
-      buildOrdersPanel(res[0].data)
+      el("div", { class: "iv-live" }, [statusEl, alertEl]),
+      ui.stats,
+      keyCard(),
+      stockCard(),
+      ordersCard(),
+      createCard(res[0].data)
     );
-    syncStock();
-    syncOrders();
   }
 
   start();

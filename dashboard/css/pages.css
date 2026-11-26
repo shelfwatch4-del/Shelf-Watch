@@ -95,7 +95,6 @@
   .hm-belt { grid-template-columns: minmax(0, 1fr); }
   .hm-belt li::after { display: none; }
 }
-.form .fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s4); }
 .plain { font-size: 20px; font-weight: 600; margin: var(--s2) 0 var(--s4); }
 /* Product intelligence (DESIGN.md section 10). Only intelligence.html has these classes, and it has body.kit. */
 .pi-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s5); margin-bottom: var(--s5); }
@@ -128,19 +127,52 @@
 .pi-profile .btn { justify-self: start; }
 .pi-profile .note { margin: var(--s2) 0 0; color: var(--mu); font-size: 13px; line-height: 1.45; }
 .pi-profile .kv .micro { display: block; margin-bottom: 4px; }
-.livebox { position: sticky; top: var(--hdr-off, var(--hdr-h)); z-index: 3; display: grid; gap: 4px; }
-.keyform { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2); margin-bottom: var(--s2); }
-.keyform .fld { flex: 1 1 18em; max-width: 28em; }
-table.inv th, table.inv td { text-align: left; }
-table.inv .n { text-align: right; }
-table.inv tbody tr { cursor: default; }
-table.inv td.prod small { display: block; color: var(--mu); }
-table.inv td.wrapcell { white-space: normal; min-width: 10em; max-width: 22em; }
-table.inv tr.edit-row td { white-space: normal; background: var(--bg); border-left: 6px solid var(--y); }
-table.inv tr.none-row td { color: var(--mu); }
+/* Inventory manager (DESIGN.md section 10). Only inventory.html has these classes, and it has body.kit. */
+.iv-block { margin-bottom: var(--s5); }
+.iv-live { position: sticky; top: var(--hdr-off, var(--hdr-h)); z-index: 3; display: grid; gap: 4px; }
+.iv-msg { margin-bottom: var(--s3); padding: var(--s2) var(--s4); background: var(--pn); border: 1px solid var(--ln); border-left: 6px solid var(--lo); font-weight: 600; }
+.iv-msg.err { border-left-color: var(--hi); }
+.iv-msg:empty { display: none; }
+.iv-key { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.iv-key p { margin: var(--s2) 0 0; }
+.iv-lock { display: grid; place-items: center; width: 40px; height: 40px; background: var(--solid); color: var(--on-solid); box-shadow: inset 0 0 0 1px var(--solid-edge); }
+.iv-lock .ic { width: 22px; height: 22px; }
+.iv-keyform { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); }
+.iv-keyform .iv-fld { flex: 0 1 24em; }
+.iv-fld { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.iv-fld label { font-weight: 600; font-size: 14px; }
+.iv-fld.bad .input, .iv-fld.bad .select, .iv-fld.bad .stepper button { border-color: var(--hi); }
+.iv-err { color: var(--hi-t); font-size: 13px; font-weight: 600; margin: 0; }
+.iv-err:empty { display: none; }
+.iv-fld .select { text-overflow: ellipsis; }
+.iv-lead { margin: -6px 0 var(--s3); }
+.iv-prod { display: grid; gap: 4px; justify-items: start; }
+.iv-tools { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+[data-test="orders-panel"] .card-tape .act { flex-wrap: wrap; }
+[data-test="orders-panel"] .card-tape .btn { white-space: nowrap; }
+.iv-stock .ledger th, .iv-stock .ledger td { padding-left: 8px; padding-right: 8px; }
+.iv-stock .ledger .name { min-width: 150px; }
+.iv-note { display: block; min-width: 6em; max-width: 18em; white-space: normal; overflow-wrap: anywhere; }
+.iv-edit { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: var(--s5); align-items: start; }
+.iv-edit-fields, .iv-preview { display: grid; gap: var(--s3); min-width: 0; align-content: start; }
+.iv-edit p, .iv-create p { margin: 0; }
+.iv-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--s4); }
+.iv-create { display: grid; gap: var(--s4); }
+.iv-docket { border-top: 3px dashed var(--ink); }
+.iv-cartons { display: grid; gap: var(--s2); min-height: 52px; align-content: center; }
 .flash { outline: 2px solid var(--y); outline-offset: -2px; }
 .is-busy button[data-act] { pointer-events: none; opacity: .6; }
-#stock-title:focus, #orders-title:focus { outline: 3px solid var(--y); outline-offset: 2px; }
+.iv-block h3:focus { outline: 3px solid var(--y); outline-offset: 2px; }
+@media (max-width: 1240px) {
+  .iv-stock .cover { grid-template-columns: 48px auto; }
+  .iv-stock .iv-tools { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 760px) {
+  .iv-edit { grid-template-columns: minmax(0, 1fr); }
+  .iv-stock .iv-tools { flex-direction: row; }
+  .iv-stock .ledger td[data-key="tools"], [data-test="orders-view"] .ledger td[data-key="tools"] { grid-column: 1 / -1; }
+}
+@media print { .iv-live { position: static; } }
 .analysis-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: var(--s4); align-items: start; }
 .arail { position: sticky; top: calc(var(--hdr-off, var(--hdr-h)) + var(--s2)); border: 1px solid var(--ln); background: var(--pn); padding: var(--s2); }
 .arail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }

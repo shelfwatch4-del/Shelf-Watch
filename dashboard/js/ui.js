@@ -43,6 +43,7 @@
   }
 
   // card({loc, title, actions, body, source, sourceTables, foot}); foot is for secondary actions beside the stamp.
+  // source: false for a card that shows no data (it then has no stamp).
   function card(o) {
     var id = nextId("card");
     return H("section", { class: "card", "aria-labelledby": id, "data-test": "card" }, [
@@ -52,15 +53,16 @@
         o.actions ? H("div", { class: "act" }, o.actions) : null
       ]),
       H("div", { class: "card-body" }, o.body),
-      H("div", { class: "card-foot" }, [sourceStamp(o.source, o.sourceTables), o.foot])
+      o.source === false && !o.foot ? null : H("div", { class: "card-foot" }, [o.source === false ? null : sourceStamp(o.source, o.sourceTables), o.foot])
     ]);
   }
 
   // The drawn number holds its final value and counts up from 0 when revealed. Screen readers and tests get a copy that
   // never moves, which carries the unit. value: a number, or a text such as a time (no count-up). prefix: "£".
+  // still: no count-up, for a figure that is redrawn after a change.
   function stat(o) {
     var isText = typeof o.value === "string" && !missing(o.value) && !isFinite(Number(o.value));
-    var text = isText ? o.value : num(o.value, o.decimals), counts = !isText && text !== "n/a", prefix = counts && o.prefix ? o.prefix : "";
+    var text = isText ? o.value : num(o.value, o.decimals), number = !isText && text !== "n/a", counts = number && !o.still, prefix = number && o.prefix ? o.prefix : "";
     return H("div", { class: o.accent ? "stat accent" : "stat", "data-test": "stat" }, [
       H("span", { class: "lbl micro" }, [o.icon ? icon(o.icon) : null, H("span", { text: o.label })]),
       H("span", { class: "val" }, [
@@ -326,6 +328,62 @@
       S("path", { d: d, "vector-effect": "non-scaling-stroke" }));
   }
 
+  // Buttons around a number field the caller made: whole units, one at a time, never below min. From a decimal or a blank
+  // the first press goes to the next whole number. The field fires "input" as if it had been typed in.
+  function stepper(input, o) {
+    var min = o.min || 0;
+    function bump(dir) {
+      var raw = input.value.trim(), now = Number(raw);
+      var next = raw === "" || !isFinite(now) ? min : dir > 0 ? Math.floor(now) + 1 : Math.ceil(now) - 1;
+      input.value = String(Math.max(min, next));
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    function key(sign, dir, word) {
+      return H("button", { type: "button", "aria-label": word + " " + o.label.toLowerCase(), "data-test": o.test + (dir < 0 ? "-minus" : "-plus"), on: { click: function () { bump(dir); } } }, sign);
+    }
+    return H("div", { class: "stepper" }, [key("−", -1, "Decrease"), input, key("+", 1, "Increase")]);
+  }
+
+  // coverBar({weeks, lead, max, below}): weeks of cover as a bar, the lead time as a mark on it. weeks null: no demand is
+  // forecast. below is the caller's (the API's) answer, never worked out here; it is hatched and said in words.
+  function coverBar(o) {
+    var max = o.max || 8, none = missing(o.weeks);
+    function at(v) { return (Math.max(0, Math.min(1, v / max)) * 100).toFixed(1) + "%"; }
+    var text = none ? "No forecast demand" : num(o.weeks, 1) + " wk";
+    var against = missing(o.lead) ? "" : "lead " + num(o.lead) + " wk";
+    return H("span", {
+      class: o.below ? "cover below" : "cover", role: "img", "data-test": "cover", dataset: { below: bool(o.below) },
+      "aria-label": (none ? text : "Cover " + num(o.weeks, 1) + " weeks") + (missing(o.lead) ? "" : ", lead time " + num(o.lead) + (o.lead === 1 ? " week" : " weeks")) + (o.below ? ", below the lead time" : "")
+    }, [
+      H("span", { class: "trk" }, [H("b", { style: "--w:" + (none ? "100%" : at(o.weeks)) }), missing(o.lead) ? null : H("i", { style: "--at:" + at(o.lead) })]),
+      H("span", { class: "txt", text: text }),
+      H("small", { text: (o.below ? "below " : "") + against })
+    ]);
+  }
+
+  // docket({code, name, facts: [[label, value]], status, actions, idle, attrs}): one order as a card; idle is said when
+  // there is no action.
+  function docket(o) {
+    return H("article", Object.assign({ class: "ocard", "data-test": "docket" }, o.attrs), [
+      H("div", { class: "ocard-h" }, [code(o.code), o.status]),
+      H("b", { class: "ocard-name", text: o.name }),
+      H("dl", {}, o.facts.map(function (f) { return H("div", {}, [H("dt", { text: f[0] }), H("dd", {}, f[1])]); })),
+      o.actions && o.actions.length ? H("div", { class: "ocard-act" }, o.actions) : H("p", { class: "hint", text: o.idle || "No further actions" })
+    ]);
+  }
+
+  // board({label, columns: [{key, title, items, empty, fold, open}]}): columns of dockets; a fold column is closed under its
+  // title and count until opened.
+  function board(o) {
+    return H("div", { class: "board", role: "group", "aria-label": o.label, "aria-describedby": o.describedBy, "data-test": "board" }, o.columns.map(function (c) {
+      var count = H("span", { class: "n", "data-test": "column-count", text: num(c.items.length) });
+      var list = H("div", { class: "bcol-list" }, c.items.length ? c.items : H("p", { class: "hint", text: c.empty || "None" }));
+      var attrs = { class: c.fold ? "bcol fold" : "bcol", "data-test": "column", dataset: { column: c.key } };
+      if (!c.fold) return H("section", attrs, [H("h4", {}, [c.title, count]), list]);
+      return H("details", Object.assign(attrs, { open: !!c.open }), [H("summary", { "data-test": "column-toggle" }, [icon("chev"), H("h4", {}, [c.title, count])]), list]);
+    }));
+  }
+
   var searches = [];
 
   // The "/" key focuses the newest search box on the page, unless the user is typing or a drawer is open.
@@ -377,9 +435,11 @@
   //   max: where an in-cell bar is full (default: the largest value). hotAbove: from this value the bar is yellow.
   // rows, total, sortKey, sortDir ("asc" | "desc"), naturalSort, onRow(row, tr), rowKey, density, countLabel ("products"), caption, hint,
   // empty: {title, text, action}. node.update(rows, total) shows other rows; node.select(row or null) marks one.
+  // rowAttrs(row) adds attributes to a row (a data-test replaces "row"). node.expand(key, content, attrs) opens one full-width
+  // row under the row with that rowKey; it keeps its content through sorting and updates. node.collapse() removes it.
   function ledger(o) {
     var cols = o.columns, rows = o.rows || [], total = o.total, noun = o.countLabel || "rows";
-    var sortKey = o.sortKey, dir = o.sortDir === "asc" ? 1 : -1, selected = null, shown = [];
+    var sortKey = o.sortKey, dir = o.sortDir === "asc" ? 1 : -1, selected = null, shown = [], detail = null;
     var tableId = nextId("ledger"), sortId = nextId("sort");
 
     function colOf(key) { return cols.filter(function (c) { return c.key === key; })[0]; }
@@ -444,7 +504,8 @@
 
     function open(row, tr) { if (o.onRow) o.onRow(row, tr); }
     function rowNode(row, maxes) {
-      var tr = H("tr", { role: "row", "data-test": "row", "data-id": o.rowKey ? row[o.rowKey] : null, tabindex: o.onRow ? 0 : null, "aria-selected": o.onRow ? bool(selected !== null && keyOf(row) === selected) : null },
+      var tr = H("tr", Object.assign({ role: "row", "data-test": "row", "data-id": o.rowKey ? row[o.rowKey] : null, tabindex: o.onRow ? 0 : null, "aria-selected": o.onRow ? bool(selected !== null && keyOf(row) === selected) : null },
+        o.rowAttrs && o.rowAttrs(row)),
         cols.map(function (c, i) { return cell(c, i, row, maxes[i]); }));
       if (!o.onRow) return tr;
       tr.addEventListener("click", function (e) { if (!e.target.closest("a, button, input, select, label")) open(row, tr); });
@@ -467,7 +528,7 @@
 
     // Phones hide the header row, so they sort here. Same state, same functions.
     var pick = H("select", { class: "select", id: sortId, "data-test": "sort-select", on: { change: function () { sortBy(pick.value); } } },
-      cols.filter(canSort).map(function (c) { return H("option", { value: c.key, text: c.label }); }));
+      [o.sortKey ? null : H("option", { value: "", disabled: true, text: "As listed" })].concat(cols.filter(canSort).map(function (c) { return H("option", { value: c.key, text: c.label }); })));
     var turn = H("button", { type: "button", class: "btn btn-sm", "data-test": "sort-dir", on: { click: function () { sortBy(sortKey); } } });
     var sorter = H("div", { class: "tsort" }, [H("label", { "for": sortId, text: "Sort by" }), pick, turn]);
 
@@ -491,6 +552,7 @@
       });
       pick.value = by ? sortKey : "";
       turn.disabled = !by;
+      turn.hidden = !by;
       turn.textContent = dir > 0 ? "Ascending" : "Descending";
       turn.setAttribute("aria-label", "Sort direction: " + turn.textContent.toLowerCase());
       var maxes = cols.map(function (c) {
@@ -499,7 +561,14 @@
       if (shown.length) Shelf.replace(body, shown.map(function (row) { return rowNode(row, maxes); }));
       else Shelf.replace(body, H("tr", { class: "none", role: "row" }, H("td", { colspan: cols.length, role: "cell" },
         state(Object.assign({ kind: "empty", text: "No " + noun + " to show." }, o.empty)))));
+      place();
       count.textContent = "Showing " + num(shown.length) + " of " + num(missing(total) ? rows.length : total) + " " + noun + (by && shown.length ? ", sorted by " + lower(by.label) : "") + ".";
+    }
+
+    function place() {
+      if (!detail) return;
+      var at = shown.map(keyOf).indexOf(detail.key);
+      if (at >= 0) body.insertBefore(detail.row, body.children[at].nextSibling);
     }
 
     // A table wider than its box scrolls inside the box, so the box must be reachable from the keyboard.
@@ -519,9 +588,20 @@
     node.update = function (nextRows, nextTotal) { rows = nextRows; if (nextTotal !== undefined) total = nextTotal; paint(); fit(); };
     node.select = function (row) {
       selected = row ? keyOf(row) : null;
-      Array.prototype.forEach.call(body.children, function (tr, i) {
+      Array.prototype.filter.call(body.children, function (tr) { return !detail || tr !== detail.row; }).forEach(function (tr, i) {
         if (tr.hasAttribute("aria-selected")) tr.setAttribute("aria-selected", bool(selected !== null && keyOf(shown[i]) === selected));
       });
+    };
+    node.expand = function (key, content, attrs) {
+      node.collapse();
+      detail = { key: key, row: H("tr", Object.assign({ class: "detail", role: "row" }, attrs), H("td", { colspan: cols.length, role: "cell" }, content)) };
+      place();
+      fit();
+      return detail.row;
+    };
+    node.collapse = function () {
+      if (detail) detail.row.remove();
+      detail = null;
     };
     paint();
     return node;
@@ -578,10 +658,11 @@
 
   var toastBox = null, TOAST_MS = 3200, TONES = { ok: "check", warn: "alert", error: "x" };
 
-  function toast(text, tone) {
+  // quiet: not announced, for a text the page already puts in its own live region.
+  function toast(text, tone, quiet) {
     var t = has(TONES, tone) ? tone : "ok";
     if (!toastBox || !toastBox.isConnected) document.body.appendChild(toastBox = H("div", { class: "toasts" }));
-    var node = H("div", { class: "toast", role: "status", dataset: { tone: t }, "data-test": "toast" });
+    var node = H("div", { class: "toast", role: quiet ? null : "status", "aria-hidden": quiet ? "true" : null, dataset: { tone: t }, "data-test": "toast" });
     toastBox.appendChild(node);
     // Filled after it is in the page: a screen reader announces a change of a status, not one that arrives full.
     setTimeout(function () { Shelf.replace(node, icon(TONES[t]), H("span", { text: text })); }, 30);
@@ -614,7 +695,8 @@
   Shelf.ui = {
     S: S, num: num, card: card, statStrip: statStrip, callout: callout, guide: guide, risk: risk, stamp: stamp, cls: cls, xyz: xyz,
     pattern: pattern, lifecycle: lifecycle, lifecycleGlyph: lifecycleGlyph, group: group, orderStatus: orderStatus, httpChip: httpChip, gain: gain, flag: flag,
-    notServed: notServed, barcode: barcode, code: code, button: button, segmented: segmented, slider: slider, filterChips: filterChips,
+    notServed: notServed, barcode: barcode, code: code, button: button, segmented: segmented, slider: slider, stepper: stepper, coverBar: coverBar,
+    docket: docket, board: board, filterChips: filterChips,
     glyphStrip: glyphStrip, pills: pills, classTiles: classTiles, spark: spark, search: search, ledger: ledger, drawer: drawer, toast: toast, state: state
   };
 })();

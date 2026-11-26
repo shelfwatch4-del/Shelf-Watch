@@ -301,7 +301,7 @@ a{color:inherit}
 .ostat svg{width:13px;height:13px}
 .ostat.pending{border-style:dashed;color:var(--me-t);border-color:var(--me)}
 .ostat.approved{color:var(--ink)}
-.ostat.received{background:var(--lo);border-color:var(--lo);color:#041811}
+.ostat.received{background:var(--lo-t);border-color:var(--lo-t);color:var(--pn)}
 .ostat.cancelled{color:var(--mu);border-color:var(--ln);text-decoration:line-through}
 .http{display:inline-block;padding:1px 7px;font:700 12px/1.5 var(--f-mono);border:1.5px solid}
 .http.s2{color:var(--lo-t)} .http.s4{color:var(--me-t)} .http.s5{color:var(--hi-t)}
@@ -709,6 +709,43 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
   .board{grid-template-columns:1fr}
   .card,.sec{break-inside:avoid}
 }
+/* Stepper, cover bar, order docket and board (kit 02, 03, 05) */
+.stepper{display:flex;min-width:0}
+.stepper .input{flex:1;width:6em;text-align:center;font-variant-numeric:tabular-nums}
+.stepper button{flex:none;min-width:40px;border:2px solid var(--ink);background:var(--pn2);color:var(--ink);font:700 18px/1 var(--f-mono);cursor:pointer}
+.stepper button:first-child{border-right:0} .stepper button:last-child{border-left:0}
+.stepper button:hover{background:var(--ysoft)}
+.cover{display:inline-grid;grid-template-columns:76px auto;gap:2px 8px;align-items:center;white-space:nowrap}
+.cover .trk{position:relative;height:10px;background:var(--bin)}
+.cover .trk b{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--bar)}
+.cover .trk i{position:absolute;top:-4px;bottom:-4px;left:var(--at);border-left:2px solid var(--ink)}
+.cover .txt{font-weight:700;font-size:13.5px}
+.cover small{grid-column:1/-1;font:600 11px var(--f-mono);color:var(--mu)}
+.cover.below .trk b{background:repeating-linear-gradient(-45deg,var(--hi) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1.5px var(--hi)}
+.cover.below small{color:var(--hi-t)}
+.board{display:flex;flex-wrap:wrap;gap:var(--s4);align-items:flex-start}
+.bcol{flex:1 1 220px;min-width:0;border:1px solid var(--ln);border-top:4px solid var(--bar);background:var(--bg);padding:10px}
+.bcol h4{display:flex;flex:1;align-items:center;justify-content:space-between;gap:10px;margin:0;font:800 20px var(--f-display);text-transform:uppercase;letter-spacing:.04em}
+.bcol h4 .n{font:700 12px var(--f-mono);padding:2px 8px;background:var(--pn);border:1px solid var(--ln)}
+.bcol-list{display:grid;gap:10px;margin-top:10px}
+.bcol-list>p{margin:0}
+.bcol.fold{flex-basis:100%;border-top-color:var(--ln)}
+.bcol.fold>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:28px}
+.bcol.fold>summary::-webkit-details-marker{display:none}
+.bcol.fold>summary:focus-visible{outline:3px solid var(--y)}
+.bcol.fold>summary .ic{transition:transform var(--t-mid) var(--ease)}
+.bcol.fold[open]>summary .ic{transform:rotate(90deg)}
+.bcol.fold .bcol-list{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.ocard{display:grid;gap:8px;min-width:0;padding:12px;border:1.5px solid var(--ink);border-top:3px dashed var(--ink);background:var(--pn)}
+.ocard-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px}
+.ocard-name{font-size:14.5px;overflow-wrap:anywhere}
+.ocard dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:0}
+.ocard dl div:nth-child(n+3){grid-column:1/-1}
+.ocard dt{font:600 10.5px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+.ocard dd{margin:0;font-size:14px;overflow-wrap:anywhere}
+.ocard-act{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px dashed var(--ln)}
+.ocard>p{margin:0}
+@media (max-width:760px){.bcol{flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -748,6 +785,7 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
     <symbol id="i-tri" viewBox="0 0 12 12"><path d="M6 .5L11.8 11.5H.2z"/></symbol>
     <symbol id="i-dia" viewBox="0 0 12 12"><path d="M6 .3L11.7 6 6 11.7.3 6z"/></symbol>
     <symbol id="i-dot" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3M12 15v3"/></symbol>
     <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
   </defs>
 </svg>
@@ -888,6 +926,8 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
               <div class="seg" role="group" aria-label="Data split"><button aria-pressed="false">Validation</button><button aria-pressed="true">Test</button></div>
               <label class="field"><span>Search products</span><span class="search"><svg class="ic"><use href="#i-lens"/></svg><input class="input" placeholder="Code or description" id="q"><kbd>/</kbd></span></label>
               <label class="field"><span>Quantity (units)</span><input class="input" inputmode="numeric" value="0" aria-invalid="true" aria-describedby="qerr"><span class="err" id="qerr"><svg class="ic"><use href="#i-alert"/></svg>Enter a whole number above 0.</span></label>
+              <div class="field"><span>Stepper: whole units, one at a time</span><div class="stepper"><button type="button" aria-label="Decrease quantity">−</button><input class="input" inputmode="numeric" value="120" aria-label="Quantity"><button type="button" aria-label="Increase quantity">+</button></div></div>
+              <div class="btn-row"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg><span class="hint">Lock: marks the API key card.</span></div>
               <div>
                 <span class="micro" style="display:block;margin-bottom:8px">Demand pattern</span>
                 <div class="fchips" id="fchips"></div>
@@ -992,6 +1032,19 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
             </ul>
             <div class="pills"><button type="button" class="pill">ABC A<svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><button type="button" class="pill">Search: bag<svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
             <div class="ctiles"><div><span class="micro">ABC class</span><span class="cls A">A</span><p>One of the products bringing in the most revenue.</p></div><div><span class="micro">XYZ class</span><span class="xyz">X</span><p>Demand is steady and easy to forecast.</p></div></div>
+          </div></div>
+        <div class="card reveal"><div class="card-tape"><span class="loc">A5-03</span><h3>Cover bar, order docket and board</h3></div>
+          <div class="card-body stack">
+            <div class="btn-row">
+              <span class="cover" role="img" aria-label="Cover 3.0 weeks, lead time 2 weeks"><span class="trk"><b style="--w:37.5%"></b><i style="--at:25%"></i></span><span class="txt">3.0 wk</span><small>lead 2 wk</small></span>
+              <span class="cover below" role="img" aria-label="Cover 0.8 weeks, lead time 2 weeks, below the lead time"><span class="trk"><b style="--w:10%"></b><i style="--at:25%"></i></span><span class="txt">0.8 wk</span><small>below lead 2 wk</small></span>
+            </div>
+            <div class="board" role="group" aria-label="Purchase orders by status, sample">
+              <section class="bcol"><h4>Pending<span class="n">1</span></h4><div class="bcol-list"><article class="ocard"><div class="ocard-h"><span class="code"><span>22197</span></span><span class="ostat pending"><svg class="ic"><use href="#i-clock"/></svg>Pending</span></div><b class="ocard-name">SMALL POPCORN HOLDER</b><dl><div><dt>Quantity</dt><dd>600 units</dd></div><div><dt>Order</dt><dd>No. 2</dd></div><div><dt>Note</dt><dd>Rush order</dd></div></dl><div class="ocard-act"><button class="btn btn-sm">Approve</button><button class="btn btn-sm">Cancel</button><button class="btn btn-sm">Delete</button></div></article></div></section>
+              <section class="bcol"><h4>Approved<span class="n">0</span></h4><div class="bcol-list"><p class="hint">No approved orders</p></div></section>
+              <section class="bcol"><h4>Received<span class="n">0</span></h4><div class="bcol-list"><p class="hint">No received orders</p></div></section>
+              <details class="bcol fold"><summary><svg class="ic"><use href="#i-chev"/></svg><h4>Cancelled<span class="n">1</span></h4></summary><div class="bcol-list"><p class="hint">Cancelled dockets are listed here.</p></div></details>
+            </div>
           </div></div>
       </section>
 

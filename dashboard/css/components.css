@@ -155,7 +155,7 @@
 .ostat svg{width:13px;height:13px}
 .ostat.pending{border-style:dashed;color:var(--me-t);border-color:var(--me)}
 .ostat.approved{color:var(--ink)}
-.ostat.received{background:var(--lo);border-color:var(--lo);color:#041811}
+.ostat.received{background:var(--lo-t);border-color:var(--lo-t);color:var(--pn)}
 .ostat.cancelled{color:var(--mu);border-color:var(--ln);text-decoration:line-through}
 .http{display:inline-block;padding:1px 7px;font:700 12px/1.5 var(--f-mono);border:1.5px solid}
 .http.s2{color:var(--lo-t)} .http.s4{color:var(--me-t)} .http.s5{color:var(--hi-t)}
@@ -165,6 +165,43 @@
 .tag-ns{display:inline-block;padding:1px 6px;font:700 10.5px/1.5 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--me-t);border:1px solid var(--me)}
 .barcode{color:var(--ink);opacity:.8}
 .code{display:inline-flex;flex-direction:column;gap:3px;font:700 13.5px/1 var(--f-mono)}
+/* Stepper, cover bar, order docket and board (kit 02, 03, 05) */
+.stepper{display:flex;min-width:0}
+.stepper .input{flex:1;width:6em;text-align:center;font-variant-numeric:tabular-nums}
+.stepper button{flex:none;min-width:40px;border:2px solid var(--ink);background:var(--pn2);color:var(--ink);font:700 18px/1 var(--f-mono);cursor:pointer}
+.stepper button:first-child{border-right:0} .stepper button:last-child{border-left:0}
+.stepper button:hover{background:var(--ysoft)}
+.cover{display:inline-grid;grid-template-columns:76px auto;gap:2px 8px;align-items:center;white-space:nowrap}
+.cover .trk{position:relative;height:10px;background:var(--bin)}
+.cover .trk b{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--bar)}
+.cover .trk i{position:absolute;top:-4px;bottom:-4px;left:var(--at);border-left:2px solid var(--ink)}
+.cover .txt{font-weight:700;font-size:13.5px}
+.cover small{grid-column:1/-1;font:600 11px var(--f-mono);color:var(--mu)}
+.cover.below .trk b{background:repeating-linear-gradient(-45deg,var(--hi) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1.5px var(--hi)}
+.cover.below small{color:var(--hi-t)}
+.board{display:flex;flex-wrap:wrap;gap:var(--s4);align-items:flex-start}
+.bcol{flex:1 1 220px;min-width:0;border:1px solid var(--ln);border-top:4px solid var(--bar);background:var(--bg);padding:10px}
+.bcol h4{display:flex;flex:1;align-items:center;justify-content:space-between;gap:10px;margin:0;font:800 20px var(--f-display);text-transform:uppercase;letter-spacing:.04em}
+.bcol h4 .n{font:700 12px var(--f-mono);padding:2px 8px;background:var(--pn);border:1px solid var(--ln)}
+.bcol-list{display:grid;gap:10px;margin-top:10px}
+.bcol-list>p{margin:0}
+.bcol.fold{flex-basis:100%;border-top-color:var(--ln)}
+.bcol.fold>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:28px}
+.bcol.fold>summary::-webkit-details-marker{display:none}
+.bcol.fold>summary:focus-visible{outline:3px solid var(--y)}
+.bcol.fold>summary .ic{transition:transform var(--t-mid) var(--ease)}
+.bcol.fold[open]>summary .ic{transform:rotate(90deg)}
+.bcol.fold .bcol-list{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.ocard{display:grid;gap:8px;min-width:0;padding:12px;border:1.5px solid var(--ink);border-top:3px dashed var(--ink);background:var(--pn)}
+.ocard-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px}
+.ocard-name{font-size:14.5px;overflow-wrap:anywhere}
+.ocard dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:0}
+.ocard dl div:nth-child(n+3){grid-column:1/-1}
+.ocard dt{font:600 10.5px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+.ocard dd{margin:0;font-size:14px;overflow-wrap:anywhere}
+.ocard-act{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px dashed var(--ln)}
+.ocard>p{margin:0}
+@media (max-width:760px){.bcol{flex-basis:100%}}
 /* Reading aids (kit 04) */
 .callout{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:start;padding:14px 16px;border:1px solid var(--ln);background:var(--pn);position:relative}
 .callout .badge{grid-row:span 2;display:grid;place-items:center;width:34px;height:34px;background:var(--y);color:var(--on-y)}
@@ -198,6 +235,7 @@
 .tsort{display:none;gap:10px;align-items:center;margin-bottom:12px}
 .tsort label{font-weight:600;font-size:14px}
 .tsort label,.tsort .btn{flex:none;white-space:nowrap}
+.tsort .btn[hidden]{display:none}
 .tbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
 /* The header sticks under the page header. A table wider than its box scrolls inside the box, and the header sticks there. */
 .tscroll{position:relative;border:1px solid var(--ln)}
@@ -229,6 +267,9 @@
 th[aria-sort] .sortbtn{color:var(--ink)}
 th[aria-sort] .sortbtn svg{opacity:1}
 th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
+/* The open detail row of a ledger. */
+.ledger tbody tr.detail td{white-space:normal;background:var(--bg);border-left:6px solid var(--y);padding:16px}
+.ledger tbody tr.detail td:first-child::before{content:none}
 .cellbar{display:grid;grid-template-columns:44px 3.6em;gap:8px;align-items:center;justify-content:end}
 .cellbar i{height:7px;background:var(--bin);position:relative;display:block}
 .cellbar i b{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--bar);transition:width var(--t-slow) var(--ease)}
@@ -290,6 +331,9 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
   .ledger .none td{align-items:stretch}
   .ledger .gs{border:0}
   .ledger .none td{grid-column:1/-1}
+  .ledger tbody tr.detail{display:block;padding:0}
+  .ledger tbody tr.detail td{display:block;background:var(--bg)!important;border-left:6px solid var(--y);padding:12px}
+  .ledger tbody tr.detail td::after{content:none}
   .stat .val{font-size:40px}
 }
 }
@@ -339,34 +383,20 @@ th:first-child, td:first-child { text-align: left; }
 .tab[aria-selected="true"] { background: var(--solid); color: var(--on-solid); border-color: var(--solid-edge); border-bottom-color: var(--y); }
 .fld label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
 .fld input, .fld select { width: 100%; font: 16px/1.4 var(--f-body); padding: 6px var(--s2); border: 1px solid var(--pl); border-radius: 2px; background: var(--bg); color: var(--ink); }
-.fld.bad input, .fld.bad select { border-color: var(--hi); border-width: 2px; }
-.ferr { color: var(--hi-t); font-size: 13px; font-weight: 600; margin-top: 2px; }
-.ferr:empty { display: none; }
 .hint { color: var(--mu); font-size: 12px; }
 .fbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s4); }
 .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; translate: none; box-shadow: none; }
 .note { color: var(--mu); font-size: 13px; }
-.badge .ico-inline { width: 12px; height: 12px; fill: currentColor; stroke: none; vertical-align: -1px; }
 .badge.action { --c: var(--solid-edge); background: var(--solid); color: var(--on-solid); }
 .sw { display: inline-block; width: 18px; height: 0; vertical-align: middle; }
 .notes { margin-top: var(--s4); padding: var(--s2) var(--s4); border-left: 6px solid var(--me); background: var(--bg); }
 .notes p { margin-top: 4px; }
 .chip { font: 600 14px/1.4 var(--f-body); padding: 2px 12px; border: 1px solid var(--pl); border-radius: 2px; background: var(--bg); color: var(--ink); cursor: pointer; }
 .chip:hover { background: var(--bin); }
-td.prod { white-space: normal; min-width: 14em; text-align: left; }
 th:nth-child(2) { text-align: left; }
 tbody tr { cursor: pointer; }
 tbody tr:hover { background: var(--bin); }
-.msg { padding: var(--s2) var(--s4); background: var(--pn); border: 1px solid var(--ln); font-weight: 600; }
-.msg:empty { display: none; }
-.msg.ok { border-left: 6px solid var(--lo); }
-.msg.err { border-left: 6px solid var(--hi); }
-.rowbtns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .btn.sm { padding: 0 var(--s2); font-size: 13px; }
-.badge.st-Pending { --c: var(--me); --ct: var(--me-t); }
-.badge.st-Approved { --c: var(--ink); }
-.badge.st-Received { --c: var(--lo); --ct: var(--lo-t); }
-.badge.st-Cancelled { --c: var(--mu); }
 .fld select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .fld .hint { display: block; margin-top: 5px; }
 .note.src { margin-top: var(--s4); font-style: italic; }

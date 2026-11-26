@@ -440,6 +440,87 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     check("state: roles and words", parts.map(function (p) { return p.getAttribute("role"); }).join() === "status,status,alert" && /^Loading/.test(text(parts[0])) && /^Nothing on this shelf/.test(text(parts[1])), parts.map(text).join(" | "));
   }
 
+  /* ---------- R8: stepper, cover bar, docket and board, detail row ---------- */
+
+  function additions() {
+    var input = document.createElement("input"), typed = 0;
+    input.value = "12.5"; input.addEventListener("input", function () { typed++; });
+    var step = U.stepper(input, { label: "Stock", test: "t-step" });
+    show("Stepper", [step]);
+    var press = function (dir) { one(step, "t-step-" + dir).click(); return input.value; };
+    var seen = [press("plus"), press("plus"), press("minus")];
+    input.value = "12.5"; seen.push(press("minus"));
+    input.value = "0"; seen.push(press("minus"));
+    input.value = ""; seen.push(press("plus"));
+    check("stepper: whole units, from a decimal to the next one, never below zero, input events", seen.join() === "13,14,13,12,0,0" && typed === 6, seen.join() + " " + typed);
+    check("stepper: named buttons that do not submit", one(step, "t-step-minus").getAttribute("aria-label") === "Decrease stock" && one(step, "t-step-plus").type === "button");
+
+    var ok = U.coverBar({ weeks: 3, lead: 2, below: false }), low = U.coverBar({ weeks: 0.5, lead: 2, below: true }), far = U.coverBar({ weeks: 40, lead: 1 }), none = U.coverBar({ weeks: null, lead: 1 });
+    show("Cover", [ok, low, far, none]);
+    var width = function (n) { return n.querySelector("b").style.getPropertyValue("--w"); };
+    check("cover: a fixed scale of 8 weeks with the lead time marked", width(ok) === "37.5%" && ok.querySelector("i").style.getPropertyValue("--at") === "25.0%" && width(far) === "100.0%", width(ok) + " " + width(far));
+    check("cover: below is said in words and drawn differently, only when the caller says so", /below lead 2 wk/.test(text(low)) && !/below/.test(text(ok)) && getComputedStyle(low.querySelector("b")).backgroundImage !== getComputedStyle(ok.querySelector("b")).backgroundImage && /below the lead time/.test(low.getAttribute("aria-label")));
+    check("cover: no forecast demand is words, not a number", /No forecast demand/.test(text(none)) && !/999/.test(text(none) + none.getAttribute("aria-label")));
+
+    var a = U.docket({ code: "T1", name: "<b>Name</b>", status: U.orderStatus("Pending"), facts: [["Quantity", "5 units"]], actions: [U.button({ kind: "small", text: "Approve" })] });
+    var b = U.docket({ code: "T2", name: "Done", status: U.orderStatus("Received"), facts: [] });
+    var board = U.board({ label: "Orders", columns: [{ key: "p", title: "Pending", items: [a] }, { key: "r", title: "Received", items: [b] }, { key: "c", title: "Cancelled", fold: true, items: [], empty: "None cancelled" }] });
+    show("Board", [board]).style.display = "block";
+    check("docket: text is text; without actions it says so", !a.querySelector("b b") && /<b>Name<\/b>/.test(text(a)) && /No further actions/.test(text(b)) && !b.querySelector("button"));
+    var fold = board.querySelector("details");
+    check("board: counts per column, the folded one closed with its count", all(board, "column-count").map(text).join() === "1,1,0" && !!fold && !fold.open && /Cancelled0/.test(text(fold.querySelector("summary"))));
+    var host = board.parentElement, fits = [];
+    [1000, 520, 300].forEach(function (px) {
+      host.style.width = px + "px";
+      fits.push(all(board, "docket").every(function (d) { return d.scrollWidth <= d.clientWidth + 1 && d.getBoundingClientRect().right <= board.getBoundingClientRect().right + 1; }));
+    });
+    host.style.width = "";
+    check("board: dockets fit in a wide, a narrow and a very narrow box", fits.join() === "true,true,true", fits.join());
+    var received = U.orderStatus("Received");
+    show("Received", [received]);
+    var contrast = function (theme) {
+      var was = document.documentElement.dataset.theme;
+      document.documentElement.dataset.theme = theme;
+      var s = getComputedStyle(received), lum = function (c) {
+        var v = c.match(/[\d.]+/g).slice(0, 3).map(function (x) { x = x / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+      };
+      var x = lum(s.color), y = lum(s.backgroundColor), r = (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+      if (was) document.documentElement.dataset.theme = was; else delete document.documentElement.dataset.theme;
+      return r;
+    };
+    var day = contrast("light"), night = contrast("dark");
+    check("received badge: text contrast at least 5:1 in Day and Night", day >= 5 && night >= 5, day.toFixed(2) + " " + night.toFixed(2));
+
+    var table = makeLedger();
+    stage.appendChild(table);
+    var note = document.createElement("input");
+    table.expand("T100", note, { "data-test": "open-row" });
+    note.value = "kept";
+    var under = function () { var r = one(table, "open-row"); return r && text(one(r.previousElementSibling, "cell")); };
+    var first = under();
+    sortBtn(table, "product_id").click();
+    check("ledger: a detail row opens under its row and stays there through a sort", first === "T100" && under() === "T100" && one(table, "open-row").contains(note) && note.value === "kept" && all(table, "row").length === 3, first + " " + under());
+    table.select(ROWS[0]);
+    check("ledger: selection ignores the detail row", all(table, "row").filter(function (r) { return r.getAttribute("aria-selected") === "true"; }).length === 1);
+    table.update(ROWS.slice(1));
+    var gone = !one(table, "open-row");
+    table.update(ROWS);
+    check("ledger: it goes while its row is not shown and comes back with it", gone && under() === "T100" && note.value === "kept");
+    table.collapse();
+    table.update(ROWS);
+    check("ledger: collapse removes it for good", !one(table, "open-row"));
+
+    var plain = U.card({ title: "No data", body: "x", source: false });
+    check("card: source false gives no stamp", !one(plain, "source"));
+    var still = U.statStrip([{ label: "Still", value: 12, still: true }]);
+    check("stat: still draws the value with no count-up", text(one(still, "stat-drawn")) === "12" && !one(still, "stat-drawn").hasAttribute("data-count"));
+    var quiet = U.toast("Saved.", "ok", true);
+    check("toast: quiet is not announced", !quiet.hasAttribute("role") && quiet.getAttribute("aria-hidden") === "true");
+    quiet.remove();
+    stage.replaceChildren();
+  }
+
   async function gate() {
     // Without body.kit none of the kit rules may apply, so no page changes before it opts in.
     var card = U.card({ title: "Gate", body: "x" }), btn = U.button({ text: "x" });
@@ -462,7 +543,7 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     var src = await (await fetch("../js/ui.js")).text();
     check("ui.js: no innerHTML", src.length > 5000 && !/innerHTML/.test(src));
     check("ui.js: no outerHTML, insertAdjacentHTML, document.write, eval or inline handlers", !/outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bon[a-z]+=/.test(src));
-    var names = "S,barcode,button,callout,card,classTiles,cls,code,drawer,filterChips,flag,gain,glyphStrip,group,guide,httpChip,ledger,lifecycle,lifecycleGlyph,notServed,num,orderStatus,pattern,pills,risk,search,segmented,slider,spark,stamp,stat" + "Strip,state,toast,xyz";
+    var names = "S,barcode,button,callout,card,classTiles,cls,code,drawer,filterChips,flag,gain,glyphStrip,group,guide,httpChip,ledger,lifecycle,lifecycleGlyph,notServed,num,orderStatus,stepper,coverBar,docket,board,pattern,pills,risk,search,segmented,slider,spark,stamp,stat" + "Strip,state,toast,xyz";
     check("ui.js: exactly the planned functions", Object.keys(U).sort().join() === names.split(",").sort().join(), Object.keys(U).sort().join());
     check("the icons the kit asks for exist", Array.prototype.every.call(document.querySelectorAll("use"), function (u) { return document.querySelector(u.getAttribute("href")); }));
     check("no horizontal scroll", document.documentElement.scrollWidth <= window.innerWidth, document.documentElement.scrollWidth + " > " + window.innerWidth);
@@ -476,6 +557,7 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     density();
     await wide();
     await feedback();
+    additions();
     await gate();
     await phone();
     await countUps();

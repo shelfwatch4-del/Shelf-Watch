@@ -3,17 +3,20 @@
 <head>
 <meta charset="utf-8">
 <title>Inventory smoke test | Shelfwatch</title>
-<style>body{font:14px system-ui}.pass{color:#1F8F5F}.fail{color:#D93A2F;font-weight:700}iframe{width:1100px;height:600px}</style>
+<style>body{font:14px system-ui}.pass{color:#1F8F5F}.fail{color:#D93A2F;font-weight:700}iframe{height:900px;border:1px solid #ccc;display:block;margin:8px 0}</style>
 </head>
 <body>
 <h1 data-test="verdict">Running...</h1>
 <ul data-test="out"></ul>
-<iframe data-test="frame" src="../inventory.html"></iframe>
 <script>
-  // Drives inventory.html in mock mode: create, approve, receive, cancel, delete, edit stock, reset, errors, CSV.
-  // Selector for a data-test hook. The app is only ever selected through these, never by class, id or tag.
+  // Drives inventory.html in mock mode: the full create, approve, receive, cancel, delete, edit stock and reset flow in the
+  // Table view and again in the Board view, then the API key, failures, the editor, the create form, CSV and the layout.
+  // The app is only ever selected through data-test hooks and ARIA or data attributes. Nothing is downloaded, and the
+  // only keys typed here are made-up strings.
   function T(name) { return '[data-test="' + name + '"]'; }
-  var out = document.querySelector(T("out")), fails = 0;
+  var out = document.querySelector(T("out")), fails = 0, pageErrors = [];
+  var KEY = "shelfwatch-api-key", VIEW = "shelfwatch-orders-view";
+  var FAKE_KEY = "made-up-test-key-7f3a9c";
   function check(name, ok, detail) {
     var li = document.createElement("li");
     li.className = ok ? "pass" : "fail";
@@ -27,126 +30,539 @@
     for (var i = 0; i < 100; i++) { try { if (fn()) return true; } catch (e) {} await wait(50); }
     check("waited for " + label, false, "timeout"); return false;
   }
+  function rect(e) { return e.getBoundingClientRect(); }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
-  document.querySelector(T("frame")).addEventListener("load", async function () {
+  function tools(f) {
+    var w = f.contentWindow, d = f.contentDocument, t = { f: f, w: w, d: d };
+    t.$ = function (s, r) { return (r || d).querySelector(s); };
+    t.$$ = function (s, r) { return [].slice.call((r || d).querySelectorAll(s)); };
+    t.panel = function () { return t.$(T("orders-panel")); };
+    t.orders = function () { return t.$$(T("order-row") + "[data-id]", t.panel()); };
+    t.ord = function (id) { return t.$(T("order-row") + '[data-id="' + id + '"]', t.panel()); };
+    t.stocks = function () { return t.$$(T("stock-row") + "[data-id]", t.$(T("stock-panel"))); };
+    t.stock = function (id) { return t.$(T("stock-row") + '[data-id="' + id + '"]', t.$(T("stock-panel"))); };
+    t.cell = function (row, key) { return t.$(T("cell") + '[data-key="' + key + '"]', row); };
+    t.act = function (row, a) { return t.$(T("act-" + a), row); };
+    t.acts = function (row) { return ["approve", "receive", "cancel", "delete"].filter(function (a) { return t.act(row, a); }).join(); };
+    t.st = function (id) { var r = t.ord(id); return ["approve", "receive", "cancel", "delete"].map(function (a) { return t.act(r, a).disabled ? "0" : "1"; }).join(""); };
+    t.status = function () { return t.$(T("inv-status")).textContent; };
+    t.alert = function () { return t.$(T("inv-alert")).textContent; };
+    t.column = function (name) { return t.$(T("column") + '[data-column="' + name + '"]'); };
+    t.where = function (id) { var c = t.ord(id) && t.ord(id).closest(T("column")); return c ? c.dataset.column : null; };
+    t.counts = function () { return t.$$(T("column-count")).map(function (n) { return n.textContent; }).join(); };
+    t.stats = function () { return t.$$(T("stat-value")).map(function (n) { return n.textContent; }); };
+    t.edit = function () { return t.$(T("edit-row") + " " + T("edit-form")); };
+    t.type = function (node, value) { node.value = value; node.dispatchEvent(new w.Event("input", { bubbles: true })); };
+    t.toasts = function () { return t.$$(T("toast")); };
+    t.view = function (v) { t.$('[data-value="' + v + '"]', t.$(T("view-toggle"))).click(); };
+    // Counts the calls of one API method; instead(args) may answer in its place.
+    t.spy = function (name, instead) {
+      var real = w.ShelfApi[name], s = { calls: 0, restore: function () { w.ShelfApi[name] = real; } };
+      w.ShelfApi[name] = function () { s.calls++; return instead ? Promise.resolve(instead.apply(null, arguments)) : real.apply(w.ShelfApi, arguments); };
+      return s;
+    };
+    return t;
+  }
+
+  async function open(options) {
+    var o = options || {};
+    var f = document.createElement("iframe");
+    f.width = o.width || 1100;
+    if (o.stub) {
+      var html = await (await fetch("../inventory.html")).text();
+      f.srcdoc = html.replace("<head>", '<head><base href="' + new URL("../", location.href).href + '">')
+        .replace('<script src="js/inventory.js">', "<script>(" + o.stub.toString() + ")()<\/script><script src=\"js/inventory.js\">");
+    } else f.src = "../inventory.html";
+    document.body.appendChild(f);
+    await new Promise(function (r) { f.addEventListener("load", r, { once: true }); });
+    f.contentWindow.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.message)) pageErrors.push(e.message); });
+    f.contentWindow.confirm = function () { return true; };
+    var t = tools(f);
+    if (!o.stub) await until(function () { return t.stocks().length === 30 && t.orders().length >= 3; }, "page load");
+    return t;
+  }
+  function close(t) { t.f.remove(); }
+
+  function forget() { sessionStorage.removeItem(KEY); localStorage.removeItem(VIEW); }
+
+  /* ---------- the flow, in the Table view (the checks the page has had since v1) ---------- */
+
+  async function tableFlow() {
+    forget();
+    localStorage.setItem(VIEW, "table");
+    var t = await open();
+    check("30 stock rows", t.stocks().length === 30, t.stocks().length);
+    check("3 seeded orders", t.orders().length === 3);
+    check("seeded stock rows show Your entry", /Your entry/.test(t.stock("85099B").textContent) && /Simulated/.test(t.stock("84077").textContent));
+    check("Reset disabled for simulated row", t.act(t.stock("84077"), "reset").disabled && !!t.act(t.stock("84077"), "reset").title);
+    check("Pending buttons 1011", t.st(2) === "1011", t.st(2));
+    check("Approved buttons 0110", t.st(1) === "0110", t.st(1));
+    check("Cancelled buttons 0001", t.st(3) === "0001", t.st(3));
+    check("disabled button has title", t.act(t.ord(1), "delete").title.length > 5);
+    var disabled = t.$$("button:disabled", t.$(T("orders-view"))).filter(function (b) { return b.dataset.act; });
+    check("every disabled order button gives its reason in title and aria-label", disabled.length > 4 && disabled.every(function (b) { return b.title && b.getAttribute("aria-label").indexOf("(unavailable: " + b.title + ")") > 0; }), disabled.length);
+
+    t.$(T("create-order")).click();
+    check("empty create shows errors", /Choose a product/.test(t.$(T("order-product-err")).textContent) && /required/.test(t.$(T("order-qty-err")).textContent));
+    check("no order created by invalid form", t.orders().length === 3);
+
+    t.$(T("order-product")).value = "84077"; t.type(t.$(T("order-qty")), "500"); t.type(t.$(T("order-note")), 'Rush, "urgent"');
+    t.$(T("create-order")).click();
+    await until(function () { return t.ord(4); }, "order 4");
+    check("order 4 created Pending", /Pending/.test(t.ord(4).textContent) && /500/.test(t.ord(4).textContent));
+    await until(function () { return /Order 4 created/.test(t.status()); }, "create message");
+    check("create announced", /Order 4 created/.test(t.status()), t.status());
+    check("create form reset", t.$(T("order-qty")).value === "");
+
+    var risk0 = t.stock("84077").dataset.sig;
+    t.act(t.ord(4), "approve").click();
+    await until(function () { return /Order 4 approved/.test(t.status()); }, "approved");
+    check("approve announced", /Order 4 approved/.test(t.status()), t.status());
+    check("approved buttons 0110", t.st(4) === "0110", t.st(4));
+    check("focus returns to a button of the row that changed", t.d.activeElement.closest(T("order-row")) === t.ord(4), t.d.activeElement.outerHTML.slice(0, 80));
+    t.act(t.ord(4), "receive").click();
+    await until(function () { return /Order 4 received/.test(t.status()); }, "received");
+    check("receive announced with on hand", /Order 4 received\. On hand for 84077/.test(t.status()), t.status());
+    check("received row has no enabled buttons", t.st(4) === "0000", t.st(4));
+    check("stock row 84077 updated in place", t.stock("84077").dataset.sig !== risk0 && /Your entry/.test(t.stock("84077").textContent), t.stock("84077").dataset.sig);
+
+    t.act(t.stock("84077"), "edit").click();
+    var form = t.edit();
+    check("edit form open", !!form);
+    var opts = [].map.call(t.$(T("edit-lead"), form).options, function (o) { return o.value; }).join(",");
+    check("lead time offers 1-6", opts === "1,2,3,4,5,6", opts);
+    t.type(t.$(T("edit-on-hand"), form), "-5");
+    t.$(T("save-edit"), form).click();
+    check("negative stock rejected client side", /negative/i.test(t.$(T("edit-on-hand-err"), form).textContent));
+    t.type(t.$(T("edit-on-hand"), form), "1");
+    t.$(T("edit-lead"), form).value = "6";
+    t.$(T("edit-service"), form).value = "0.97";
+    t.$(T("save-edit"), form).click();
+    await until(function () { return !t.$(T("edit-row")) && /Stock for 84077 saved/.test(t.status()); }, "edit saved");
+    check("badge is High after stock 1", t.cell(t.stock("84077"), "risk_level").textContent === "High", t.cell(t.stock("84077"), "risk_level").textContent);
+    check("risk change announced", /changed from .* to high risk/i.test(t.status()) || /stays high/i.test(t.status()), t.status());
+    t.act(t.stock("84077"), "edit").click();
+    var lead = t.$(T("edit-lead"), t.edit()).value;
+    t.$(T("act-cancel-edit"), t.edit()).click();
+    check("lead time 6 round-trips", lead === "6", lead);
+    check("Cancel closes the editor and focuses Edit stock", !t.edit() && t.d.activeElement === t.act(t.stock("84077"), "edit"));
+
+    t.act(t.stock("84077"), "reset").click();
+    await until(function () { return /back to simulated/.test(t.status()); }, "reset");
+    check("reset announced", /back to simulated/.test(t.status()) && /Simulated/.test(t.stock("84077").textContent), t.status());
+
+    t.act(t.ord(2), "cancel").click();
+    await until(function () { return /Order 2 cancelled/.test(t.status()); }, "cancelled");
+    t.act(t.ord(2), "delete").click();
+    await until(function () { return !t.ord(2) && /deleted/.test(t.status()); }, "deleted 2");
+    check("delete announced", /Order 2 deleted/.test(t.status()), t.status());
+    t.act(t.ord(3), "delete").click();
+    await until(function () { return !t.ord(3); }, "deleted 3");
+    await until(function () { return /Order 3 deleted/.test(t.status()); }, "deleted 3 message");
+
+    t.$(T("clear-key")).click();
+    await wait(4000); // the toasts of the writes above have gone
+    t.$(T("order-product")).value = "84077"; t.type(t.$(T("order-qty")), "10");
+    t.$(T("create-order")).click();
+    await until(function () { return t.alert(); }, "401 message");
+    check("401 message", /key box above/.test(t.alert()), t.alert());
+    check("401 focuses key box", t.d.activeElement && t.d.activeElement.dataset.test === "api-key");
+    check("a failed write shows no toast", !t.toasts().length, t.toasts().length);
+    t.type(t.$(T("api-key")), "abc");
+    t.$(T("save-key")).click();
+    check("key saved, input cleared, in sessionStorage", t.$(T("api-key")).value === "" && t.w.sessionStorage.getItem(KEY) === "abc");
+    t.$(T("create-order")).click();
+    await until(function () { return /created/.test(t.status()); }, "create after key");
+    check("write works with saved key", /Order \d+ created/.test(t.status()) && !t.alert(), t.status() + t.alert());
+
+    var api = t.w.ShelfApi;
+    var late = await api.patchOrder(1, { status: "Pending" });
+    check("api 409 for illegal transition", late.status === 409 && /cannot be set/.test(late.error), JSON.stringify(late));
+    var bad = await api.putInventory("85099B", { on_hand: 5, lead_time_weeks: 9, service_level: 0.95 });
+    check("api 422 for lead time 9", bad.status === 422);
+
+    // CSV: the object URL and the anchor click are replaced before the export, so nothing is downloaded.
+    t.$(T("order-product")).value = "84077"; t.type(t.$(T("order-qty")), "7"); t.type(t.$(T("order-note")), "=1+1");
+    t.$(T("create-order")).click();
+    await until(function () { return /7 units/.test(t.status()); }, "formula note order");
+    t.type(t.$(T("order-product")), "84077"); t.type(t.$(T("order-qty")), "500"); t.type(t.$(T("order-note")), 'Rush, "urgent"');
+    t.$(T("create-order")).click();
+    await until(function () { return /500 units/.test(t.status()); }, "quoted note order");
+    var captured = null, clicks = [], origCreate = t.w.URL.createObjectURL;
+    t.w.URL.createObjectURL = function (blob) { captured = blob; return origCreate.call(t.w.URL, blob); };
+    t.w.HTMLAnchorElement.prototype.click = function () { clicks.push({ name: this.download, href: this.href }); };
+    t.$(T("export-orders")).click();
+    await until(function () { return captured; }, "csv blob");
+    var text = await captured.text();
+    check("csv has header and quoted note", /^\ufeff?id,product_id,description,quantity,supplier_note,status,created_at,updated_at\r\n/.test(text) && /"Rush, ""urgent"""/.test(text), text.slice(0, 300));
+    check("csv: a note that looks like a formula is exported as text", /,'=1\+1,/.test(text) && !/,=1\+1,/.test(text), text);
+    check("csv: one dated file name, one stubbed click, announced", clicks.length === 1 && /^shelfwatch-orders-\d{4}-\d\d-\d\d\.csv$/.test(clicks[0].name) && /^blob:/.test(clicks[0].href) && /Exported \d+ orders to CSV/.test(t.status()), JSON.stringify(clicks) + t.status());
+    check("csv: one line per order", text.trim().split("\r\n").length === t.orders().length + 1, text.trim().split("\r\n").length);
+    close(t);
+  }
+
+  /* ---------- the same flow in the Board view ---------- */
+
+  async function boardFlow() {
+    forget();
+    var t = await open({ width: 1440 });
+    check("Board is the first view", !!t.$(T("board")) && !t.$(T("ledger"), t.panel()) && t.$('[data-value="board"]', t.panel()).getAttribute("aria-pressed") === "true");
+    var note = t.d.getElementById(t.$(T("board")).getAttribute("aria-describedby"));
+    check("the board points to the Table view", !!note && !note.hidden && /Table view/.test(note.textContent));
+    check("columns: Pending, Approved, Received, and Cancelled folded, each with a count", same(t.$$(T("column")).map(function (c) { return c.dataset.column; }), ["Pending", "Approved", "Received", "Cancelled"]) && t.counts() === "1,1,0,1" && !t.column("Cancelled").open, t.counts());
+    check("each docket is in the column of its status", t.where(1) === "Approved" && t.where(2) === "Pending" && t.where(3) === "Cancelled", [t.where(1), t.where(2), t.where(3)]);
+    check("a docket shows product, quantity, note, date and status", /22197/.test(t.ord(2).textContent) && /600 units/.test(t.ord(2).textContent) && /Rush order/.test(t.ord(2).textContent) && /1 Dec 2011/.test(t.ord(2).textContent) && /Pending/.test(t.$(T("badge") + ".ostat", t.ord(2)).textContent), t.ord(2).textContent);
+    check("board: only the allowed actions", t.acts(t.ord(2)) === "approve,cancel,delete" && t.acts(t.ord(1)) === "receive,cancel" && t.acts(t.ord(3)) === "delete", [t.acts(t.ord(2)), t.acts(t.ord(1)), t.acts(t.ord(3))].join(" / "));
+
+    var risk = (await t.w.ShelfApi.getRisk({})).data.items;
+    var below = risk.filter(function (i) { return i.risk_level !== "LOW"; }).length;
+    var stats = t.stats();
+    check("stats: products below the reorder point, open orders, units on order", stats[0] === below + " products" && stats[1] === "2" && stats[2] === "1,800 units", stats.join(" | "));
+    check("stats: last change is the newest saved record", stats[3] === "09:25" && /Newest saved record, 1 Dec 2011/.test(t.$$(T("stat"))[3].textContent), t.$$(T("stat"))[3].textContent);
+
+    t.$(T("order-product")).value = "84077"; t.type(t.$(T("order-qty")), "500"); t.type(t.$(T("order-note")), "Board order");
+    t.$(T("create-order")).click();
+    await until(function () { return /Order 4 created/.test(t.status()) && t.where(4); }, "board create");
+    check("board: a new order is a Pending docket", t.where(4) === "Pending" && t.counts() === "2,1,0,1", t.counts());
+    await until(function () { return t.toasts().length && t.toasts()[0].textContent; }, "toast");
+    var toast = t.toasts()[0];
+    check("create shows a toast with the same words, announced once", toast.textContent === t.status() && !toast.hasAttribute("role") && toast.getAttribute("aria-hidden") === "true", toast.textContent);
+    stats = t.stats();
+    check("stats follow a write: open orders, units, time of the write", stats[1] === "3" && stats[2] === "2,300 units" && /^\d\d:\d\d$/.test(stats[3]) && /In this tab/.test(t.$$(T("stat"))[3].textContent), stats.join(" | "));
+    check("a redrawn stat strip does not count up again", !t.$$(T("stat-drawn")).some(function (n) { return n.hasAttribute("data-count"); }) && t.$$(T("stats")).length === 1);
+
+    async function press(id, act, said) {
+      var before = t.toasts().length;
+      t.act(t.ord(id), act).click();
+      await until(function () { return said.test(t.status()); }, act + " " + id);
+      check("board: " + act + " is announced and toasted", said.test(t.status()) && t.toasts().length > before, t.status() + " " + t.toasts().length);
+      await wait(50);
+    }
+    var sig = t.stock("84077").dataset.sig;
+    await press(4, "approve", /Order 4 approved/);
+    check("board: the approved docket moves to Approved and slides there", t.where(4) === "Approved" && t.counts() === "1,2,0,1" && /^-?\d+,-?\d+$/.test(t.ord(4).dataset.slid) && t.ord(4).dataset.slid !== "0,0", t.where(4) + " " + t.ord(4).dataset.slid);
+    check("board: dockets that did not change do not slide", !t.ord(2).dataset.slid && !t.ord(1).dataset.slid);
+    check("board: focus follows the docket", t.ord(4).contains(t.d.activeElement), t.d.activeElement.outerHTML.slice(0, 80));
+    await press(4, "receive", /Order 4 received/);
+    check("board: received has no actions and says so", t.where(4) === "Received" && t.acts(t.ord(4)) === "" && /No further actions/.test(t.ord(4).textContent) && t.counts() === "1,1,1,1", t.counts());
+    check("board: with no button left, focus goes to the card title", t.d.activeElement.textContent === "Purchase orders", t.d.activeElement.tagName);
+    check("board: the stock row changed with the receipt", t.stock("84077").dataset.sig !== sig && /Your entry/.test(t.stock("84077").textContent));
+
+    t.act(t.stock("84077"), "edit").click();
+    t.type(t.$(T("edit-on-hand")), "1"); t.$(T("edit-lead")).value = "4";
+    t.$(T("save-edit")).click();
+    await until(function () { return /Stock for 84077 saved/.test(t.status()); }, "board edit");
+    check("board view: the row badge changes when stock changes", t.cell(t.stock("84077"), "risk_level").textContent === "High" && t.$(T("cover"), t.stock("84077")).dataset.below === "true", t.stock("84077").textContent);
+    t.act(t.stock("84077"), "reset").click();
+    await until(function () { return /back to simulated/.test(t.status()); }, "board reset");
+
+    await press(2, "cancel", /Order 2 cancelled/);
+    var fold = t.column("Cancelled");
+    check("board: a cancelled docket goes under Cancelled, which stays closed with the new count", t.where(2) === "Cancelled" && !fold.open && t.counts() === "0,1,1,2", t.counts());
+    check("board: focus goes to the closed Cancelled title", t.d.activeElement === t.$(T("column-toggle"), fold), t.d.activeElement.outerHTML.slice(0, 80));
+    t.$(T("column-toggle"), fold).click();
+    await press(2, "delete", /Order 2 deleted/);
+    check("board: delete removes the docket and Cancelled stays open", !t.ord(2) && t.column("Cancelled").open && t.counts() === "0,1,1,1", t.counts());
+    await press(3, "delete", /Order 3 deleted/);
+    check("board: an empty column says so", /No pending orders/.test(t.column("Pending").textContent) && t.counts() === "0,1,1,0", t.counts());
+
+    // Reduced motion: the docket is simply in its new place.
+    var media = t.w.matchMedia.bind(t.w);
+    t.w.matchMedia = function (q) { return /reduced-motion/.test(q) ? { matches: true } : media(q); };
+    await press(1, "receive", /Order 1 received/);
+    check("reduced motion: no slide", t.where(1) === "Received" && !t.ord(1).dataset.slid);
+    t.w.matchMedia = media;
+
+    // The two views: one set of hooks, the same data, the choice remembered.
+    var seen = function () { return t.orders().map(function (r) { return r.dataset.id + " " + r.dataset.sig; }).sort(); };
+    var onBoard = seen();
+    t.view("table");
+    check("Table view replaces the board, with the same orders once each", !t.$(T("board")) && !!t.$(T("ledger"), t.panel()) && same(seen(), onBoard) && onBoard.length === 2 && t.$(T("board-note")).hidden, seen().join(" ; "));
+    check("the choice is saved", localStorage.getItem(VIEW) === "table");
+    var again = await open();
+    check("the choice is remembered on the next visit", !!again.$(T("ledger"), again.panel()) && !again.$(T("board")));
+    again.view("board");
+    check("and back to the board", !!again.$(T("board")) && localStorage.getItem(VIEW) === "board");
+    var badge = again.$(".ostat.approved", again.panel());
+    check("order status badges are the kit ones", !!badge && !!again.$("use", badge));
+    close(again);
+    var blocked = t.w.Storage.prototype.setItem;
+    t.w.Storage.prototype.setItem = function () { throw new Error("blocked"); };
+    t.view("board");
+    check("the view still changes when storage is blocked", !!t.$(T("board")));
+    t.w.Storage.prototype.setItem = blocked;
+    close(t);
+  }
+
+  /* ---------- the API key ---------- */
+
+  async function apiKey() {
+    forget();
+    var t = await open(), field = t.$(T("api-key"));
+    // Everywhere in the page but the key field's own value: markup (text and attributes) and every other control.
+    var leaked = function (u) {
+      var inControls = u.$$("input, textarea, select, option, output").filter(function (n) { return n !== u.$(T("api-key")) && String(n.value).indexOf(FAKE_KEY) >= 0; });
+      return u.d.documentElement.outerHTML.indexOf(FAKE_KEY) >= 0 || inControls.length > 0 || u.d.title.indexOf(FAKE_KEY) >= 0 || u.w.location.href.indexOf(FAKE_KEY) >= 0;
+    };
+    var elsewhere = function (u) {
+      var local = Object.keys(u.w.localStorage).some(function (k) { return k.indexOf(FAKE_KEY) >= 0 || String(u.w.localStorage.getItem(k)).indexOf(FAKE_KEY) >= 0; });
+      return local || u.d.cookie.indexOf(FAKE_KEY) >= 0;
+    };
+    check("key field is type=password, not autofilled", field.type === "password" && field.getAttribute("autocomplete") === "off" && field.value === "");
+    check("key card has a lock icon and the demo key message", !!t.$('use[href="#i-lock"]', t.$(T("key-panel"))) && !!t.d.getElementById("i-lock") && /Mock mode: the demo key is in use/.test(t.$(T("key-note")).textContent));
+    t.type(field, FAKE_KEY);
+    check("while typed, the key is only in the field", !leaked(t) && !elsewhere(t));
+    t.$(T("save-key")).click();
+    check("saved: in sessionStorage under its one name", t.w.sessionStorage.getItem(KEY) === FAKE_KEY && Object.keys(t.w.sessionStorage).filter(function (k) { return String(t.w.sessionStorage.getItem(k)).indexOf(FAKE_KEY) >= 0; }).join() === KEY);
+    check("saved: not in localStorage, cookies, the page or the address", !leaked(t) && !elsewhere(t) && field.value === "");
+    check("saved: the messages say so without the key", /A key is saved for this tab/.test(t.$(T("key-note")).textContent) && /API key saved for this tab/.test(t.status()), t.status());
+    t.$(T("order-product")).value = "84077"; t.type(t.$(T("order-qty")), "3"); t.$(T("create-order")).click();
+    await until(function () { return /created/.test(t.status()); }, "write with the key");
+    await wait(100);
+    t.view("table");
+    check("after a write and a redraw the key is still nowhere in the page", !leaked(t) && !elsewhere(t));
+    var next = await open();
+    check("next visit in the tab: key kept, field empty, nothing in the page", /A key is saved/.test(next.$(T("key-note")).textContent) && next.$(T("api-key")).value === "" && next.w.SHELFWATCH.apiKey === FAKE_KEY && !leaked(next));
+    var config = await (await fetch("../config.js")).text();
+    check("the key is not written to config.js", config.indexOf(FAKE_KEY) < 0 && /YOUR_API_KEY/.test(config));
+    next.$(T("clear-key")).click();
+    check("Clear key removes it", next.w.sessionStorage.getItem(KEY) === null && next.w.SHELFWATCH.apiKey === "" && /No key set|Mock mode/.test(next.$(T("key-note")).textContent) && /API key cleared/.test(next.status()));
+    next.$(T("save-key")).click();
+    check("an empty key is refused", /Enter a key first/.test(next.alert()) && next.d.activeElement === next.$(T("api-key")));
+    close(next); close(t);
+  }
+
+  /* ---------- failures, confirms, double submits ---------- */
+
+  async function failures() {
+    forget();
+    var t = await open();
+    var no = [t.spy("deleteOrder"), t.spy("patchOrder"), t.spy("deleteInventory")], asked = [];
+    t.w.confirm = function (text) { asked.push(text); return false; };
+    t.act(t.ord(2), "delete").click();
+    t.act(t.ord(2), "cancel").click();
+    t.act(t.stock("85099B"), "reset").click();
+    await wait(300);
+    check("a refused confirm sends nothing: delete, cancel, reset", asked.length === 3 && /^Delete order 2 /.test(asked[0]) && /^Cancel order 2 /.test(asked[1]) && /^Reset 85099B /.test(asked[2]) && no.every(function (s) { return s.calls === 0; }), asked.join(" | "));
+    no.forEach(function (s) { s.restore(); });
+    t.w.confirm = function () { return true; };
+
+    var down = t.spy("createOrder", function () { return { ok: false, status: 0, error: "x" }; });
+    t.$(T("order-product")).value = "84077"; t.type(t.$(T("order-qty")), "12"); t.$(T("create-order")).click();
+    await until(function () { return t.alert(); }, "unsure message");
+    await wait(600);
+    check("no answer to a create: says it may have been saved, keeps the values, sends once", /may or may not have been saved/.test(t.alert()) && down.calls === 1 && t.$(T("order-qty")).value === "12", t.alert() + " " + down.calls);
+    down.restore();
+
+    var slow = t.spy("createOrder", function () { return new Promise(function (r) { setTimeout(function () { r({ ok: false, status: 503, error: "x" }); }, 500); }); });
+    t.$(T("create-order")).click(); t.$(T("create-order")).click();
+    var locked = t.$(T("create-order")).disabled;
+    t.act(t.ord(2), "delete").click();
+    await until(function () { return /not reachable/.test(t.alert()) && !t.$(T("create-order")).disabled; }, "slow create");
+    check("while one write is in flight a second is blocked", slow.calls === 1 && locked && !!t.ord(2), slow.calls);
+    check("network and server errors read as before", t.alert() === "The server is not reachable. Nothing was changed, try again.", t.alert());
+    slow.restore();
+
+    var invalid = t.spy("putInventory", function () { return { ok: false, status: 422, error: "x" }; });
+    t.act(t.stock("84077"), "edit").click();
+    t.type(t.$(T("edit-on-hand")), "42");
+    t.$(T("save-edit")).click();
+    await until(function () { return t.alert().indexOf("out of range") > 0; }, "422");
+    await wait(600);
+    check("422: the message, one request, the editor open with the typed value, focus on Save", invalid.calls === 1 && !!t.edit() && t.$(T("edit-on-hand")).value === "42" && t.d.activeElement === t.$(T("save-edit")), invalid.calls);
+    invalid.restore();
+
+    var lost = t.spy("putInventory", function () { return { ok: false, status: 0, error: "x" }; });
+    var reread = t.spy("getRisk");
+    t.$(T("save-edit")).click();
+    await until(function () { return /not reachable/.test(t.alert()) && !t.$(T("save-edit")).disabled; }, "lost save");
+    await wait(400);
+    check("a failed save is not retried, the figures are read again and the editor stays", lost.calls === 1 && reread.calls === 1 && !!t.edit() && t.$(T("edit-on-hand")).value === "42", lost.calls + " " + reread.calls);
+    lost.restore(); reread.restore();
+
+    var stale = t.spy("patchOrder", function () { return { ok: false, status: 409, error: "An order that is Received cannot be set to Approved" }; });
+    var again = t.spy("getOrders");
+    t.act(t.ord(2), "approve").click();
+    await until(function () { return /refreshed/.test(t.alert()); }, "409");
+    check("409: the API's words, then the tables are refreshed; one request", /cannot be set to Approved\. The tables have been refreshed\./.test(t.alert()) && stale.calls === 1 && again.calls === 1, t.alert());
+    stale.restore(); again.restore();
+    check("none of these showed a toast", !t.toasts().length);
+
+    var read = t.spy("getInventory", function () { return { ok: false, status: 500, error: "db down" }; });
+    t.act(t.ord(2), "approve").click();
+    await until(function () { return /could not be loaded/.test(t.alert()); }, "saved but not reloaded");
+    await until(function () { return t.toasts().length && t.toasts()[0].textContent; }, "warn toast");
+    check("saved but the re-read failed: warned, and the toast says it was saved", /The change was saved/.test(t.alert()) && /^Saved\./.test(t.toasts()[0].textContent) && t.toasts()[0].dataset.tone === "warn", t.alert());
+    read.restore();
+    close(t);
+  }
+
+  /* ---------- the ledger and the editor ---------- */
+
+  async function stockAndEditor() {
+    forget();
+    var t = await open();
+    var risk = (await t.w.ShelfApi.getRisk({})).data, saved = {};
+    (await t.w.ShelfApi.getInventory()).data.forEach(function (r) { saved[r.product_id] = r; });
+    check("rows keep the API's order", same(t.stocks().map(function (r) { return r.dataset.id; }), risk.items.map(function (i) { return i.product_id; })));
+    var wrong = risk.items.filter(function (i) {
+      var cover = t.$(T("cover"), t.stock(i.product_id)), lead = saved[i.product_id] ? saved[i.product_id].lead_time_weeks : risk.params.lead_time_weeks;
+      var short = i.days_of_cover / 7 < lead - 0.005;
+      return (cover.dataset.below === "true") !== (i.risk_level === "HIGH") || (short && i.risk_level !== "HIGH") || cover.textContent.indexOf("lead " + lead + " wk") < 0;
+    });
+    check("cover is red exactly on the High rows, and names the product's lead time", !wrong.length, wrong.map(function (i) { return i.product_id; }).join());
+    var highs = risk.items.filter(function (i) { return i.risk_level === "HIGH"; }).length;
+    check("the ledger headline counts the High products", highs ? t.$(T("stock-headline")).textContent.indexOf(highs + " of 30 ") === 0 : /^No product/.test(t.$(T("stock-headline")).textContent), t.$(T("stock-headline")).textContent);
+    var first = t.stocks()[0];
+    check("a row: code with barcode, name, forecast, stock, risk, stamp, source", !!t.$("svg", t.cell(first, "product_id")) && t.cell(first, "product_id").textContent.indexOf(risk.items[0].description) >= 0 && /High|Medium|Low/.test(t.cell(first, "risk_level").textContent) && !!t.$(".stamp.sm", first) && /Your entry|Simulated/.test(t.cell(first, "on_hand_source").textContent));
+
+    var item = risk.items.filter(function (i) { return i.product_id === "84077"; })[0], start = Math.round(item.on_hand);
+    t.act(t.stock("84077"), "edit").click();
+    check("the editor opens under its row with the focus on the stock field", t.$(T("edit-row")).previousElementSibling === t.stock("84077") && t.d.activeElement === t.$(T("edit-on-hand")));
+    var input = t.$(T("edit-on-hand"));
+    t.$(T("edit-on-hand-plus")).click();
+    var up = input.value;
+    t.$(T("edit-on-hand-minus")).click(); t.$(T("edit-on-hand-minus")).click();
+    check("stepper: whole units, one at a time", up === String(start + 1) && input.value === String(start - 1), start + " " + up + " " + input.value);
+    t.type(input, "0"); t.$(T("edit-on-hand-minus")).click();
+    check("stepper: never below zero", input.value === "0");
+    t.type(input, "12.5");
+    t.$(T("edit-on-hand-plus")).click();
+    check("stepper: from a typed decimal to the next whole number", input.value === "13", input.value);
+
+    var gauge = function () { return t.$(T("preview-gauge")); };
+    var fill = function () { var n = t.$(T("gauge-fill"), gauge()); return n ? n.getAttribute("class") : ""; };
+    t.type(input, String(start));
+    await until(function () { return fill().indexOf(item.risk_level) >= 0; }, "saved gauge");
+    check("preview: the saved figures take the API's risk colour and its lines", fill().indexOf(item.risk_level) >= 0 && /Reorder point/.test(gauge().textContent) && /saved lead time/.test(t.$(T("preview-note")).textContent), fill() + gauge().textContent);
+    t.type(input, "4321");
+    await until(function () { return /4,321/.test(gauge().textContent); }, "typed gauge");
+    check("preview: follows the typed stock, with no risk colour of its own", !/HIGH|MEDIUM|LOW/.test(fill()) && /On hand · 4,321/.test(gauge().textContent) && /Reorder point/.test(gauge().textContent), fill());
+    t.$(T("edit-lead")).value = "3";
+    t.$(T("edit-lead")).dispatchEvent(new t.w.Event("input", { bubbles: true }));
+    await until(function () { return !/Reorder point/.test(gauge().textContent) && /4,321/.test(gauge().textContent); }, "lines hidden");
+    check("preview: other settings hide the saved lines and say why", !/Reorder point|Needed/.test(gauge().textContent) && /lines are hidden/.test(t.$(T("preview-note")).textContent));
+    t.type(input, "abc");
+    check("preview: not a number, no gauge", !t.$(T("gauge-fill"), gauge()) && /Enter a number/.test(gauge().textContent));
+    var puts = t.spy("putInventory");
+    t.$(T("save-edit")).click();
+    var textError = t.$(T("edit-on-hand-err")).textContent;
+    t.type(input, ""); var blankError = t.$(T("edit-on-hand-err")).textContent;
+    t.type(input, "5"); t.$(T("edit-service")).value = "0.5"; t.$(T("save-edit")).click();
+    check("validation as before: words, blank, service level; nothing sent", textError === "Enter a number, for example 12" && blankError === "Stock on hand is required" && t.$(T("edit-service-err")).textContent === "Use a value from 0.80 to 0.99" && t.$(T("edit-service")).getAttribute("aria-invalid") === "true" && puts.calls === 0, [textError, blankError, t.$(T("edit-service-err")).textContent].join(" | "));
+    t.type(t.$(T("edit-service")), "0.9"); t.type(input, "55");
+    t.$(T("sort") + '[data-key="forecast_weekly"]', t.$(T("stock-panel"))).click();
+    check("a sort keeps the open editor under its row, with its values", t.$(T("edit-row")).previousElementSibling === t.stock("84077") && t.$(T("edit-on-hand")).value === "55" && t.$$(T("edit-row")).length === 1);
+    var sent = null, real = t.w.ShelfApi.putInventory;
+    t.w.ShelfApi.putInventory = function (id, body) { sent = { id: id, body: body }; return real.apply(t.w.ShelfApi, arguments); };
+    t.$(T("save-edit")).click();
+    await until(function () { return /saved: 55 units/.test(t.status()); }, "save 55");
+    check("save sends the same request as before", same(sent, { id: "84077", body: { on_hand: 55, lead_time_weeks: 3, service_level: 0.9 } }) && puts.calls === 1, JSON.stringify(sent));
+    check("the saved row flashes, the editor closes, focus on Edit stock", !t.edit() && t.stock("84077").classList.contains("flash") && t.d.activeElement === t.act(t.stock("84077"), "edit"));
+    t.act(t.stock("84077"), "edit").click(); t.act(t.stock("85099B"), "edit").click();
+    check("one editor at a time", t.$$(T("edit-row")).length === 1 && t.$(T("edit-row")).dataset.edit === "85099B");
+
+    /* ---- create form ---- */
+    var qty = t.$(T("order-qty")), preview = t.$(T("carton-preview"));
+    var cartons = function () { return t.$$(T("carton"), preview).length + "+" + t.$$(T("carton-part"), preview).length; };
+    t.$(T("order-qty-plus")).click();
+    check("quantity stepper starts at 1 and does not go below", qty.value === "1" && (t.$(T("order-qty-minus")).click(), qty.value === "1"));
+    t.type(qty, "500");
+    check("carton preview: 500 units are 5 cartons of 100", cartons() === "5+0" && t.$(T("carton-caption")).textContent === "1 carton = 100 units", cartons());
+    t.type(qty, "25");
+    check("carton preview: 25 units are 2 cartons of 10 and part of one", cartons() === "2+1" && t.$(T("carton-caption")).textContent === "1 carton = 10 units", cartons());
+    t.type(qty, "2.5");
+    check("carton preview: nothing for a quantity the form refuses", cartons() === "0+0" && !t.$(T("carton-caption")));
+    var creates = t.spy("createOrder");
+    t.$(T("order-product")).value = "84077"; t.$(T("create-order")).click();
+    check("quantity validation as before", t.$(T("order-qty-err")).textContent === "Enter a whole number above zero, for example 120" && creates.calls === 0 && t.d.activeElement === qty, t.$(T("order-qty-err")).textContent);
+    close(t);
+  }
+
+  /* ---------- layout, themes, load states, source ---------- */
+
+  async function layout(width) {
+    forget();
+    var t = await open({ width: width }), tag = " at " + width + "px";
+    var order = ["stats", "key-panel", "stock-panel", "orders-panel", "create-panel"].map(function (h) { return rect(t.$(T(h))).top; });
+    check("order: stats, key, stock, orders, create" + tag, order.every(function (y, i) { return !i || y > order[i - 1]; }), order.join());
+    var wide = function () { return t.d.documentElement.scrollWidth > t.w.innerWidth + 1; };
+    t.act(t.stock("84077"), "edit").click();
+    await until(function () { return t.$(T("gauge-fill")); }, "gauge" + tag);
+    check("no sideways scroll with the board and the editor" + tag, !wide(), t.d.documentElement.scrollWidth + " " + t.w.innerWidth);
+    var editor = t.$(T("edit-row"));
+    check("the editor fits inside the ledger" + tag, rect(editor).right <= rect(t.$(T("stock-panel"))).right + 1 && t.$(T("edit-form")).scrollWidth <= t.$(T("edit-form")).clientWidth + 1, rect(editor).width);
+    var columns = ["Pending", "Approved", "Received"].map(function (n) { return rect(t.column(n)); });
+    var whole = rect(t.$(T("board")));
+    if (width > 760) check("three columns side by side filling the board, Cancelled under them" + tag, columns.every(function (c, i) { return Math.abs(c.width - columns[0].width) < 1 && (!i || c.left >= columns[i - 1].right); }) && Math.abs(columns[0].left - whole.left) < 1 && Math.abs(columns[2].right - whole.right) < 1 && rect(t.column("Cancelled")).top >= columns[0].bottom && Math.abs(rect(t.column("Cancelled")).width - whole.width) < 1, columns.map(function (c) { return Math.round(c.left) + "+" + Math.round(c.width); }).join() + " of " + Math.round(whole.width));
+    else check("the columns stack" + tag, columns.every(function (c, i) { return !i || c.top >= columns[i - 1].bottom; }));
+    var head = t.$("thead", t.$(T("stock-panel")));
+    check((width < 760 ? "stock cards, no header row" : "a stock header row") + tag, (t.w.getComputedStyle(head).display === "none") === (width < 760));
+    var small = t.$$("button", t.$(T("page-content"))).filter(function (b) { var r = rect(b); return r.width && (r.width < 24 || r.height < 24); });
+    check("buttons are at least 24 px" + tag, !small.length, small.map(function (b) { return b.textContent; }).join());
+    if (width < 760) {
+      var pick = t.$(T("sort-select"), t.$(T("stock-panel")));
+      check("phone: Sort by says the rows are as listed until a column is chosen", pick.options[pick.selectedIndex].textContent === "As listed" && !rect(t.$(T("sort-dir"), t.$(T("stock-panel")))).width, pick.selectedIndex);
+      pick.value = "on_hand"; pick.dispatchEvent(new t.w.Event("change", { bubbles: true }));
+      var units = t.stocks().map(function (r) { return Number(t.cell(r, "on_hand").textContent.replace(/,/g, "")); });
+      check("phone: choosing a column sorts the cards and shows the direction", units.every(function (v, i) { return !i || v <= units[i - 1]; }) && rect(t.$(T("sort-dir"), t.$(T("stock-panel")))).width > 0, units.slice(0, 5).join());
+    }
+    t.view("table");
+    check("no sideways scroll with the table" + tag, !wide(), t.d.documentElement.scrollWidth + " " + t.w.innerWidth);
+    if (width === 1100) {
+      t.d.body.style.transition = "none"; // the page fades between themes; the colours are read at once here
+      t.d.documentElement.dataset.theme = "dark"; var dark = t.w.getComputedStyle(t.d.body).backgroundColor;
+      t.d.documentElement.dataset.theme = "light"; var light = t.w.getComputedStyle(t.d.body).backgroundColor;
+      check("both themes colour the page from the tokens", dark !== light, dark);
+      check("body has the kit class and every icon used exists", t.d.body.classList.contains("kit") && t.$$("use").every(function (u) { return t.$(u.getAttribute("href")); }));
+    }
+    close(t);
+  }
+
+  async function states() {
+    forget();
+    var bad = await open({ stub: function () {
+      var real = ShelfApi.getInventory, n = 0;
+      ShelfApi.getInventory = function () { return n++ ? real() : Promise.resolve({ ok: false, status: 500, error: "Database is down." }); };
+    } });
+    await until(function () { return bad.$(T("retry")); }, "load error");
+    check("load error: the message and Retry", /Database is down/.test(bad.$(T("page-content")).textContent) && !bad.$(T("stock-panel")));
+    bad.$(T("retry")).click();
+    await until(function () { return bad.stocks().length === 30; }, "retry");
+    check("Retry loads the page", !bad.$(T("retry")) && bad.orders().length === 3);
+    close(bad);
+    var none = await open({ stub: function () { ShelfApi.getOrders = function () { return Promise.resolve({ ok: true, data: [] }); }; } });
+    await until(function () { return none.$(T("board")); }, "empty board");
+    check("no orders: the board says to create one below", /Create one below/.test(none.panel().textContent) && none.counts() === "0,0,0,0");
+    none.view("table");
+    check("no orders: so does the table", /No purchase orders yet\. Create one below/.test(none.panel().textContent) && !none.orders().length);
+    none.$(T("export-orders")).click();
+    check("no orders: nothing to export", /no orders to export/.test(none.alert()), none.alert());
+    close(none);
+  }
+
+  (async function () {
     try {
-      var w = this.contentWindow, d = w.document;
-      w.confirm = function () { return true; };
-      var $ = function (s, r) { return (r || d).querySelector(s); };
-      var status = function () { return $(T("inv-status")).textContent; };
-      var alertTxt = function () { return $(T("inv-alert")).textContent; };
-      var ordRow = function (id) { return $(T("orders-panel")).querySelector(T("order-row") + '[data-id="' + id + '"]'); };
-      var stockRow = function (id) { return $(T("stock-panel")).querySelector(T("stock-row") + '[data-id="' + id + '"]'); };
-      var click = function (el) { el.click(); };
-
-      await until(function () { return stockRow("85099B") && ordRow(1); }, "page load");
-      check("30 stock rows", $(T("stock-panel")).querySelectorAll(T("stock-row") + "[data-id]").length === 30, "rows");
-      check("3 seeded orders", $(T("orders-panel")).querySelectorAll(T("order-row") + "[data-id]").length === 3);
-      check("seeded stock rows show Your entry", /Your entry/.test(stockRow("85099B").textContent) && /Simulated/.test(stockRow("84077").textContent));
-      check("Reset disabled for simulated row", stockRow("84077").querySelector(T("act-reset")).disabled && !!stockRow("84077").querySelector(T("act-reset")).title);
-
-      // button states by status
-      var st = function (id) { var r = ordRow(id); return ["approve", "receive", "cancel", "delete"].map(function (a) { return r.querySelector(T("act-" + a)).disabled ? "0" : "1"; }).join(""); };
-      check("Pending buttons 1011", st(2) === "1011", st(2));
-      check("Approved buttons 0110", st(1) === "0110", st(1));
-      check("Cancelled buttons 0001", st(3) === "0001", st(3));
-      check("disabled button has title", ordRow(1).querySelector(T("act-delete")).title.length > 5);
-
-      // validation: empty create
-      click($(T("create-order")));
-      check("empty create shows errors", /Choose a product/.test($(T("order-product-err")).textContent) && /required/.test($(T("order-qty-err")).textContent));
-      check("no order created by invalid form", $(T("orders-panel")).querySelectorAll(T("order-row") + "[data-id]").length === 3);
-
-      // create
-      $(T("order-product")).value = "84077"; $(T("order-qty")).value = "500"; $(T("order-note")).value = 'Rush, "urgent"';
-      click($(T("create-order")));
-      await until(function () { return ordRow(4); }, "order 4");
-      check("order 4 created Pending", /Pending/.test(ordRow(4).textContent) && /500/.test(ordRow(4).textContent));
-      check("create announced", /Order 4 created/.test(status()), status());
-      check("create form reset", $(T("order-qty")).value === "");
-
-      // approve then receive: stock row badge should change for 84077 (simulated -> user stock)
-      var risk0 = stockRow("84077").dataset.sig;
-      click(ordRow(4).querySelector(T("act-approve")));
-      await until(function () { return /Approved/.test(ordRow(4).textContent); }, "approved");
-      check("approve announced", /Order 4 approved/.test(status()), status());
-      check("approved buttons 0110", st(4) === "0110", st(4));
-      click(ordRow(4).querySelector(T("act-receive")));
-      await until(function () { return /Received/.test(ordRow(4).textContent); }, "received");
-      check("receive announced with on hand", /Order 4 received\. On hand for 84077/.test(status()), status());
-      check("received row has no enabled buttons", st(4) === "0000", st(4));
-      check("stock row 84077 updated in place", stockRow("84077").dataset.sig !== risk0 && /Your entry/.test(stockRow("84077").textContent), stockRow("84077").dataset.sig);
-
-      // edit stock lowers on-hand -> badge to HIGH
-      click(stockRow("84077").querySelector(T("act-edit")));
-      var form = $(T("edit-row") + " " + T("edit-form"));
-      check("edit form open", !!form);
-      var opts = [].map.call(form.querySelector(T("edit-lead")).options, function (o) { return o.value; }).join(",");
-      check("lead time offers 1-6", opts === "1,2,3,4,5,6", opts);
-      form.querySelector(T("edit-on-hand")).value = "-5";
-      form.querySelector(T("save-edit")).click();
-      check("negative stock rejected client side", /negative/i.test(form.querySelector(T("edit-on-hand-err")).textContent));
-      form.querySelector(T("edit-on-hand")).value = "1";
-      form.querySelector(T("edit-lead")).value = "6";
-      form.querySelector(T("edit-service")).value = "0.97";
-      form.querySelector(T("save-edit")).click();
-      await until(function () { return !$(T("edit-row")) && /Stock for 84077 saved/.test(status()); }, "edit saved");
-      check("badge is High after stock 1", /High risk/.test(stockRow("84077").textContent), stockRow("84077").textContent);
-      check("risk change announced", /changed from .* to high risk/i.test(status()) || /stays high/i.test(status()), status());
-      check("lead time 6 round-trips", (function () { click(stockRow("84077").querySelector(T("act-edit"))); var v = $(T("edit-row") + " " + T("edit-lead")).value; click($(T("edit-row") + " " + T("act-cancel-edit"))); return v === "6"; })());
-
-      // reset
-      click(stockRow("84077").querySelector(T("act-reset")));
-      await until(function () { return /Simulated/.test(stockRow("84077").textContent); }, "reset");
-      check("reset announced", /back to simulated/.test(status()), status());
-
-      // cancel + delete
-      click(ordRow(2).querySelector(T("act-cancel")));
-      await until(function () { return /Cancelled/.test(ordRow(2).textContent); }, "cancelled");
-      click(ordRow(2).querySelector(T("act-delete")));
-      await until(function () { return !ordRow(2); }, "deleted 2");
-      check("delete announced", /Order 2 deleted/.test(status()), status());
-      click(ordRow(3).querySelector(T("act-delete")));
-      await until(function () { return !ordRow(3); }, "deleted 3");
-
-      // 401: clear the key
-      click($(T("clear-key")));
-      $(T("order-product")).value = "84077"; $(T("order-qty")).value = "10";
-      click($(T("create-order")));
-      await until(function () { return alertTxt(); }, "401 message");
-      check("401 message", /key box above/.test(alertTxt()), alertTxt());
-      check("401 focuses key box", d.activeElement && d.activeElement.dataset.test === "api-key");
-      // save a key, retry
-      $(T("api-key")).value = "abc";
-      $(T("save-key")).click();
-      check("key saved, input cleared, in sessionStorage", $(T("api-key")).value === "" && w.sessionStorage.getItem("shelfwatch-api-key") === "abc");
-      click($(T("create-order")));
-      await until(function () { return /created/.test(status()); }, "create after key");
-      check("write works with saved key", true);
-
-      // 409 on a stale order: approve a Received one through the API then click via old row
-      var api = w.ShelfApi;
-      var late = await api.patchOrder(1, { status: "Pending" });
-      check("api 409 for illegal transition", late.status === 409 && /cannot be set/.test(late.error), JSON.stringify(late));
-      var bad = await api.putInventory("85099B", { on_hand: 5, lead_time_weeks: 9, service_level: 0.95 });
-      check("api 422 for lead time 9", bad.status === 422);
-
-      // CSV
-      var captured = null, origCreate = w.URL.createObjectURL;
-      w.URL.createObjectURL = function (blob) { captured = blob; return origCreate.call(w.URL, blob); };
-      // Swallow the real file download (it keeps headless Chrome from exiting); the blob is still checked below.
-      w.HTMLAnchorElement.prototype.click = function () {};
-      HTMLAnchorElement.prototype.click; // no-op reference
-      $(T("export-orders")).click();
-      await until(function () { return captured; }, "csv blob");
-      var text = await captured.text();
-      check("csv has header and quoted note", /^﻿?id,product_id,description,quantity,supplier_note,status,created_at,updated_at\r\n/.test(text) && /"Rush, ""urgent"""/.test(text), text.slice(0, 300));
+      await tableFlow();
+      await boardFlow();
+      await apiKey();
+      await failures();
+      await stockAndEditor();
+      await layout(1440); await layout(1100); await layout(390);
+      await states();
+      var src = (await (await fetch("../js/inventory.js")).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+      check("inventory.js: no innerHTML, insertAdjacentHTML, document.write, eval or inline handlers", src.length > 8000 && !/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bon[a-z]+=["']/.test(src), src.length);
+      check("inventory.js: no risk or action is worked out", !/(on_hand|reorder_point|safety_stock|days_of_cover|forecast_lead_time)\s*[<>]=?\s*[a-z]/i.test(src) && !/(risk_level|action)\s*=[^=]/.test(src));
+      check("inventory.js: only the page's API calls, and localStorage only for the view", same((src.match(/ShelfApi\.\w+/g) || []).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(), ["ShelfApi.createOrder", "ShelfApi.deleteInventory", "ShelfApi.deleteOrder", "ShelfApi.getInventory", "ShelfApi.getOrders", "ShelfApi.getProducts", "ShelfApi.getRisk", "ShelfApi.patchOrder", "ShelfApi.putInventory"]) && (src.match(/localStorage\.\w+\([A-Z_]+/g) || []).every(function (m) { return /VIEW_STORE$/.test(m); }));
+      check("no script errors", !pageErrors.length, pageErrors.join("; "));
     } catch (e) {
       check("no exceptions", false, e && e.stack || e);
     }
+    forget();
     document.querySelector(T("verdict")).textContent = fails ? fails + " FAILED" : "ALL PASSED";
     document.title = fails ? "FAILED" : "PASSED";
-  });
+  })();
 </script>
 </body>
 </html>

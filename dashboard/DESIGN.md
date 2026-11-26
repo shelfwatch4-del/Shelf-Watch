@@ -138,6 +138,7 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 - **Inputs**: 2 px ink border; focus adds a yellow 3 px offset shadow. Search has an icon and a `/` shortcut hint. Errors sit under the field with an alert icon and `aria-invalid` + `aria-describedby`.
 - **Sliders**: icon, label, a value **readout** in a stencil box, a thick track filled up to the value (`--p`), a yellow tab thumb, and real tick labels underneath.
 - **Filter chips**: glyph + word + count, toggled with `aria-pressed`. Pressed chips are ink with the count in yellow.
+- **Stepper**: − and + beside a number field. Whole units, one at a time, never below the minimum; from a decimal the first press goes to the next whole number. Typing is checked by the page, as for any field.
 
 **Filtering and profile parts** [05]
 - **Active-filter pills**: one per active filter value, each a button with ✕. After removal the focus goes to the next pill, else the search box.
@@ -155,7 +156,7 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 | Demand pattern | 4-bar glyph + word: smooth, erratic, intermittent, lumpy (only the classes the data has) |
 | Lifecycle | Glyph + word: new (a box and a rise), growing, mature, declining (arrows), inactive (a dashed line) |
 | Feature group | Colour square + short name: Core, Last year, Order shape, Holidays, Returns. The full meaning goes in the tooltip. |
-| Order status | Pending (dashed, clock), Approved (ink, check), Received (green fill, carton), Cancelled (struck through, muted) |
+| Order status | Pending (dashed, clock), Approved (ink, check), Received (`--lo-t` fill with `--pn` text, carton: 5.7:1 Day, over 7:1 Night), Cancelled (struck through, muted) |
 | Request status | Mono chip: 2xx green, 4xx orange, 5xx red |
 | Meaningful gain | ✓ yes / ≈ no real change / ✗ worse / reference |
 | Markers | Yellow flag "Served", amber outline "Not in served set", code with a **decorative barcode** generated from the stock code (`aria-hidden`) |
@@ -176,9 +177,13 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 - Below 760 px: rows become **stock cards** (two-column grid, labels from `data-label`). The header row is hidden there, so a "Sort by" select with a direction button sits above the cards, on the same sort as the headers.
 - Actions in a row use a small link with an arrow that slides 3 px on hover ("Forecast →"), not a full button.
 
+- **Detail row**: one full-width row may be open under a ledger row (the inline stock editor). It stays under its row through sorting and updates; below 760 px it is a card of its own.
+- **Cover bar**: weeks of cover on a fixed scale of 0 to 8 weeks with the lead time as a mark. Below the lead time it is hatched red and says "below"; the caller passes the API's answer, the component compares nothing.
+- **Order docket and board**: a docket is one order as a card (code, status, name, quantity, number, note, updated, buttons). The board sets dockets in columns; a column may be folded under its title and count. At 760 px and below the columns stack.
+
 ### 6.7 Drawer, toast, states [05, 08]
 - **Drawer**: right side, 460 px, 2 px ink left edge plus a hard shadow, scrim behind. It has focus on open, closes with Esc and the scrim, and returns focus to the row. Used for product profiles and order details.
-- **Toast** ("docket"): bottom right, ink background, a status-coloured left edge, a yellow hard shadow, `role="status"`, gone after 3.2 s. Used after every write.
+- **Toast** ("docket"): bottom right, ink background, a status-coloured left edge, a yellow hard shadow, `role="status"`, gone after 3.2 s. Used after every write. Where the page already announces the same words in its own status line, the toast is quiet (`aria-hidden`), so it is read once.
 - **States**: loading (three "shelf board" skeleton bars that breathe), empty (empty carton icon, "Nothing on this shelf", one action), error (unplugged icon, the plain-language message from `api.js`, Retry). Every async card uses them.
 
 ---
@@ -322,7 +327,14 @@ Every element filters the same table: matrix cell, chips, search. The count line
 [ Create order docket: product select, qty stepper with mini CARTONS preview, note ]
 [ Weekly plan (F13): pick ticket with perforated edge, lines ledger, Approve stamp, history timeline ]
 ```
-The same handlers and `data-test` hooks serve Board and Table, and the Table stays the accessible default for screen readers (Board has `aria-describedby` pointing to it).
+The same handlers and `data-test` hooks serve Board and Table, and only the view shown is in the page. **Board is the first view**; the choice is remembered in `localStorage`. The Table is the accessible alternative: the Board's `aria-describedby` text points to it.
+
+Rules of this page (Task R8):
+- **Stats** come from the API's answers: *below reorder point* counts the products whose `risk_level` is High or Medium; *open orders* are Pending and Approved; *units on order* adds up the items' `on_order`; *last change* is the newest `updated_at` of a stock record or order, shown without a time zone change, and after a write in this tab the time of that write (a delete leaves no record).
+- **Cover** is `days_of_cover / 7` against the product's saved lead time, else the lead time `/api/risk` used. It is red when the API says High, which is the same condition (SRS 6.2).
+- **Preview gauge** in the editor: the typed stock; the API's risk colour only while every figure equals the saved one; the forecast and reorder lines only for the saved lead time and service level. The page works out no risk.
+- **Board dockets** show only the allowed actions; the Table shows all four, each disabled one with its reason.
+- The weekly plan (F13) is not built yet.
 
 ### Analysis (`analysis.html`): step 7, trust the numbers
 Layout: aisle index (sticky, numbered, with a status dot per section: loaded, empty, error) plus content. Each section opens with a **section band**: outlined number, title, the takeaway sentence and a stat strip of 3–4 numbers. After that come the cards.

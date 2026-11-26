@@ -43,6 +43,7 @@
   }
 
   // risk is the class the API returned; the three numbers only place the marks. Without a known class the fill is neutral.
+  // height: 250 unless given (the small preview in an editor).
   function binGauge(o) {
     // A value the caller leaves out (null or missing) gets no tick and no label; nothing is filled in for it.
     var known = isRisk(o.risk), hand = Number(o.onHand) || 0, hasNeed = has(o.needed), hasRop = has(o.reorderPoint);
@@ -50,8 +51,8 @@
     var ax = Shelf.niceTicks(Math.max(hand, need, rop) * 1.05);
     return C.frame(H("div", { class: "gauge" }), {
       aria: "Stock on hand " + num(o.onHand) + " units" + (hasNeed ? ", needed before delivery " + num(o.needed) : "") + (hasRop ? ", reorder point " + num(o.reorderPoint) : "") + "." + (known ? " " + o.risk.charAt(0) + o.risk.slice(1).toLowerCase() + " risk." : ""),
-      height: 250, draw: function (svg, w) {
-        var bx = w < 380 ? 46 : 70, bw = w < 380 ? 56 : 90, top = 18, bottom = 218, y = C.linear(0, ax.top, bottom, top), lx = bx + bw;
+      height: o.height || 250, draw: function (svg, w) {
+        var bx = w < 380 ? 46 : 70, bw = w < 380 ? 56 : 90, top = 18, bottom = (o.height || 250) - 32, y = C.linear(0, ax.top, bottom, top), lx = bx + bw;
         ax.ticks.forEach(function (t) { text(svg, bx - 16, y(t) + 4, num(t), "", "end"); });
         rect(svg, bx, top, bw, bottom - top, "g-tank");
         rect(svg, bx + 2, y(hand), bw - 4, Math.max(0, bottom - y(hand) - 1), "g-fill grow" + (known ? " " + o.risk : ""), { "data-test": "gauge-fill" });
