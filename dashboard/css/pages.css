@@ -1,6 +1,6 @@
 /* Page layout. Rules carried over from v1, on the new tokens; R5 to R9 replace them. */
 /* Page content keeps the v1 paragraph spacing until it is restyled (no specificity, so any class wins). */
-:where(#page-content, .info) p { margin: 0; }
+:where(#page-content) p { margin: 0; }
 .phead .subline { color: var(--ink); font-weight: 600; }
 /* Home (DESIGN.md section 10). Only index.html has these classes, and it has body.kit. */
 .hm-stats { margin-bottom: var(--s5); }
@@ -95,7 +95,6 @@
   .hm-belt { grid-template-columns: minmax(0, 1fr); }
   .hm-belt li::after { display: none; }
 }
-.plain { font-size: 20px; font-weight: 600; margin: var(--s2) 0 var(--s4); }
 /* Product intelligence (DESIGN.md section 10). Only intelligence.html has these classes, and it has body.kit. */
 .pi-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s5); margin-bottom: var(--s5); }
 .pi-grid > * { min-width: 0; }
@@ -242,75 +241,38 @@
   .an-metrics tr[data-mark="served"] { background: var(--ysoft); box-shadow: inset 4px 0 0 var(--y); }
   .an-metrics tr[data-mark="served"] td:first-child { box-shadow: none; }
 }
-/* Sections 5 to 8 keep the v1 look until Task R10, which removes everything from here to the end of this block. */
-.apane-v1 {
-  .num, td, th { font-variant-numeric: tabular-nums; }
-  .panel { border: 1px solid var(--ln); background: var(--pn); padding: var(--s4); margin-top: var(--s4); }
-  > .panel:first-child { margin-top: 0; }
-  h2 { font-size: 26px; margin-bottom: var(--s2); }
-  h3 { font-size: 20px; margin-bottom: 4px; }
-  h3.sub { margin-top: var(--s4); }
-  .scroll { overflow-x: auto; position: relative; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: var(--s2) 12px; text-align: right; border-bottom: 1px solid var(--ln); white-space: nowrap; }
-  th { color: var(--mu); font-weight: 600; font-size: 13px; }
-  th:first-child, td:first-child, th:nth-child(2), th.l, td.l { text-align: left; }
-  tbody tr:hover { background: var(--bin); }
-  table.logs td.n { text-align: left; }
-  table.ex th, table.ex td { padding-left: 8px; padding-right: 8px; }
-  table.ex td:first-child { white-space: normal; min-width: 12em; }
-  .fld label, .label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
-  .fld select { width: 100%; min-width: 0; text-overflow: ellipsis; font: 16px/1.4 var(--f-body); padding: 6px var(--s2); border: 1px solid var(--pl); border-radius: 2px; background: var(--bg); color: var(--ink); }
-  .fld .hint { display: block; margin-top: 5px; }
-  .fbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s4); }
-  .fgrid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s4); align-items: start; margin-bottom: var(--s4); }
-  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s4) 40px; }
-  .viewfld .btn { display: block; }
-  .state + p { margin-top: var(--s3); }
-  .note { color: var(--mu); font-size: 13px; }
-  .note.src { margin-top: var(--s5); font-style: italic; }
-  .lbl-id { display: block; color: var(--mu); font-size: 12px; font-weight: 400; }
-  .gtag { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .sw-box { display: inline-block; width: 12px; height: 12px; }
-  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--s4); }
-  .step-box { position: relative; border: 1px solid var(--ln); border-top: 6px solid var(--y); background: var(--bg); padding: var(--s4); display: grid; gap: var(--s2); align-content: start; }
-  .step-box:not(:last-child)::after { content: "\2192"; position: absolute; right: -14px; top: 12px; font-size: 22px; color: var(--mu); background: var(--pn); line-height: 1; z-index: 1; }
-  .step-no { font: 800 34px/1 var(--f-display); color: var(--mu); }
-  .chartbox { margin: var(--s4) 0 0; }
-  .chart { width: 100%; height: auto; max-height: 260px; display: block; }
-  .chart.tall { max-height: none; }
-  .chart .grid { stroke: var(--ln); stroke-width: 1; }
-  .chart .tick { fill: var(--mu); font: 11px var(--f-body); }
-  .chart.tall .tick { font-size: 13px; }
-  .chart .lab { fill: var(--ink); font-size: 12px; }
-  .chart.tall .lab { font-size: 14px; }
-  .chart .val { fill: var(--ink); }
-  .chart .hist { fill: none; stroke: var(--bar); stroke-width: 2; }
-  .chart .dot { fill: var(--bar); stroke: none; }
-  .chart .hbar { fill: var(--bar); }
-  .chart .closedbar { fill: none; stroke: var(--mu); stroke-width: 1.5; stroke-dasharray: 4 3; }
-  .chart .unmet { fill: var(--hi); stroke: none; opacity: .75; }
-  .chart .ord { fill: var(--y); stroke: var(--ink); stroke-width: 1.5; }
-  .chart .wf-base { fill: var(--solid); stroke: var(--solid-edge); stroke-width: 1; }
-  .chart .wf-out { fill: var(--y); stroke: var(--on-y); stroke-width: 1.5; }
-  .chart .wf-up { fill: var(--bar); }
-  .chart .wf-down { stroke: var(--bar); stroke-width: 1.5; }
-  .wf-hatch { stroke: var(--bar); stroke-width: 2; }
-  .chart .wf-link { stroke: var(--mu); stroke-width: 1; }
-  .legend { margin-top: 4px; }
-  .legend span { gap: 0; }
-  .legend i { width: 12px; height: 12px; margin-right: 6px; }
-  .wf-up-sw { background: var(--bar); }
-  .wf-down-sw { background: repeating-linear-gradient(-45deg, var(--bar) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1.5px var(--bar); }
-  .unmet-sw { background: var(--hi); opacity: .75; }
-  .legend .sw-line-i { height: 0; border-top: 2px solid var(--bar); }
-  .legend .sw-diamond { width: 9px; height: 9px; transform: rotate(45deg); background: var(--y); border: 1.5px solid var(--ink); margin: 0 8px 0 3px; }
-  .ivbar { position: relative; height: 22px; background: var(--bin); border: 1px solid var(--ln); margin: var(--s2) 0; }
-  .iv-range { position: absolute; top: 0; bottom: 0; background: var(--y); opacity: .7; border: 1px solid var(--ink); }
-  .iv-mark { position: absolute; top: -5px; bottom: -5px; border-left: 3px solid var(--ink); }
-  .iv-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--mu); }
-  @media (max-width: 760px) { .step-box:not(:last-child)::after { display: none; } }
-}
+/* Sections 5 to 8. Swatches for the chart legends. */
+.apane .legend .an-sw.line { height: 0; border-top: 3px solid var(--ink); }
+.apane .legend .an-sw.order { width: 10px; background: var(--y); border: 1.5px solid var(--on-y); transform: rotate(45deg); }
+.apane .legend .an-sw.unmet { background: repeating-linear-gradient(-45deg, var(--hi) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1.5px var(--hi); }
+.apane .legend .an-sw.tick { width: 0; border-left: 3px solid var(--ink); }
+.an-sw.up { background: var(--bar); }
+.an-sw.down { background: repeating-linear-gradient(-45deg, var(--bar) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1.5px var(--bar); }
+.an-sw.out { background: var(--y); box-shadow: inset 0 0 0 1.5px var(--on-y); }
+.an-compare { display: grid; gap: var(--s5); }
+.apane .an-cal-h { margin-top: var(--s4); }
+.lbl-id { display: block; color: var(--mu); font: 600 11px var(--f-mono); }
+/* A contribution: a bar from a centre line (right raises, hatched left lowers) and the signed number. */
+.an-mini { display: inline-grid; grid-template-columns: 90px 4.5em; gap: 8px; align-items: center; }
+.an-mini i { position: relative; height: 10px; background: var(--bin); }
+.an-mini i::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1.5px solid var(--ink); }
+.an-mini b { position: absolute; top: 0; bottom: 0; width: var(--w); }
+.an-mini b.up { left: 50%; background: var(--bar); }
+.an-mini b.down { right: 50%; background: repeating-linear-gradient(-45deg, var(--bar) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--bar); }
+.an-iv { position: relative; height: 22px; margin-top: var(--s4); background: var(--bin); border: 1px solid var(--ln); }
+.an-iv .range { position: absolute; top: 0; bottom: 0; background: var(--ysoft); border: 2px solid var(--y); }
+.an-iv .pin { position: absolute; top: -6px; width: 12px; height: 32px; margin-left: -6px; background: var(--y); border: 2px solid var(--on-y); }
+/* Step details stack label over value, so a word is only broken when it cannot fit on a line of its own. */
+.an-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s4); overflow-wrap: break-word; }
+.an-steps li { display: grid; gap: var(--s2); align-content: start; min-width: 0; padding: var(--s3) var(--s4); border: 1px solid var(--ln); border-top: 6px solid var(--y); background: var(--bg); }
+.an-steps h4 { margin: 0; }
+.an-steps .an-kv { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 0 var(--s2); }
+.an-steps .an-kv dd { margin-bottom: 6px; overflow-wrap: break-word; }
+.apane .cols > .ocard { align-content: start; }
+.an-logtable .cellbar { grid-template-columns: 44px minmax(5em, auto); white-space: nowrap; }
+.an-logbar { align-items: center; }
+.an-auto .led { padding: 0; border: 0; background: none; }
+.an-auto .led[hidden] { display: none; }
 
 /* Predict (DESIGN.md section 10). Only predict.html has these classes, and it has body.kit. */
 .pr-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s5); align-items: start; margin-bottom: var(--s5); }

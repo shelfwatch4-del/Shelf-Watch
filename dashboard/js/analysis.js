@@ -6,7 +6,6 @@
 
   var el = Shelf.el, fmt = Shelf.formatNumber, root = document.getElementById("page-content");
   var U = Shelf.ui, C = Shelf.charts, P = Shelf.pict;
-  var SVGNS = "http://www.w3.org/2000/svg";
   var LAST_KEY = "shelfwatch-last-prediction";
   var LOG_REFRESH_MS = 10000;
 
@@ -31,21 +30,9 @@
     if (!m) return String(v);
     return Number(m[3]) + " " + MONTHS[Number(m[2]) - 1] + (noYear ? "" : " " + m[1]);
   }
-  var IS_MOCK = (window.SHELFWATCH || {}).apiBase === "mock";
   function arr(v) { return Array.isArray(v) ? v : []; }
   function byKey(list, key) { return arr(list).slice().sort(function (a, b) { return Number(b[key]) - Number(a[key]); }); }
   function lowestOf(list, key) { return list.reduce(function (m, r) { return !missing(r[key]) && (!m || r[key] < m[key]) ? r : m; }, null); }
-
-  function svg(tag, attrs, kids) {
-    var n = document.createElementNS(SVGNS, tag);
-    Object.keys(attrs || {}).forEach(function (k) {
-      if (k === "text") n.textContent = attrs[k];
-      else if (attrs[k] !== null && attrs[k] !== undefined) n.setAttribute(k, attrs[k]);
-    });
-    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
-    return n;
-  }
-  function lin(d0, d1, r0, r1) { var span = d1 - d0 || 1; return function (v) { return r0 + (v - d0) / span * (r1 - r0); }; }
 
   // The source the API sends for a card. `key` picks a per-block one, else the whole-response one.
   function sourceOf(data, key) {
@@ -53,21 +40,9 @@
     return typeof s === "string" && s ? s : null;
   }
 
-  // A kit card (sections 1 to 4). No source from the API means no stamp.
+  // A kit card. No source from the API means no stamp.
   function kcard(loc, title, data, key, body) {
     return U.card({ loc: loc, title: title, body: body, source: sourceOf(data, key) || false });
-  }
-
-  // The caption and card of sections 5 to 8.
-  function sourceNote(data, key) {
-    var s = sourceOf(data, key);
-    return s ? el("p", { class: "note src", "data-test": "source-note", text: IS_MOCK ? "Sample data (mock mode)" : "Source: " + s }) : null;
-  }
-
-  function card(title, kids, data, key, id) {
-    var h = el("h2", { text: title });
-    if (id) h.id = id;
-    return el("section", { class: "panel acard", "data-test": "card", "aria-labelledby": id || null }, [h, kids, sourceNote(data, key)]);
   }
 
   function empty(text) { return U.state({ kind: "empty", text: text }); }
@@ -76,26 +51,15 @@
   function headline(text) { return el("p", { class: "headline", "data-test": "headline", text: text }); }
   function hint(text) { return el("p", { class: "hint", text: text }); }
 
-  // The band that opens sections 1 to 4: outlined number, title, takeaway sentence, stat strip.
+  // The band that opens every section: outlined number, title, takeaway sentence and, where the section has numbers, a stat strip.
   function band(n, title, takeaway, stats) {
     return el("div", { class: "an-band", "data-test": "band" }, [
       el("div", { class: "an-band-h" }, [
         el("span", { class: "an-no", "aria-hidden": "true", text: "0" + n }),
         el("div", {}, [el("h2", { text: title }), el("p", { "data-test": "takeaway", text: takeaway })])
       ]),
-      U.statStrip(stats)
+      stats.length ? U.statStrip(stats) : null
     ]);
-  }
-
-  // heads: strings, or {t, l:1} for a left-aligned column. Cells: text, {t, n:1} numeric, or {node, l:1} left-aligned.
-  // `test` is the data-test hook of the table.
-  function table(heads, rows, cls, test) {
-    return el("div", { class: "scroll", "data-test": "table-scroll" }, el("table", { class: cls || "", "data-test": test || "table" }, [
-      el("thead", {}, el("tr", {}, heads.map(function (h) { return el("th", { scope: "col", class: h && h.l ? "l" : null, "data-test": "head-cell", "data-align": h && h.l ? "left" : null, text: h && h.t !== undefined ? h.t : h }); }))),
-      el("tbody", {}, rows.map(function (r) {
-        return el("tr", { "data-test": "table-row" }, r.cells.map(function (c) { return el("td", { class: c && c.l ? "l" : c && c.n ? "n" : null, "data-test": "cell", "data-align": c && c.l ? "left" : null }, c && c.node ? c.node : (c && c.t !== undefined ? c.t : c)); }));
-      }))
-    ]));
   }
 
   function kvList(pairs) {
@@ -119,7 +83,7 @@
   }
 
   function productSelect(id, list, selected) {
-    var sel = el("select", { id: id, "data-test": id });
+    var sel = el("select", { class: "select", id: id, "data-test": id });
     list.forEach(function (p) {
       sel.appendChild(el("option", { value: p.product_id, text: p.product_id + " " + (p.description || "") }));
     });
@@ -127,11 +91,7 @@
     return sel;
   }
 
-  function field(label, input, note) {
-    return el("div", { class: "fld" }, [el("label", { for: input.id, text: label }), input, note ? el("span", { class: "hint", text: note }) : null]);
-  }
-
-  // A labelled kit select (sections 2 and 4).
+  // A labelled kit select.
   function kfield(label, input, note) {
     return el("div", { class: "an-field" }, [el("label", { for: input.id, text: label }), input, note ? hint(note) : null]);
   }
@@ -215,12 +175,6 @@
   // Display labels (js/labels.js) are a view layer: the internal name stays as a tooltip and small grey text.
   var LB = window.ShelfLabels;
   function groupText(g) { return LB.groupMeaning(g) || String(g); }
-  // Colour chip plus a short group name; the full meaning and the internal code are in the tooltip.
-  function groupTag(g) {
-    var name = missing(g) ? "n/a" : String(g), meaning = LB.groupMeaning(name), short = LB.groupShort(name) || meaning || name;
-    return el("span", { class: "gtag", "data-test": "group-tag", title: meaning ? meaning + " [" + name + "]" : name }, [el("i", { class: "sw-box", "data-test": "group-swatch", style: "background:" + groupColour(name) }), short]);
-  }
-
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
   // The served model's feature list ({name, group}), read from one explain response. null if unavailable.
@@ -658,125 +612,168 @@
 
   /* ---------- 5. business backtest ---------- */
 
+  // A legend of swatches drawn by .an-sw (pages.css). items: [[kind, text]]
+  function swatches(items) {
+    return el("p", { class: "legend", "data-test": "legend" }, items.map(function (i) { return el("span", {}, [el("i", { class: "an-sw " + i[0] }), i[1]]); }));
+  }
+
+  function comboKey(r) { return r.policy + "|" + r.lead_time_weeks; }
+  function combos(rows) { var keys = []; rows.forEach(function (r) { var k = comboKey(r); if (keys.indexOf(k) < 0) keys.push(k); }); return keys; }
+  function weeksText(n) { return plural(Number(n), "week", "weeks"); }
+  function comboText(k) { var p = k.split("|"); return p[0] + ", lead time " + weeksText(Number(p[1])); }
+  var PREFERRED_COMBO = "best_model_safety|1";
+
   function backtest(body) {
     loadInto(body, "Loading the backtest...", function () {
       return Promise.all([ShelfApi.getBacktest(), products()]).then(function (res) {
-        var d = need(res[0]), plist = res[1].ok ? arr(res[1].data) : [], out = [];
-        var summary = arr(d.summary);
-        var classes = [];
+        var d = need(res[0]), plist = res[1].ok ? arr(res[1].data) : [];
+        var summary = arr(d.summary), classes = [];
         summary.forEach(function (s) { if (s.abc_class && classes.indexOf(s.abc_class) < 0) classes.push(s.abc_class); });
         var shownClass = classes.indexOf("ALL") >= 0 ? "ALL" : classes[0];
-        var sumArea = el("div", {});
-        function drawSummary() {
-          var rows = summary.filter(function (s) { return !shownClass || s.abc_class === shownClass; });
-          Shelf.replace(sumArea, rows.length ? table(["Policy", "Lead time", "Fill rate", "Stockout weeks", "Average on hand", "Unmet units"], rows.map(function (s) {
-            return { cells: [s.policy, { t: num(s.lead_time_weeks) + (s.lead_time_weeks === 1 ? " week" : " weeks"), n: 1 }, { t: pct(s.fill_rate, 1), n: 1 }, { t: num(s.stockout_weeks), n: 1 }, { t: num(s.avg_on_hand, 1), n: 1 }, { t: num(s.unmet_units), n: 1 }] };
-          }), "", "backtest-summary") : empty("No backtest results are stored."));
+        var keys = combos(summary), key = keys.indexOf(PREFERRED_COMBO) >= 0 ? PREFERRED_COMBO : keys[0], picked = false;
+        var data = null, req = 0, tableView = false;
+        var bandBox = el("div", {}), compareBox = el("div", {}), replayBox = el("div", {});
+        function who() { return !shownClass || shownClass === "ALL" ? "all products" : "ABC class " + shownClass; }
+        function inClass() { return summary.filter(function (s) { return !shownClass || s.abc_class === shownClass; }); }
+
+        var polSel = el("select", { class: "select", id: "bt-policy", "data-test": "bt-policy" });
+        function fillPolicies() {
+          Shelf.replace(polSel, keys.map(function (k) { return el("option", { value: k, text: comboText(k) }); }));
+          if (key) polSel.value = key;
+          polSel.disabled = !keys.length;
         }
+        fillPolicies();
+        polSel.addEventListener("change", function () { key = polSel.value; picked = true; drawSummary(); drawReplay(); });
         var classSel = null;
         if (classes.length > 1) {
-          classSel = el("select", { id: "bt-class" }, classes.map(function (c) { return el("option", { value: c, text: c === "ALL" ? "All products" : "ABC class " + c }); }));
+          classSel = el("select", { class: "select", id: "bt-class", "data-test": "bt-class" }, classes.map(function (c) { return el("option", { value: c, text: c === "ALL" ? "All products" : "ABC class " + c }); }));
           classSel.value = shownClass;
           classSel.addEventListener("change", function () { shownClass = classSel.value; drawSummary(); });
         }
+        var pick = plist.length ? productSelect("bt-product", plist) : null;
+
+        // The band and the comparison show the API's summary rows as they are: nothing here is worked out again.
+        function drawSummary() {
+          var rows = inClass(), row = rows.filter(function (s) { return comboKey(s) === key; })[0] || {};
+          var takeaway = missing(row.fill_rate) ? "No backtest result is stored for this policy."
+            : "Across " + who() + ", " + row.policy + " with a lead time of " + weeksText(row.lead_time_weeks) + " met " + pct(row.fill_rate, 1) + " of demand from stock, with " + num(row.stockout_weeks) + " stockout weeks and " + num(row.avg_on_hand, 1) + " units on hand on average.";
+          Shelf.replace(bandBox, band(5, "Business backtest", takeaway, [
+            { label: "Fill rate", value: per(row.fill_rate), decimals: 1, unit: "%", note: who(), accent: true },
+            { label: "Stockout weeks", value: row.stockout_weeks, note: who() },
+            { label: "Average on hand", value: row.avg_on_hand, decimals: 1, unit: "units", note: who() }
+          ]));
+          Shelf.replace(compareBox, kcard("A5-01", "How each ordering policy would have done", d, "summary", rows.length ? comparison(rows, key, who()) : empty("No backtest results are stored.")));
+        }
+
+        function drawReplay() {
+          var title = "Replay one product, week by week";
+          if (!pick) return Shelf.replace(replayBox, kcard("A5-02", title, null, null, empty("The product list is not available.")));
+          if (!data) return;
+          var rows = arr(data.replay).filter(function (r) { return comboKey(r) === key; }).sort(function (a, b) { return a.week_start < b.week_start ? -1 : 1; });
+          var content = rows.length ? replayBody(rows) : empty("No weekly replay is stored for this product.");
+          Shelf.replace(replayBox, kcard("A5-02", title, data, "replay", content));
+          if (!rows.length) return;
+          var toggle = replayBox.querySelector('[data-test="as-table"]');
+          if (tableView) toggle.click();
+          toggle.addEventListener("click", function () { tableView = !tableView; });
+        }
+
+        function load() {
+          var mine = ++req;
+          data = null;
+          Shelf.replace(replayBox, loading("Loading the replay..."));
+          ShelfApi.getBacktest(pick.value).then(function (r) {
+            if (mine !== req) return;
+            if (!r.ok) return Shelf.replace(replayBox, failed(r.error, load));
+            data = r.data;
+            var have = combos(arr(data.replay));
+            if (!keys.length) { keys = have; key = keys[0]; fillPolicies(); }
+            else if (!picked && have.length && have.indexOf(key) < 0) { key = have[0]; polSel.value = key; drawSummary(); }
+            drawReplay();
+          });
+        }
+
         drawSummary();
-        out.push(card("How each ordering policy would have done", el("div", {}, [
-          el("p", { class: "note", text: "Each policy was replayed over the test weeks with the stated lead time. Fill rate is the share of demand met from stock." }),
-          classSel ? field("Show", classSel) : null, sumArea]), d, "summary"));
-        out.push(replayCard(plist));
-        return out;
+        if (pick) { pick.addEventListener("change", load); load(); } else drawReplay();
+        return [bandBox, el("div", { class: "an-bar" }, [
+          kfield("Policy and lead time", polSel), classSel ? kfield("Products in the summary", classSel) : null, pick ? kfield("Product for the replay", pick) : null
+        ]), compareBox, replayBox];
       });
     });
   }
 
-  function replayCard(plist) {
-    var box = el("div", {}), area = el("div", {}), req = 0;
-    if (!plist.length) { Shelf.replace(box, empty("The product list is not available.")); return card("Replay one product, week by week", box, null); }
-    var pick = productSelect("bt-product", plist), polSel = el("select", { id: "bt-policy" });
-    var data = null, source = null, table_view = false;
-    var toggle = el("button", { type: "button", class: "btn btn-sm", "aria-pressed": "false", text: "Show as table" });
-
-    function draw() {
-      var key = polSel.value, rows = arr(data && data.replay).filter(function (r) { return r.policy + "|" + r.lead_time_weeks === key; });
-      if (!rows.length) return Shelf.replace(area, empty("No weekly replay is stored for this product."));
-      rows = rows.slice().sort(function (a, b) { return a.week_start < b.week_start ? -1 : 1; });
-      var stock = rows.filter(function (r) { return r.unmet > 0; }).length, unmet = rows.reduce(function (a, r) { return a + (Number(r.unmet) || 0); }, 0);
-      Shelf.replace(area, el("p", { class: "plain" }, "Over these " + rows.length + " weeks: " + plural(stock, "stockout week", "stockout weeks") + " (demand above stock) and " + fmt(unmet, 0) + " units unmet."), table_view ? replayTable(rows) : replayChart(rows));
+  // One group of bullet bars per measure, all from the summary rows; the chosen policy is named "(selected)".
+  function comparison(rows, key, who) {
+    function name(s) { return s.policy + " · " + num(s.lead_time_weeks) + " wk" + (comboKey(s) === key ? " (selected)" : ""); }
+    function group(title, field, scale, unit, text, max) {
+      return el("div", {}, [el("h4", { text: title }), C.bullet({
+        unit: unit, max: max, aria: title + " by policy, " + who + ": " + rows.map(function (s) { return s.policy + " " + weeksText(s.lead_time_weeks) + " " + text(s[field]); }).join(", ") + ".",
+        rows: rows.map(function (s) { return { label: name(s), value: scale ? scale(s[field]) : s[field], text: text(s[field]) }; })
+      })]);
     }
-    function load() {
-      var mine = ++req;
-      Shelf.replace(area, loading("Loading the replay..."));
-      ShelfApi.getBacktest(pick.value).then(function (r) {
-        if (mine !== req) return;
-        if (!r.ok) return Shelf.replace(area, failed(r.error, load));
-        data = r.data;
-        var combos = [];
-        arr(data.replay).forEach(function (x) { var k = x.policy + "|" + x.lead_time_weeks; if (combos.indexOf(k) < 0) combos.push(k); });
-        Shelf.replace(polSel, combos.map(function (k) { var p = k.split("|"); return el("option", { value: k, text: p[0] + ", lead time " + p[1] + (p[1] === "1" ? " week" : " weeks") }); }));
-        polSel.disabled = !combos.length; toggle.disabled = !combos.length;
-        if (source) Shelf.replace(source, sourceText());
-        draw();
-      });
-    }
-    function sourceText() { var s = data && ((data.sources && data.sources.replay) || data.source); return s ? (IS_MOCK ? "Sample data (mock mode)" : "Source: " + s) : ""; }
-    pick.addEventListener("change", load);
-    polSel.addEventListener("change", draw);
-    toggle.addEventListener("click", function () { table_view = !table_view; toggle.setAttribute("aria-pressed", String(table_view)); toggle.textContent = table_view ? "Show as chart" : "Show as table"; draw(); });
-    box.appendChild(el("div", { class: "fgrid2" }, [field("Product", pick), field("Policy and lead time", polSel), el("div", { class: "fld viewfld" }, [el("span", { class: "label", text: "View" }), toggle])]));
-    box.appendChild(area);
-    source = el("p", { class: "note src", "data-test": "source-note" });
-    box.appendChild(source);
-    var c = el("section", { class: "panel acard", "data-test": "card", "aria-labelledby": "bt-replay-h" }, [el("h2", { id: "bt-replay-h", text: "Replay one product, week by week" }), box]);
-    load();
-    return c;
-  }
-
-  function replayChart(rows) {
-    var W = 720, H = 280, L = 52, R = 14, T = 16, B = 34, n = rows.length;
-    var maxV = rows.reduce(function (m, r) { return Math.max(m, r.on_hand_start || 0, r.order_qty || 0, r.unmet || 0, r.on_hand_end || 0); }, 0) || 1;
-    var sc = Shelf.niceTicks(maxV), x = function (i) { return L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)); }, y = lin(0, sc.top, H - B, T);
-    var bw = Math.max(4, Math.min(22, (W - L - R) / n * 0.5)), g = svg("g", {});
-    sc.ticks.forEach(function (v) {
-      g.appendChild(svg("line", { class: "grid", x1: L, x2: W - R, y1: y(v), y2: y(v) }));
-      g.appendChild(svg("text", { class: "tick", "data-test": "axis-tick", x: L - 6, y: y(v) + 4, "text-anchor": "end", text: fmt(v, 0) }));
-    });
-    rows.forEach(function (r, k) {
-      if (r.unmet > 0) g.appendChild(svg("rect", { class: "unmet", x: x(k) - bw / 2, y: y(r.unmet), width: bw, height: y(0) - y(r.unmet) }, [svg("title", { text: "Unmet demand " + fmt(r.unmet, 0) + " units in week of " + r.week_start })]));
-    });
-    g.appendChild(svg("polyline", { class: "hist", points: rows.map(function (r, k) { return x(k) + "," + y(r.on_hand_end || 0); }).join(" ") }));
-    rows.forEach(function (r, k) {
-      g.appendChild(svg("circle", { class: "dot", cx: x(k), cy: y(r.on_hand_end || 0), r: 3 }));
-      if (r.order_qty > 0) g.appendChild(svg("path", { class: "ord", d: "M" + x(k) + " " + (y(r.order_qty) - 6) + " l5 6 l-5 6 l-5 -6 z" }, [svg("title", { text: "Order " + fmt(r.order_qty, 0) + " units placed in week of " + r.week_start })]));
-    });
-    [0, Math.floor((n - 1) / 2), n - 1].filter(function (v, k, a) { return a.indexOf(v) === k; }).forEach(function (k) {
-      g.appendChild(svg("text", { class: "tick", "data-test": "axis-tick", x: x(k), y: H - 12, "text-anchor": k === 0 ? "start" : k === n - 1 ? "end" : "middle", text: shortDate(rows[k].week_start) }));
-    });
-    return el("figure", { class: "chartbox" }, [
-      svg("svg", { class: "chart", "data-test": "chart", "data-chart": "replay", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Weekly stock replay: on-hand stock at week end, orders placed and unmet demand. Use Show as table for the numbers." }, [g]),
-      el("figcaption", { class: "legend" }, [el("span", {}, [el("i", { class: "sw-line-i" }), "on hand at week end"]), el("span", {}, [el("i", { class: "sw-diamond" }), "order placed (units)"]), el("span", {}, [el("i", { class: "sw-box unmet-sw" }), "unmet demand (units)"])])
+    var best = rows.reduce(function (m, s) { return !missing(s.fill_rate) && (!m || s.fill_rate > m.fill_rate) ? s : m; }, null);
+    var chart = el("div", { class: "an-compare", "data-test": "compare" }, [
+      group("Fill rate (higher is better)", "fill_rate", per, "%", function (v) { return pct(v, 1); }, 100),
+      group("Stockout weeks (lower is better)", "stockout_weeks", null, "weeks", function (v) { return num(v); }),
+      group("Average on hand (units held)", "avg_on_hand", null, "units", function (v) { return num(v, 1); })
     ]);
+    return [
+      best ? headline("The highest fill rate for " + who + " is " + pct(best.fill_rate, 1) + ", from " + best.policy + " with a lead time of " + weeksText(best.lead_time_weeks) + ".") : null,
+      hint("Each policy was replayed over the test weeks with the stated lead time. Fill rate is the share of demand met from stock."),
+      C.asTable(chart, rows, [
+        { key: "policy", label: "Policy", type: "name" },
+        { key: "lead_time_weeks", label: "Lead time (weeks)", type: "num" },
+        { key: "fill_rate", label: "Fill rate", type: "num", format: function (v) { return pct(v, 1); } },
+        { key: "stockout_weeks", label: "Stockout weeks", type: "num" },
+        { key: "avg_on_hand", label: "Average on hand", type: "num", decimals: 1 },
+        { key: "unmet_units", label: "Unmet units", type: "num" }
+      ], { noun: "policies" })
+    ];
   }
 
-  function replayTable(rows) {
-    return table(["Week", "On hand at start", "Order placed", "Arrived", "Demand", "Sold", "Unmet", "On hand at end"], rows.map(function (r) {
-      return { cells: [shortDate(r.week_start), { t: num(r.on_hand_start, 1), n: 1 }, { t: num(r.order_qty), n: 1 }, { t: num(r.arrived_qty, 1), n: 1 }, { t: num(r.demand), n: 1 }, { t: num(r.sold, 1), n: 1 }, { t: num(r.unmet, 1), n: 1 }, { t: num(r.on_hand_end, 1), n: 1 }] };
-    }));
+  function replayBody(rows) {
+    // Counted from this product's weekly rows: the API's summary covers all products, not one.
+    var short = rows.filter(function (r) { return r.unmet > 0; }).length, unmet = rows.reduce(function (a, r) { return a + (Number(r.unmet) || 0); }, 0);
+    var say = "Over these " + rows.length + " weeks: " + plural(short, "stockout week", "stockout weeks") + " (demand above stock) and " + fmt(unmet, 0) + " units unmet, counted from this product's weekly rows.";
+    var picture = el("div", {}, [
+      C.replay({
+        aria: "Weekly stock replay in units: on-hand stock at week end, orders placed and unmet demand. " + say + " Show as table lists every week.",
+        rows: rows.map(function (r) { return { label: shortDate(r.week_start, true), onHand: r.on_hand_end, order: r.order_qty, arrived: r.arrived_qty, unmet: r.unmet }; })
+      }),
+      swatches([["line", "on hand at week end (units)"], ["order", "order placed"], ["unmet", "unmet demand"], ["tick", "order arrived"]]),
+      el("h4", { class: "an-cal-h", text: "Stockout calendar" }),
+      el("div", { "data-test": "calendar" }, C.calendar({
+        onText: "unmet demand", aria: "One square for each of " + rows.length + " weeks; " + short + " had unmet demand.",
+        rows: rows.map(function (r) { return { label: shortDate(r.week_start), on: r.unmet > 0 }; })
+      })),
+      hint("One square per week, oldest first. A cross marks a week with unmet demand.")
+    ]);
+    function column(key, label, d) { return { key: key, label: label, type: "num", decimals: d }; }
+    return [headline(say), C.asTable(picture, rows, [
+      { key: "week_start", label: "Week", type: "name", format: shortDate, render: function (v) { return shortDate(v); } },
+      column("on_hand_start", "On hand at start", 1), column("order_qty", "Order placed"), column("arrived_qty", "Arrived", 1), column("demand", "Demand"),
+      column("sold", "Sold", 1), column("unmet", "Unmet", 1), column("on_hand_end", "On hand at end", 1)
+    ], { noun: "weeks" })];
   }
 
   /* ---------- 6. explain a forecast ---------- */
+
+  var SUM_TOLERANCE = 0.5;   // units: contributions should add up to model output minus base value
 
   function explain(body) {
     loadInto(body, "Loading the product list...", function () {
       return products().then(function (r) {
         var plist = need(r);
         if (!plist.length) return empty("No products are available.");
-        var pick = productSelect("ex-product", plist), weekSel = el("select", { id: "ex-week", "data-test": "ex-week" }), area = el("div", {}), req = 0, weekReq = 0;
+        var pick = productSelect("ex-product", plist), weekSel = el("select", { class: "select", id: "ex-week", "data-test": "ex-week" });
+        var bandBox = el("div", {}), area = el("div", { class: "stack" }), req = 0, weekReq = 0;
 
         function load() {
           var mine = ++req;
           Shelf.replace(area, loading("Working out the explanation..."));
           ShelfApi.getExplain(pick.value, weekSel.value || undefined).then(function (res) {
             if (mine !== req) return;
+            Shelf.replace(bandBox, explainBand(res.ok ? res.data : null));
             if (!res.ok) return Shelf.replace(area, failed(res.error, load));
             Shelf.replace(area, explainCards(res.data));
           });
@@ -800,10 +797,20 @@
         }
         pick.addEventListener("change", loadWeeks);
         weekSel.addEventListener("change", load);
+        Shelf.replace(bandBox, explainBand(null));
         loadWeeks();
-        return [el("div", { class: "panel" }, el("div", { class: "fgrid2" }, [field("Product", pick), field("Target week", weekSel, "Weeks the model has a prediction for.")])), area];
+        return [bandBox, el("div", { class: "an-bar" }, [kfield("Product", pick), kfield("Target week", weekSel, "Weeks the model has a prediction for.")]), area];
       });
     });
+  }
+
+  function explainBand(d) {
+    var x = d || {}, iv = x.interval || {}, has = !missing(x.base_value) && !missing(x.model_output), range = !missing(iv.p10) && !missing(iv.p90);
+    return band(6, "Explain a forecast", has ? "For the week of " + shortDate(x.target_week) + " the model starts from a base value of " + fmt(x.base_value, 1) + " units and ends at " + fmt(x.model_output, 1) + " units." : "Pick a product and a week to see how the forecast was built.", [
+      { label: "Base value", value: x.base_value, decimals: 1, unit: "units", still: true },
+      { label: "Model output", value: x.model_output, decimals: 1, unit: "units", accent: true, still: true },
+      { label: "Interval (p10 to p90)", value: range ? fmt(iv.p10, 0) + "–" + fmt(iv.p90, 0) : null, unit: range ? "units" : null, note: d && !range ? "none stored for this week" : null }
+    ]);
   }
 
   // 1050 -> "1,050"; 12.5 -> "12.50". Whole numbers never get decimals.
@@ -812,113 +819,104 @@
   var CALENDAR_FACTS = ["uk_bank_holiday_count", "trading_days_expected", "is_christmas_week"];
 
   function explainCards(d) {
-    var out = [], feats = arr(d.features), names = feats.map(function (f) { return f.name; });
-    var hist = arr(d.history_used);
-    out.push(card("The 12 weeks of history the model saw", historyChart(hist), d, null));
-    out.push(card("How the forecast was built", feats.length && !missing(d.base_value) && !missing(d.model_output) ? el("div", {}, [
-      el("p", { class: "plain" }, "Model " + txt(d.model_name) + " starts from a base value of " + fmt(d.base_value, 1) + " units and ends at " + fmt(d.model_output, 1) + " units for the week of " + shortDate(d.target_week) + "."),
-      waterfall(d), d.caption ? el("p", { class: "note", text: d.caption }) : null,
-      el("h3", { class: "sub", text: "Every feature the served model uses (" + feats.length + ")" }),
-      table(["Feature", { t: "Group", l: 1 }, "Value", "Contribution (units)"], feats.slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); }).map(function (f) {
-        return { cells: [{ node: LB.featureNode(f.name), l: 1 }, { node: groupTag(f.group), l: 1 }, { t: plainValue(f.value), n: 1 }, { t: signed(f.contribution, 2), n: 1 }] };
-      }), "ex", "explain-features")
-    ]) : empty("No feature contributions are available for this product and week."), d, null));
-
-    var cal = d.calendar, py = arr(d.prior_year), iv = d.interval || {};
+    var feats = arr(d.features), names = feats.map(function (f) { return f.name; }), hist = arr(d.history_used);
+    var cal = d.calendar || {}, py = arr(d.prior_year), iv = d.interval || {};
     var unused = CALENDAR_FACTS.filter(function (c) { return names.indexOf(c) < 0; });
-    out.push(card("Calendar and prior-year context", el("div", {}, [el("div", { class: "two" }, [
-      el("div", {}, [el("h3", { text: "Calendar, week of " + shortDate(cal && cal.week_start) }), cal && (!missing(cal.uk_bank_holiday_count) || !missing(cal.trading_days_expected))
-        ? kvList([["UK bank holidays", missing(cal.uk_bank_holiday_count) ? null : cal.uk_bank_holiday_count], ["Trading days expected", missing(cal.trading_days_expected) ? null : cal.trading_days_expected], ["Christmas week", missing(cal.is_christmas_week) ? null : (cal.is_christmas_week ? "yes" : "no")]])
-        : empty("No calendar data is stored for this week.")]),
-      el("div", {}, [el("h3", { text: "Same time last year" }), py.length ? table(["Week", "Units", "Orders"], py.map(function (p) { return { cells: [shortDate(p.week_start), { t: num(p.units), n: 1 }, { t: num(p.orders), n: 1 }] }; })) : empty("No prior-year weeks are stored for this target week.")])
-    ]),
-      feats.length && unused.length ? el("p", { class: "note", text: "Calendar facts are shown for context only: the served model does not take " + unused.map(function (c) { return LB.feature(c) || c; }).join(", ") + " as " + (unused.length === 1 ? "a feature" : "features") + "." }) : null]), d, null));
+    var built = feats.length && !missing(d.base_value) && !missing(d.model_output);
+    var noBuild = "No feature contributions are available for this product and week.";
+    var calFacts = [["UK bank holidays", cal.uk_bank_holiday_count], ["Trading days expected", cal.trading_days_expected], ["Christmas week", missing(cal.is_christmas_week) ? null : (cal.is_christmas_week ? "yes" : "no")]].filter(function (f) { return !missing(f[1]); });
+    return [
+      kcard("A6-01", "The 12 weeks of history the model saw", d, null, hist.length ? historyChart(hist) : empty("No history is available.")),
+      kcard("A6-02", "How the forecast was built", d, null, built ? [
+        headline("Model " + txt(d.model_name) + " starts from a base value of " + fmt(d.base_value, 1) + " units and ends at " + fmt(d.model_output, 1) + " units for the week of " + shortDate(d.target_week) + "."),
+        sumCheck(d, feats),
+        el("div", { class: "cols c-8-4 an-imp" }, [waterfall(d, feats), U.guide({
+          shows: "How the forecast moves from the base value to the model output, one step per feature.",
+          read: "Solid bars raise the forecast, hatched bars lower it. The yellow bar is the output.",
+          watch: "A contribution is the model's own accounting for this one week, not proof of cause.",
+          spec: [
+            ["Source", "GET /api/explain: base value, contributions and output as sent."],
+            ["Steps", "The eight largest contributions by size; the rest are added into one step."],
+            ["Check", "Base value plus all contributions should equal the output, within " + SUM_TOLERANCE + " units."]
+          ]
+        })])
+      ] : empty(noBuild)),
+      kcard("A6-03", "Every feature the served model uses" + (feats.length ? " (" + feats.length + ")" : ""), d, null, feats.length ? featureLedger(feats) : empty(noBuild)),
+      kcard("A6-04", "Calendar and prior-year context", d, null, [
+        el("div", { class: "cols c-6-6" }, [
+          calFacts.length ? sheet("Calendar, week of " + shortDate(cal.week_start), null, calFacts, "calendar-docket") : empty("No calendar data is stored for this week."),
+          py.length ? sheet("Same time last year", null, py.map(function (p) { return [shortDate(p.week_start), num(p.units) + " units, " + num(p.orders) + " orders"]; }), "prior-docket") : empty("No prior-year weeks are stored for this target week.")
+        ]),
+        feats.length && unused.length ? hint("Calendar facts are shown for context only: the served model does not take " + unused.map(function (c) { return LB.feature(c) || c; }).join(", ") + " as " + (unused.length === 1 ? "a feature" : "features") + ".") : null
+      ]),
+      kcard("A6-05", "Forecast interval (p10 to p90)", d, null, !missing(iv.p10) && !missing(iv.p90) ? intervalBar(iv, d.model_output) : empty("No interval is stored for this week."))
+    ];
+  }
 
-    out.push(card("Forecast interval (p10 to p90)", !missing(iv.p10) && !missing(iv.p90) ? intervalBar(iv, d.model_output) : empty("No interval is stored for this week."), d, null));
-    return out;
+  // The API's numbers are only compared, never changed. Silent on the page unless they do not add up.
+  function sumCheck(d, feats) {
+    var sum = feats.reduce(function (a, f) { return a + Number(f.contribution); }, 0), want = d.model_output - d.base_value, ok = Math.abs(sum - want) <= SUM_TOLERANCE;
+    console[ok ? "info" : "warn"]("Explain check " + (ok ? "passed" : "FAILED") + ": contributions sum to " + sum.toFixed(4) + ", output minus base is " + want.toFixed(4) + " (tolerance " + SUM_TOLERANCE + ").");
+    return ok ? null : el("div", { "data-test": "sum-warning" }, U.callout({ kind: "caution", text: "The contributions do not add up to the forecast: they sum to " + fmt(sum, 2) + " units, but output minus base value is " + fmt(want, 2) + " units. The values are shown as the API sent them." }));
   }
 
   function historyChart(hist) {
-    if (!hist.length) return empty("No history is available.");
-    var W = 720, H = 200, L = 48, R = 10, T = 12, B = 34, n = hist.length;
-    var maxV = hist.reduce(function (m, h) { return Math.max(m, h.units || 0); }, 0) || 1;
-    var sc = Shelf.niceTicks(maxV), y = lin(0, sc.top, H - B, T), slot = (W - L - R) / n, bw = slot * 0.6, g = svg("g", {});
-    var closed = hist.filter(function (h) { return h.units === null || h.units === undefined; }).length;
-    sc.ticks.forEach(function (v) { g.appendChild(svg("line", { class: "grid", x1: L, x2: W - R, y1: y(v), y2: y(v) })); g.appendChild(svg("text", { class: "tick", x: L - 6, y: y(v) + 4, "text-anchor": "end", text: fmt(v, 0) })); });
-    hist.forEach(function (h, k) {
-      var cx = L + slot * k + slot / 2;
-      if (h.units === null || h.units === undefined) {
-        g.appendChild(svg("rect", { class: "closedbar", x: cx - bw / 2, y: y(sc.top), width: bw, height: y(0) - y(sc.top) }, [svg("title", { text: shortDate(h.week_start) + ": closed, no sales recorded" })]));
-        g.appendChild(svg("text", { class: "tick", x: cx, y: y(0) - 8, "text-anchor": "middle", text: "closed" }));
-      } else g.appendChild(svg("rect", { class: "hbar", x: cx - bw / 2, y: y(h.units), width: bw, height: y(0) - y(h.units) }, [svg("title", { text: shortDate(h.week_start) + ": " + fmt(h.units, 0) + " units" })]));
-      if (k % 3 === 0 || k === n - 1) g.appendChild(svg("text", { class: "tick", x: cx, y: H - 12, "text-anchor": "middle", text: shortDate(h.week_start, true) }));
+    var closed = hist.filter(function (h) { return missing(h.units); }).length;
+    var chart = C.columns({
+      unit: "units", decimals: 0, noneText: "closed",
+      aria: "Units sold in each of the " + hist.length + " weeks before the target week." + (closed ? " Dashed columns are weeks with no sales recorded." : ""),
+      rows: hist.map(function (h) { return { label: shortDate(h.week_start, true), value: missing(h.units) ? null : h.units }; })
     });
-    return el("figure", { class: "chartbox" }, [
-      svg("svg", { class: "chart", "data-test": "chart", "data-chart": "history", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Units sold in each of the 12 weeks before the target week." + (closed ? " Dashed columns marked closed are weeks with no sales." : "") }, [g]),
-      el("figcaption", { class: "legend", text: "Units sold per week, oldest on the left." + (closed ? " Dashed columns marked \"closed\" are weeks the shop was shut, with no sales recorded." : "") })
-    ]);
-  }
-
-  // Word-wrap to at most two lines of about `max` characters; the second line is cut with "..." only if it still does not fit.
-  function wrapLabel(text, max) {
-    var words = String(text).split(" "), lines = [""];
-    words.forEach(function (w) {
-      var cur = lines[lines.length - 1];
-      if (cur && (cur + " " + w).length > max && lines.length < 2) lines.push(w);
-      else lines[lines.length - 1] = cur ? cur + " " + w : w;
-    });
-    if (lines[1] && lines[1].length > max + 6) lines[1] = lines[1].slice(0, max + 3) + "...";
-    return lines;
+    return [C.asTable(chart, hist, [
+      { key: "week_start", label: "Week", type: "name", render: function (v) { return shortDate(v); } },
+      { key: "units", label: "Units sold", type: "num", format: function (v) { return missing(v) ? "closed" : num(v); } }
+    ], { noun: "weeks" }),
+    hint("Units sold per week, oldest on the left." + (closed ? " Dashed columns are weeks the shop was shut, with no sales recorded." : ""))];
   }
 
   // Base value, then the biggest signed contributions, then the rest lumped together, then the model output.
-  function waterfall(d) {
-    var feats = arr(d.features).filter(function (f) { return !missing(f.contribution); }).slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); });
-    var TOP = 8, shown = feats.slice(0, TOP), rest = feats.slice(TOP), steps = [];
-    shown.forEach(function (f) { steps.push({ label: LB.feature(f.name) || f.name, internal: f.name, c: f.contribution, group: f.group }); });
-    if (rest.length) steps.push({ label: plural(rest.length, "other feature", "other features"), c: rest.reduce(function (a, f) { return a + f.contribution; }, 0) });
-    var cum = d.base_value, bars = [{ label: "Base value", from: 0, to: d.base_value, kind: "base", text: fmt(d.base_value, 1) }];
-    steps.forEach(function (s) { var from = cum; cum += s.c; bars.push({ label: s.label, from: from, to: cum, kind: s.c >= 0 ? "up" : "down", text: signed(s.c, 1), sub: s.group, internal: s.internal }); });
-    bars.push({ label: "Model output", from: 0, to: d.model_output, kind: "out", text: fmt(d.model_output, 1) });
-    // The axis does not start at zero: the steps are small next to the base value, so the scale is cut to the range they cover.
-    var lo = Infinity, hi = -Infinity;
-    bars.forEach(function (b, i) { if (i > 0 && i < bars.length - 1) { lo = Math.min(lo, b.from, b.to); hi = Math.max(hi, b.from, b.to); } });
-    lo = Math.min(lo, d.base_value, d.model_output); hi = Math.max(hi, d.base_value, d.model_output);
-    var padW = (hi - lo) * 0.08 || 1; lo -= padW; hi += padW;
-    bars[0].from = lo; bars[bars.length - 1].from = lo;
-    // Labels wrap to at most two lines; the gutter is sized from the longest wrapped line (about 7.6 px per character at 14 px).
-    var WRAP = 30, CH = 7.6;
-    bars.forEach(function (b) { b.lines = wrapLabel(b.label, WRAP); });
-    var longest = bars.reduce(function (m, b) { return b.lines.reduce(function (mm, l) { return Math.max(mm, l.length); }, m); }, 0);
-    var W = 720, L = Math.ceil(longest * CH) + 20, R = 80, rowH = 38, T = 8, H = T + bars.length * rowH + 28, x = lin(lo, hi, L, W - R);
-    var g = svg("g", {}, [svg("defs", {}, [svg("pattern", { id: "wf-hatch", width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" },
-      [svg("line", { class: "wf-hatch", x1: 0, y1: 0, x2: 0, y2: 6 })])])]);
-    bars.forEach(function (b, i) {
-      var cy = T + i * rowH, x1 = x(Math.min(b.from, b.to)), x2 = x(Math.max(b.from, b.to));
-      var lab = svg("text", { class: "tick lab", "data-test": "chart-label", x: L - 8, y: cy + (b.lines.length > 1 ? 15 : 21), "text-anchor": "end" }, [svg("title", { text: b.label + (b.internal ? " [" + b.internal + "]" : "") + (b.sub ? " (" + b.sub + ")" : "") })]);
-      b.lines.forEach(function (ln, k) { lab.appendChild(svg("tspan", { x: L - 8, dy: k ? 15 : 0, text: ln })); });
-      g.appendChild(lab);
-      g.appendChild(svg("rect", { class: "wf-" + b.kind, "data-test": "wf-bar", "data-kind": b.kind, fill: b.kind === "down" ? "url(#wf-hatch)" : null, x: x1, y: cy + 5, width: Math.max(2, x2 - x1), height: 20 }));
-      g.appendChild(svg("text", { class: "tick val", x: x2 + 6, y: cy + 21, text: b.text }));
-      if (i > 0 && i < bars.length - 1) g.appendChild(svg("line", { class: "wf-link", x1: x(b.from), x2: x(b.from), y1: cy - 1, y2: cy + 5 }));
-    });
-    g.appendChild(svg("text", { class: "tick", x: x(lo), y: H - 6, "text-anchor": "start", text: fmt(lo, 0) + " units" }));
-    g.appendChild(svg("text", { class: "tick", x: x(hi), y: H - 6, "text-anchor": "end", text: fmt(hi, 0) + " units" }));
-    return el("figure", { class: "chartbox" }, [
-      svg("svg", { class: "chart tall", "data-test": "chart", "data-chart": "waterfall", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Waterfall from the base value to the model output, one bar per feature. The table below lists every feature." }, [g]),
-      el("figcaption", { class: "legend" }, [el("span", {}, [el("i", { class: "sw-box wf-up-sw" }), "raises the forecast (+)"]), el("span", {}, [el("i", { class: "sw-box wf-down-sw" }), "lowers the forecast (-)"]), el("span", { text: "The axis starts at " + fmt(lo, 0) + " units, not zero. The eight biggest features are shown; the rest are added together." })])
+  function waterfall(d, feats) {
+    var sorted = bySize(feats.filter(function (f) { return !missing(f.contribution); }));
+    var TOP = 8, rest = sorted.slice(TOP);
+    var steps = sorted.slice(0, TOP).map(function (f) { return { label: LB.feature(f.name) || f.name, title: f.name, value: f.contribution }; });
+    if (rest.length) steps.push({ label: plural(rest.length, "other feature", "other features"), value: rest.reduce(function (a, f) { return a + f.contribution; }, 0) });
+    return el("div", { "data-test": "waterfall" }, [
+      C.waterfall({ base: d.base_value, output: d.model_output, steps: steps, lane: 260, unit: "units", aria: "Waterfall from the base value to the model output, one bar per feature. The table below lists every feature." }),
+      swatches([["up", "raises the forecast (+)"], ["down", "lowers the forecast (−)"], ["out", "model output"]]),
+      hint("The eight biggest features are shown; the rest are added together."),
+      d.caption ? hint(d.caption) : null
     ]);
   }
 
+  function bySize(list) { return list.slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); }); }
+
+  function featureLedger(feats) {
+    var top = feats.reduce(function (m, f) { return Math.max(m, Math.abs(f.contribution) || 0); }, 0) || 1;
+    return el("div", { class: "an-features", "data-test": "explain-features" }, U.ledger({
+      rows: bySize(feats), rowKey: "name", countLabel: "features", caption: "Features of the served model, largest contribution first.",
+      columns: [
+        { key: "name", label: "Feature", type: "name", render: function (v) { return LB.featureNode(v); } },
+        { key: "group", label: "Group", type: "class" },
+        { key: "value", label: "Value", type: "num", format: plainValue },
+        { key: "contribution", label: "Contribution (units)", type: "num", render: function (v) {
+          var w = missing(v) ? 0 : Math.abs(v) / top * 50;
+          return el("span", { class: "an-mini" }, [el("i", { "aria-hidden": "true" }, el("b", { class: v < 0 ? "down" : "up", style: "--w:" + w.toFixed(1) + "%" })), el("span", { text: signed(v, 2) })]);
+        } }
+      ]
+    }));
+  }
+
   function intervalBar(iv, output) {
-    var p10 = Number(iv.p10), p90 = Number(iv.p90), mark = Number(output), hi = Shelf.roundMax(Math.max(p90, isFinite(mark) ? mark : 0));
-    return el("div", {}, [
-      el("p", { class: "plain", text: "The model expects between " + fmt(p10, 0) + " and " + fmt(p90, 0) + " units, with " + (missing(output) ? "" : fmt(output, 0) + " as its central value.") }),
-      el("div", { class: "ivbar", "aria-hidden": "true" }, [el("span", { class: "iv-range", style: "left:" + (p10 / hi * 100).toFixed(2) + "%;width:" + ((p90 - p10) / hi * 100).toFixed(2) + "%" }),
-        missing(output) ? null : el("span", { class: "iv-mark", style: "left:" + Math.max(0, Math.min(100, mark / hi * 100)).toFixed(2) + "%" })]),
-      el("div", { class: "iv-ends", "data-test": "interval-ends", "aria-hidden": "true" }, [el("span", { text: "0" }), el("span", { text: fmt(hi, 0) + " units" })]),
-      el("p", { class: "note", text: "p10: " + fmt(p10, 1) + "  |  p90: " + fmt(p90, 1) + ". About 8 in 10 real weeks should land inside this range." })
-    ]);
+    var p10 = Number(iv.p10), p90 = Number(iv.p90), has = !missing(output), mark = Number(output), hi = Shelf.roundMax(Math.max(p90, has ? mark : 0));
+    function at(v) { return Math.max(0, Math.min(100, v / hi * 100)).toFixed(2) + "%"; }
+    var say = "The model expects between " + fmt(p10, 0) + " and " + fmt(p90, 0) + " units" + (has ? ", with " + fmt(output, 0) + " as its central value." : ".");
+    return [headline(say),
+      el("div", { class: "an-iv", role: "img", "aria-label": say + " The scale runs from 0 to " + fmt(hi, 0) + " units.", "data-test": "interval" }, [
+        el("span", { class: "range", style: "left:" + at(p10) + ";width:" + ((p90 - p10) / hi * 100).toFixed(2) + "%" }),
+        has ? el("span", { class: "pin", "data-test": "interval-pin", style: "left:" + at(mark) }) : null
+      ]),
+      el("div", { class: "scale-note", "data-test": "interval-ends", "aria-hidden": "true" }, [el("span", { text: "0" }), el("span", { text: fmt(hi, 0) + " units" })]),
+      hint("p10: " + fmt(p10, 1) + " · p90: " + fmt(p90, 1) + ". About 8 in 10 real weeks should land inside this range.")];
   }
 
   /* ---------- 7. how to get an output ---------- */
@@ -927,55 +925,71 @@
     try { var v = JSON.parse(window.sessionStorage.getItem(LAST_KEY) || "null"); return v && v.result ? v : null; } catch (e) { return null; }
   }
 
+  var RISK_WORDS = { HIGH: "High risk", MEDIUM: "Medium risk", LOW: "Low risk" };
+  var ACTION_WORDS = { ORDER_NOW: "order now", ORDER_SOON: "order soon", REVIEW_STOP: "review to stop", HOLD: "hold" };
+
   function steps(body) {
-    var last = readLast();
+    var last = readLast(), TITLE = "How one forecast is made";
     if (!last) {
-      Shelf.replace(body, card("How one forecast is made", el("div", {}, [
-        empty("No prediction has been made in this browser tab yet."),
-        el("p", {}, el("a", { class: "btn btn-primary", "data-test": "predict-link", href: "predict.html", text: "Make a prediction" }))
-      ]), null));
+      Shelf.replace(body, [
+        band(7, "How to get an output", "Make a prediction first: this section then follows it through the four steps.", []),
+        kcard("A7-01", TITLE, null, null, [
+          empty("No prediction has been made in this browser tab yet."),
+          el("p", {}, U.button({ kind: "primary", text: "Make a prediction", href: "predict.html", test: "predict-link" }))
+        ])
+      ]);
       markContent(body);
       return;
     }
     var r = last.result, q = last.request || {};
-    var featBox = el("div", {}, el("p", { class: "note", text: "Loading the features..." }));
+    var lead = missing(q.lead_time_weeks) ? null : weeksText(q.lead_time_weeks), service = missing(q.service_level) ? null : pct(q.service_level, 0);
+    var units = missing(r.forecast_weekly) ? null : fmt(r.forecast_weekly, 0) + " units";
+    var featBox = el("div", {}, hint("Loading the features..."));
     var modelBox = el("div", {});
     function drawModel(ex) {
-      Shelf.replace(modelBox, kvList([["Model", ex && ex.model_name], ["Forecast for the week of", shortDate(r.week_start)], ["Forecast", missing(r.forecast_weekly) ? null : fmt(r.forecast_weekly, 0) + " units"],
-        ["Range (p10 to p90)", missing(r.forecast_p10) || missing(r.forecast_p90) ? null : fmt(r.forecast_p10, 0) + " to " + fmt(r.forecast_p90, 0) + " units"]]) || el("p", { class: "note", text: "n/a" }));
+      Shelf.replace(modelBox, kvList([["Model", ex && ex.model_name], ["Forecast for the week of", shortDate(r.week_start)], ["Forecast", units],
+        ["Range (p10 to p90)", missing(r.forecast_p10) || missing(r.forecast_p90) ? null : fmt(r.forecast_p10, 0) + " to " + fmt(r.forecast_p90, 0) + " units"]]) || hint("n/a"));
     }
     drawModel(null);
     mark(body, "loaded");
-    var cards = [
-      stepBox(1, "Choose the product", kvList([["Product", r.product_id], ["Name", last.description], ["Lead time", missing(q.lead_time_weeks) ? null : q.lead_time_weeks + (q.lead_time_weeks === 1 ? " week" : " weeks")],
-        ["Service level", missing(q.service_level) ? null : pct(q.service_level, 0)], ["Stock entered", q.on_hand === null || q.on_hand === undefined ? "not entered" : fmt(q.on_hand, 0)]])),
-      stepBox(2, "Build the features", featBox),
-      stepBox(3, "Run the model", modelBox),
-      stepBox(4, "Apply the risk rule", el("div", {}, [
+    var verdict = [RISK_WORDS[r.risk_level] || r.risk_level, ACTION_WORDS[r.action] || r.action].filter(Boolean).join(", ");
+    var stations = [
+      { title: "Choose the product", value: txt(r.product_id) },
+      { title: "Build the features", value: "for " + shortDate(r.week_start) },
+      { title: "Run the model", value: units || "n/a" },
+      { title: "Apply the risk rule", value: verdict || "n/a" }
+    ];
+    var contents = [
+      kvList([["Product", r.product_id], ["Name", last.description], ["Lead time", lead], ["Service level", service], ["Stock entered", missing(q.on_hand) ? "not entered" : fmt(q.on_hand, 0)]]),
+      featBox,
+      modelBox,
+      [
         kvList([["Stock on hand", missing(r.on_hand) ? null : fmt(r.on_hand, 0) + (r.on_hand_source ? " (" + r.on_hand_source + ")" : "")], ["Reorder point", missing(r.reorder_point) ? null : fmt(r.reorder_point, 0)],
           ["Days of cover", missing(r.days_of_cover) ? null : (r.days_of_cover >= 999 ? "no demand expected" : fmt(r.days_of_cover, 1))], ["Stockout chance", missing(r.stockout_probability) ? null : pct(r.stockout_probability, 0)],
           ["Suggested order", missing(r.recommended_order_qty) ? null : fmt(r.recommended_order_qty, 0) + " units"]]),
         r.risk_level ? el("p", { class: "an-verdict" }, [U.risk(r.risk_level), r.action ? U.stamp(r.action, { small: true }) : null]) : null,
-        el("p", { class: "note", text: "Rule: risk is HIGH when stock is below the forecast demand over the lead time, and MEDIUM when it is below the reorder point." })
-      ]))
+        hint("Rule: risk is HIGH when stock is below the forecast demand over the lead time, and MEDIUM when it is below the reorder point.")
+      ]
     ];
-    Shelf.replace(body, card("How one forecast is made", el("div", {}, [
-      el("p", { class: "note", text: "These are the real values from the last prediction made in this tab" + (last.savedAt ? " (" + last.savedAt.replace("T", " ").slice(0, 19) + " UTC)" : "") + "." }),
-      el("ol", { class: "steps" }, cards)
-    ]), null));
+    Shelf.replace(body, [
+      band(7, "How to get an output", "The last prediction in this tab: product " + txt(r.product_id) + ", " + (units ? "a forecast of " + units : "no forecast value") + " for the week of " + shortDate(r.week_start) + ".", []),
+      kcard("A7-01", TITLE, { source: "the last prediction in this browser tab" }, null, [
+        hint("These are the real values from the last prediction made in this tab" + (last.savedAt ? " (" + last.savedAt.replace("T", " ").slice(0, 19) + " UTC)" : "") + "."),
+        P.conveyor(stations)
+      ]),
+      kcard("A7-02", "The four steps in detail", { source: "the last prediction in this tab and GET /api/explain" }, null,
+        el("ol", { class: "an-steps" }, contents.map(function (c, i) {
+          return el("li", { "data-test": "step-box" }, [el("span", { class: "micro", text: "Step " + (i + 1) }), el("h4", { text: stations[i].title }), c]);
+        })))
+    ]);
     ShelfApi.getExplain(r.product_id, r.week_start).then(function (res) {
-      if (!res.ok) { Shelf.replace(featBox, el("p", { class: "note", text: "The feature details could not be loaded: " + (res.error || "unknown error") })); return; }
-      var d = res.data, f = arr(d.features), top = f.slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); }).slice(0, 3);
+      if (!res.ok) { Shelf.replace(featBox, hint("The feature details could not be loaded: " + (res.error || "unknown error"))); return; }
+      var d = res.data, f = arr(d.features), top = bySize(f).slice(0, 3);
       var groups = []; f.forEach(function (x) { if (x.group && groups.indexOf(x.group) < 0) groups.push(x.group); });
       Shelf.replace(featBox, [kvList([["Features built", f.length || null], ["Feature groups", groups.map(groupText).join(", ")], ["History used", arr(d.history_used).length ? arr(d.history_used).length + " weeks" : null]]),
-        top.length ? el("p", { class: "note", text: "Biggest pushes: " + top.map(function (t) { return t.name + " " + signed(t.contribution, 1); }).join(", ") }) : null,
-        sourceNote(d, null)]);
+        top.length ? hint("Biggest pushes: " + top.map(function (t) { return t.name + " " + signed(t.contribution, 1); }).join(", ")) : null]);
       drawModel(d);
     });
-  }
-
-  function stepBox(n, title, content) {
-    return el("li", { class: "step-box", "data-test": "step-box" }, [el("span", { class: "step-no num", text: String(n) }), el("h3", { text: title }), content]);
   }
 
   /* ---------- 8. system log ---------- */
@@ -984,11 +998,42 @@
   function stopLogTimer() { if (logTimer) { clearInterval(logTimer); logTimer = null; } }
   window.addEventListener("pagehide", stopLogTimer);
 
+  function median(list) {
+    var s = list.slice().sort(function (a, b) { return a - b; }), mid = Math.floor(s.length / 2);
+    return !s.length ? null : s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  }
+
+  // The band's numbers cover only the rows returned: the API sends no totals. null rows: the log could not be loaded.
+  function logBand(rows) {
+    var times = arr(rows).filter(function (l) { return !missing(l.duration_ms); }).map(function (l) { return Number(l.duration_ms); });
+    var errors = arr(rows).filter(function (l) { return Number(l.status) >= 400; }).length, n = arr(rows).length;
+    var last = "of the last " + plural(n, "request", "requests");
+    var say = !rows ? "The request log could not be loaded." : !n ? "No requests have been logged yet." : errors + " " + last + " ended in an error (status 400 or higher).";
+    return band(8, "System log", say, [
+      { label: "Requests in the log", value: rows ? n : null, note: "newest returned", accent: true, still: true },
+      { label: "Median duration", value: median(times), decimals: 1, unit: "ms", note: n ? last : null, still: true },
+      { label: "Error share", value: n ? errors / n * 100 : null, decimals: 1, unit: "%", note: n ? last : null, still: true }
+    ]);
+  }
+
+  function logColumns() {
+    function mono(v) { return el("span", { class: "mono", text: txt(v) }); }
+    return [
+      { key: "created_at", label: "Time", render: function (v) { return mono(missing(v) ? v : String(v).replace("T", " ")); } },
+      { key: "method", label: "Method", render: mono },
+      { key: "path", label: "Path", type: "name", render: mono },
+      { key: "status", label: "Status", render: function (v) { return U.httpChip(v); } },
+      { key: "duration_ms", label: "Duration", type: "bar", decimals: 1, unit: "ms" }
+    ];
+  }
+
   function systemLog(body) {
-    var tableBox = el("div", {}), countBox = el("div", {}), status = el("p", { class: "note", role: "status" });
-    var refresh = el("button", { type: "button", class: "btn", text: "Refresh" });
-    var auto = el("button", { type: "button", class: "btn", "data-test": "auto-refresh", "aria-pressed": "false", text: "Auto-refresh: off" });
-    var req = 0;
+    var bandBox = el("div", {}, logBand([])), tableBox = el("div", {}), countBox = el("div", {});
+    var status = el("span", { class: "hint", role: "status" }), ledger = null, req = 0;
+    var refresh = U.button({ icon: "refresh", text: "Refresh", test: "log-refresh", onClick: load });
+    var lamp = el("span", { class: "led", "data-test": "auto-led", "aria-hidden": "true", hidden: true }, el("i"));
+    var word = el("span", { text: "Auto-refresh: off" });
+    var auto = el("button", { type: "button", class: "btn an-auto", "data-test": "auto-refresh", "aria-pressed": "false" }, [lamp, word]);
 
     function load() {
       var mine = ++req;
@@ -996,34 +1041,33 @@
       mark(body, "loading");
       Promise.all([ShelfApi.getLogs(50, 0), ShelfApi.getHealth()]).then(function (res) {
         if (mine !== req) return;
-        var logs = res[0], health = res[1];
+        var logs = res[0], health = res[1], rows = logs.ok ? arr(logs.data) : null;
         status.textContent = logs.ok ? "Updated " + new Date().toLocaleTimeString("en-GB") : "";
-        mark(body, !logs.ok ? "error" : arr(logs.data).length ? "loaded" : "empty");
-        if (!logs.ok) Shelf.replace(tableBox, failed(logs.error, load));
-        else {
-          var rows = arr(logs.data);
-          Shelf.replace(tableBox, rows.length ? table(["Time", "Method", "Path", "Status", "Duration (ms)"], rows.map(function (l) {
-            return { cells: [txt(l.created_at).replace("T", " "), { t: txt(l.method), n: 1 }, { t: txt(l.path), n: 1 }, { t: txt(l.status), n: 1 }, { t: num(l.duration_ms, 1), n: 1 }] };
-          }), "logs", "log-table") : empty("No requests have been logged yet."));
-        }
-        var tables = health.ok && health.data && health.data.database && health.data.database.tables;
-        Shelf.replace(countBox, tables && Object.keys(tables).length ? table(["Table", "Rows"], Object.keys(tables).map(function (k) { return { cells: [k, { t: num(tables[k]), n: 1 }] }; }))
+        mark(body, !logs.ok ? "error" : rows.length ? "loaded" : "empty");
+        Shelf.replace(bandBox, logBand(rows));
+        if (!rows || !rows.length) { ledger = null; Shelf.replace(tableBox, rows ? empty("No requests have been logged yet.") : failed(logs.error, load)); }
+        else if (ledger) ledger.update(rows);   // the same table, so the chosen sort stays
+        else { ledger = U.ledger({ columns: logColumns(), rows: rows, rowKey: "id", countLabel: "requests", caption: "Request log, newest first." }); Shelf.replace(tableBox, el("div", { class: "an-logtable", "data-test": "log-table" }, ledger)); }
+        var tables = health.ok && health.data && health.data.database && health.data.database.tables, names = Object.keys(tables || {});
+        Shelf.replace(countBox, names.length ? U.statStrip(names.map(function (k) { return { label: k, value: tables[k], icon: "db", note: "rows", still: true }; }))
           : (health.ok ? empty("The API did not report any table counts.") : failed(health.error, load)));
       });
     }
-    refresh.addEventListener("click", load);
     auto.addEventListener("click", function () {
       var on = auto.getAttribute("aria-pressed") !== "true";
       auto.setAttribute("aria-pressed", String(on));
-      auto.textContent = "Auto-refresh: " + (on ? "on" : "off");
+      word.textContent = "Auto-refresh: " + (on ? "on" : "off");
+      lamp.hidden = !on;
+      lamp.classList.toggle("live", on);
       stopLogTimer();
       if (on) logTimer = setInterval(load, LOG_REFRESH_MS);
     });
-    Shelf.replace(body,
-      card("Request log", el("div", {}, [
-        el("p", { class: "note", text: "The request middleware writes one row to api_logs for every API call, so this table is the API's own record of what it served." }),
-        el("div", { class: "fbar" }, [refresh, auto, status]), tableBox]), { source: "MySQL tables: api_logs" }),
-      card("Rows in each table", countBox, { source: "GET /api/health (live row counts)" }));
+    Shelf.replace(body, [
+      bandBox,
+      el("div", { class: "an-bar an-logbar" }, [refresh, auto, status]),
+      kcard("A8-01", "Request log", { source: "MySQL tables: api_logs" }, null, [hint("The request middleware writes one row to api_logs for every API call, so this table is the API's own record of what it served."), tableBox]),
+      kcard("A8-02", "Rows in each table", { source: "GET /api/health (live row counts)" }, null, countBox)
+    ]);
     load();
   }
 
@@ -1085,7 +1129,7 @@
       return el("li", {}, b);
     }))]);
     var main = el("div", { class: "an-panes" }, SECTIONS.map(function (s, i) {
-      panes[s.id] = el("div", { id: "pane-" + s.id, "data-test": "pane-" + s.id, "data-id": s.id, class: i < 4 ? "apane stack" : "apane apane-v1", hidden: true });
+      panes[s.id] = el("div", { id: "pane-" + s.id, "data-test": "pane-" + s.id, "data-id": s.id, class: "apane stack", hidden: true });
       return panes[s.id];
     }));
     Shelf.replace(root, el("div", { class: "an-layout" }, [list, main]));

@@ -79,7 +79,8 @@
 .chart .ahead{stroke:var(--ink);stroke-width:2;stroke-dasharray:4 4}
 .chart .bracket{fill:none;stroke:var(--ink);stroke-width:1.5}
 .chart .tick2{stroke:var(--ink);stroke-width:2}
-.chart .annot.step{font-weight:600}
+/* The halo keeps a step's name readable where a link or grid line runs behind it. */
+.chart .annot.step{font-weight:600;paint-order:stroke;stroke:var(--pn);stroke-width:6px}
 .chart-act{margin-top:12px}
 .bullets{display:grid;gap:12px}
 .bullet{display:grid;grid-template-columns:minmax(110px,30%) minmax(0,1fr) auto;gap:4px 14px;align-items:center;font-size:14px;font-weight:600}

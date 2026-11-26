@@ -4,14 +4,13 @@ html{scroll-padding-top:calc(var(--hdr-off,var(--hdr-h)) + 16px);-webkit-text-si
 body{margin:0;min-width:0;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);color:var(--ink);font:16px/1.55 var(--f-body);background-color:var(--bg);
   background-image:radial-gradient(var(--dot) 1px,transparent 1.3px);background-size:18px 18px;
   transition:background-color var(--t-mid),color var(--t-mid)}
-h1,h2,h3,.disp{font-family:var(--f-display);font-weight:800;line-height:1.02;margin:0;letter-spacing:.005em}
+h1,h2,h3{font-family:var(--f-display);font-weight:800;line-height:1.02;margin:0;letter-spacing:.005em}
 p{margin:0 0 .6em}
 mark{background:linear-gradient(transparent 56%,var(--mark) 56%);color:inherit;padding:0 2px}
 :root[data-theme="dark"] mark{box-shadow:inset 0 -2px 0 var(--y)}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square;stroke-linejoin:miter;vertical-align:-3px}
-.ic-lg{width:28px;height:28px}
 .micro{font:600 11.5px/1.3 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--mu)}
 .mono{font-family:var(--f-mono)}
 .muted{color:var(--mu)}
@@ -85,14 +84,6 @@ main:focus{outline:none} /* only focused by the skip link */
 .route li:last-child .here{left:auto;right:0;transform:none}
 .loc{display:inline-block;white-space:nowrap;padding:2px 6px;border:1px solid var(--ln);background:var(--pn);font:700 11px/1.3 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
 
-/* The kit button, for the header only until the component kit (R3) replaces the page buttons. */
-.hdr .btn{--sh:3px;display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border:2px solid var(--ink);border-radius:var(--r);background:var(--pn);color:var(--ink);
-  font:700 14px/1.2 var(--f-body);cursor:pointer;text-decoration:none;box-shadow:var(--sh) var(--sh) 0 var(--shadow);
-  translate:var(--mx,0px) var(--my,0px);transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease),translate var(--t-mid) var(--ease),background var(--t-fast)}
-.hdr .btn:hover{background:var(--pn);transform:translate(-1px,-1px);box-shadow:calc(var(--sh) + 1px) calc(var(--sh) + 1px) 0 var(--shadow)}
-.hdr .btn:active{transform:translate(var(--sh),var(--sh));box-shadow:0 0 0 var(--shadow)}
-.hdr .btn-sm{--sh:2px;padding:5px 10px;font-size:13px;border-width:1.5px}
-
 /* Footer: packing slip */
 .foot{border-top:2px solid var(--ink);background:var(--pn);margin-top:24px}
 .foot .wrap{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:28px;padding-top:28px;padding-bottom:28px}
@@ -142,5 +133,5 @@ main:focus{outline:none} /* only focused by the skip link */
   .hdr,.skip,.index,.tape details,.foot,.toasts,.drawer,.scrim,.btn{display:none!important}
   body{background:#fff;color:#000}
   .board{grid-template-columns:1fr}
-  .card,.sec{break-inside:avoid}
+  .card{break-inside:avoid}
 }

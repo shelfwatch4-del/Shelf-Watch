@@ -258,20 +258,40 @@
     }), (axisNote(ax, o) + (gap < TIE ? " Tied: " + num(gap, d) + " apart, less than " + TIE + "." : "")).trim());
   }
 
-  // waterfall({base, steps: [{label, value, title}], output, baseLabel, outputLabel, unit, decimals, aria})
+  // Greedy word wrap to lines of about `max` characters.
+  function wrapText(str, max) {
+    return String(str).split(" ").reduce(function (lines, word) {
+      var i = lines.length - 1;
+      if (lines[i] && (lines[i] + " " + word).length > max) lines.push(word);
+      else lines[i] = lines[i] ? lines[i] + " " + word : word;
+      return lines;
+    }, [""]);
+  }
+
+  // waterfall({base, steps: [{label, value, title}], output, baseLabel, outputLabel, unit, decimals, lane, aria}). lane: the width
+  // kept for the names on a wide chart. A name too long for its room wraps, and every row grows with the longest.
   function waterfall(o) {
     var run = Number(o.base), d = dec(o, 1), bars = [{ label: o.baseLabel || "Base value", to: run, kind: "base" }], all = [run, Number(o.output)];
     o.steps.forEach(function (s) { var from = run; run += Number(s.value); all.push(run); bars.push({ label: s.label, title: s.title, from: from, to: run, v: s.value, kind: s.value < 0 ? "down" : "up" }); });
     bars.push({ label: o.outputLabel || "Model output", to: Number(o.output), kind: "out" });
     var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), ax = span(lo - (hi - lo) * 0.08, hi), CLS = { base: "solid", out: "best", up: "mark", down: "hatched" };
+    var wide = o.lane || 230;
+    function layout(w) {
+      var narrow = w < NARROW, chars = Math.floor((narrow ? w : wide - 10) / 7);
+      var names = bars.map(function (b) { return wrapText(b.label, chars); }), most = Math.max.apply(null, names.map(function (n) { return n.length; }));
+      return { narrow: narrow, names: names, most: most, rh: narrow ? 32 + most * 14 : Math.max(28, most * 14 + 8) };
+    }
     return withNote(chart({
-      aria: o.aria, height: function (w) { return bars.length * (w < NARROW ? 46 : 28) + 38; }, draw: function (svg, w, h) {
-        var narrow = w < NARROW, rh = narrow ? 46 : 28, l = narrow ? 4 : 230, x = linear(ax.lo, ax.hi, l, w - 70);
+      aria: o.aria, height: function (w) { return bars.length * layout(w).rh + 38; }, draw: function (svg, w, h) {
+        var g = layout(w), narrow = g.narrow, rh = g.rh, l = narrow ? 16 : wide, x = linear(ax.lo, ax.hi, l, w - 70);
         gridX(svg, x, 8, h - 30, ax);
         bars.forEach(function (b, i) {
-          var total = b.from === undefined, a = total ? ax.lo : b.from, top = 8 + rh * i + (narrow ? 22 : 6), x0 = x(Math.min(a, b.to)), x1 = x(Math.max(a, b.to));
-          if (!total) line(svg, x(a), top - (rh - 16), x(a), top, "link");
-          var t = lane(svg, narrow, l, top + 8, b.label, total ? "annot" : "annot step");
+          var total = b.from === undefined, a = total ? ax.lo : b.from, top = 8 + rh * i + (narrow ? 8 + g.most * 14 : (rh - 16) / 2), x0 = x(Math.min(a, b.to)), x1 = x(Math.max(a, b.to));
+          if (!total) line(svg, x(a), top - (narrow ? 3 : rh - 16), x(a), top, "link"); // narrow: a tick, as the name sits above the bar
+          var parts = g.names[i], up = (parts.length - 1) * (narrow ? 14 : 7);
+          var t = lane(svg, narrow, l, top + 8 - up, parts.length > 1 ? "" : parts[0], total ? "annot" : "annot step");
+          if (narrow) t.setAttribute("x", 2);
+          if (parts.length > 1) parts.forEach(function (part, k) { put(t, "tspan", { x: t.getAttribute("x"), dy: k ? 14 : 0 }, k ? " " + part : part); });
           if (b.title) put(t, "title", {}, b.title);
           rect(svg, x0, top, Math.max(2, x1 - x0), 16, CLS[b.kind] + " grow grow-x" + (b.to < a ? " grow-l" : ""), { style: delay(i), fill: b.kind === "down" ? hatch() : "", "data-test": "wf-bar", "data-kind": b.kind });
           text(svg, x1 + 8, top + 12, total ? num(b.to, d) : signed(b.v, d), total ? "ax strong fade" : "ax fade");

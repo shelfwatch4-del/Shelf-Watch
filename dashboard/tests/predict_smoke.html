@@ -77,6 +77,8 @@
       var textW = ctx.measureText(stock.placeholder).width;
       var room = stock.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       check("1100 px: the long placeholder fits in the stock field", w.innerWidth === 1100 && stock.placeholder === PH && textW <= room, "text " + textW.toFixed(1) + " px in " + room.toFixed(1) + " px at " + w.innerWidth);
+      // The narrow frame loads on its own: wait for it, or this reads a page that is not built yet.
+      await until(function () { return $("#p-stock", narrow.contentDocument); }, "narrow page built");
       var ncs = $("#p-stock", narrow.contentDocument), nroom = ncs.clientWidth - 2 * parseFloat(narrow.contentWindow.getComputedStyle(ncs).paddingLeft);
       check("390 px: the long placeholder fits too", narrow.contentWindow.innerWidth === 390 && textW <= nroom + 1, "text " + textW.toFixed(1) + " px in " + nroom.toFixed(1) + " px");
 

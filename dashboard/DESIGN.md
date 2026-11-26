@@ -350,6 +350,12 @@ Layout: aisle index (sticky, numbered, with a status dot per section: loaded, em
 | 7 How to get an output | — | **conveyor** with the last prediction's values (empty state with a link to Predict if none) |
 | 8 System log | requests in the log, median duration, error share | log ledger (mono, status chips, duration bars, auto-refresh LED); table row counts as database tiles; the sentence "The middleware writes these rows." |
 
+Rules of sections 5–8 (Task R10):
+- **Section 5** band and bullets show the API's summary rows, which cover all products; nothing is worked out again. One picker (policy and lead time) drives the band, the bullets' "(selected)" mark and the replay. The sentence under one product's replay is the only count made on the page, and it says so.
+- **Section 6** checks that base value plus contributions equals the model output within 0.5 units. The result goes to the console; only a failure shows a caution callout. No value is changed.
+- **Section 7** has no band numbers. The conveyor carries only values saved in `shelfwatch-last-prediction`; the four detail cards add the feature facts from `/api/explain`.
+- **Section 8** band numbers cover only the rows returned (the API sends no totals), and say how many. An error is a status of 400 or higher.
+
 ---
 
 ## 11. Night shift rules
@@ -404,7 +410,7 @@ dashboard/
   js/common.js, api.js, labels.js, <page>.js   existing; pages call the kits above
 ```
 - Every DOM string from the API goes through `textContent` (the kit's `H()`/`S()` helpers do this). No `innerHTML` with data.
-- **Opting in**: the kit rules in `components.css` and `charts.css` apply only on a page with `<body class="kit">`; the rules carried over from v1 apply only without it. Both gates use `:where()`, which adds no specificity, so a rule for the same class in `pages.css` wins over the kit: check for those when a page opts in. The v1 set goes when the last page has moved.
+- **Opting in**: the kit rules in `components.css` and `charts.css` apply only on a page with `<body class="kit">`. The gate uses `:where()`, which adds no specificity, so a rule for the same class in `pages.css` wins over the kit. All five pages have opted in, and the v1 component set was removed (Task R10).
 - `data-test="…"` hooks on everything a smoke test touches, so tests do not depend on class names.
 - **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. If the cap is reached, raise it through a change request; do not cut features.
 

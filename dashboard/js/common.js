@@ -74,12 +74,6 @@
     parent.replaceChildren(fresh);
   }
 
-  function esc(text) {
-    return String(text === null || text === undefined ? "" : text).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
-
   // formatNumber(1234.5) -> "1,235"; formatNumber(0.8123, 2) -> "0.81"; missing -> "n/a"
   function formatNumber(value, digits) {
     var n = Number(value);
@@ -379,12 +373,10 @@
   window.Shelf = Object.assign(window.Shelf || {}, {
     el: el,
     replace: replace,
-    esc: esc,
     formatNumber: formatNumber,
     formatDate: formatDate,
     niceTicks: niceTicks,
     roundMax: roundMax,
-    setActiveNav: setActiveNav,
     isPublishedUrl: isPublishedUrl,
     renderState: renderState
   });

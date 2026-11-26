@@ -185,26 +185,67 @@
       split("test");
       check("evaluation (test): headline says effectively tied", /differ by 0\.10 pts WAPE: effectively tied/.test(scoreboard()) && /effectively tied/.test($(T("takeaway"), ev).textContent));
 
-      await open("backtest", function (p) { return $(T("bt-product"), p) && $$(T("table-row"), p).length > 4; });
-      await until(function () { return $(T("chart"), pane("backtest")); }, "replay chart");
-      check("backtest: summary table and replay chart", $(T("backtest-summary"), pane("backtest")).rows.length > 4 && !!$(T("chart"), pane("backtest")));
-      check("backtest: summary line from rows, one date format", /Over these \d+ weeks: \d+ stockout weeks? \(demand above stock\) and [\d,]+ units unmet/.test(pane("backtest").textContent) && !/Sept/.test(pane("backtest").textContent));
-      check("backtest: round y-axis ticks", $$(T("chart") + " " + T("axis-tick"), pane("backtest")).map(function (t) { return t.textContent.replace(/,/g, ""); }).filter(function (t) { return /^\d+$/.test(t); }).every(function (t) { return Number(t) % 10 === 0; }));
-      $(T("bt-product")).value = "22423"; $(T("bt-product")).dispatchEvent(new w.Event("change"));
+      // ---------- 5. business backtest ----------
+      var logged = [];
+      ["info", "warn"].forEach(function (k) { var real = w.console[k]; w.console[k] = function (m) { logged.push(k + " " + m); real.apply(w.console, arguments); }; });
+      var change = function (node, value) { node.value = value; node.dispatchEvent(new w.Event("change")); };
+      var pc = function (v) { return n0(v * 100, 1) + "%"; };
+      var redraw = function (id) { $$(T("chart"), pane(id)).forEach(function (c) { if (c.redraw) c.redraw(); }); };
+      await open("backtest", function (p) { return $(T("calendar"), p) && $(T("chart-svg"), p); });
+      var bt = pane("backtest"), summary = (await api.getBacktest()).data.summary, replay = (await api.getBacktest(plist[0].product_id)).data.replay;
+      var rowOf = function (key) { return summary.filter(function (r) { return r.policy + "|" + r.lead_time_weeks === key; })[0]; };
+      var weeksOf = function (key) { return replay.filter(function (r) { return r.policy + "|" + r.lead_time_weeks === key; }); };
+      var bandOf = function (key) { var r = rowOf(key); return [pc(r.fill_rate), n0(r.stockout_weeks), n0(r.avg_on_hand, 1) + " units"]; };
+      var chosen = $(T("bt-policy"), bt).value;
+      check("backtest: one policy picker for every summary policy, best_model_safety 1 week first", $(T("bt-policy"), bt).options.length === summary.length && chosen === "best_model_safety|1", chosen);
+      bandCheck("backtest", 5, bandOf(chosen));
+      var cmp = function () { return $(T("compare"), pane("backtest")); };
+      var bulletText = $$(T("bullet"), cmp()).map(function (b) { return b.lastChild.textContent; });
+      check("backtest: policy bullets show the summary's fill rate, stockout weeks and average on hand", bulletText.join("|") === [].concat(summary.map(function (r) { return pc(r.fill_rate); }), summary.map(function (r) { return n0(r.stockout_weeks); }), summary.map(function (r) { return n0(r.avg_on_hand, 1); })).join("|"), bulletText.join("|"));
+      check("backtest: the chosen policy is named in each bullet group", $$(T("bullet"), cmp()).filter(function (b) { return /\(selected\)/.test(b.firstChild.textContent); }).length === 3);
+      var cmpCard = cardOf("backtest", "How each ordering policy");
+      $(T("as-table"), cmpCard).click();
+      check("backtest: comparison table lists every policy with unmet units", $$(T("row"), cmpCard).length === summary.length && /Unmet units/.test(cmpCard.textContent));
+      var repCard = function () { return cardOf("backtest", "Replay one product"); };
+      var marks = weeksOf(chosen), unmetWeeks = marks.filter(function (r) { return r.unmet > 0; }).length;
+      check("backtest: replay has the on-hand line, order diamonds and hatched unmet demand", !!$(T("chart-svg") + " path.line", repCard()) && $$(T("order"), repCard()).length === marks.filter(function (r) { return r.order_qty > 0; }).length && $$(T("unmet"), repCard()).length === unmetWeeks && $$(T("unmet"), repCard()).every(function (u) { return /hatch-r/.test(u.getAttribute("fill")); }));
+      check("backtest: calendar has one square per week, crossed where demand was unmet", $$(T("week"), repCard()).length + $$(T("week-on"), repCard()).length === marks.length && $$(T("week-on"), repCard()).length === unmetWeeks && $$(T("week-on"), repCard()).every(function (n) { return n.textContent === "×"; }));
+      check("backtest: summary line from rows, labelled as counted, one date format", /Over these \d+ weeks: \d+ stockout weeks? \(demand above stock\) and [\d,]+ units unmet, counted from this product's weekly rows\./.test(repCard().textContent) && repCard().textContent.indexOf("Over these " + marks.length + " weeks: " + unmetWeeks + " stockout") >= 0 && !/Sept/.test(pane("backtest").textContent));
+      var ticks = $$(T("chart-svg") + " text", repCard()).map(function (t) { return t.textContent.replace(/,/g, ""); }).filter(function (t) { return /^\d+$/.test(t); });
+      check("backtest: round y-axis ticks", ticks.length > 2 && ticks.every(function (t) { return Number(t) % 10 === 0; }), ticks.join());
+      $(T("as-table"), repCard()).click();
+      check("backtest: replay table lists every week with eight columns", $$(T("row"), repCard()).length === marks.length && $$(T("th"), repCard()).length === 8);
+      change($(T("bt-policy"), bt), "naive|1");
+      check("backtest: picking a policy updates the band, and the table stays chosen", stats("backtest").join("|") === bandOf("naive|1").join("|") && $$(T("row"), repCard()).length === weeksOf("naive|1").length, stats("backtest").join("|"));
+      change($(T("bt-policy"), bt), "moving_avg_4|1");
+      check("backtest: a policy without a replay says so and keeps its API numbers", /No weekly replay/.test(repCard().textContent) && stats("backtest").join("|") === bandOf("moving_avg_4|1").join("|"));
+      change($(T("bt-policy"), bt), "best_model_safety|1");
+      change($(T("bt-product"), bt), "22423");
       await until(function () { return /No weekly replay/.test(pane("backtest").textContent); }, "empty replay state");
 
-      await open("explain", function (p) { return $(T("ex-week"), p) && $(T("chart"), p) && $(T("ex-week")).options.length > 0; });
+      // ---------- 6. explain ----------
+      await open("explain", function (p) { return $(T("ex-week"), p) && $(T("waterfall") + " " + T("chart-svg"), p) && $(T("ex-week"), p).options.length > 0; });
       var ex = pane("explain");
       check("explain: defaults to next week", $(T("ex-week")).value === "2011-12-05");
-      var tbl = ex.querySelector(T("explain-features"));
-      check("explain: lists the 16 served features, yoy at 0, no calendar columns", tbl.rows.length === 17 && /yoy_available/.test(tbl.textContent) && !/is_christmas_week|trading_days_expected|uk_bank_holiday_count/.test(tbl.textContent));
-      check("explain: integers without decimals, group column left", !/\\b\\d+\\.00\\b/.test(tbl.textContent) && tbl.querySelector(T("head-cell") + '[data-align="left"]') && tbl.querySelector(T("cell") + '[data-align="left"]'));
-      check("explain: 8 other features, calendar context note, interval scale ends", /8 other features/.test(ex.textContent) && /context only/.test(ex.textContent) && /^0.*units$/.test(ex.querySelector(T("interval-ends")).textContent));
-      check("explain: feature table fits at 1100px, Value and Contribution visible", (function () { var sc = tbl.closest(T("table-scroll")), r = sc.getBoundingClientRect(); return sc.scrollWidth <= sc.clientWidth + 1 && $$(T("head-cell"), tbl).slice(-2).every(function (th) { var b = th.getBoundingClientRect(); return b.right <= r.right + 1 && b.width > 0; }); })(), tbl.closest(T("table-scroll")).scrollWidth + " > " + tbl.closest(T("table-scroll")).clientWidth);
-      check("explain: group column is a colour chip plus a short name", $$(T("table-row"), tbl).every(function (tr) { var g = tr.cells[1]; return !!g.querySelector(T("group-swatch")) && /^(Core|Last year|Order shape|Holidays|Returns)$/.test(g.textContent.trim()) && /\[(base|g[0-9])\]/.test(g.querySelector(T("group-tag")).title); }));
+      var told = (await api.getExplain($(T("ex-product"), ex).value, "2011-12-05")).data;
+      bandCheck("explain", 6, [n0(told.base_value, 1) + " units", n0(told.model_output, 1) + " units", n0(told.interval.p10) + "–" + n0(told.interval.p90) + " units"]);
+      var pickers = [$(T("ex-product"), ex), $(T("ex-week"), ex)].map(function (s) { return s.getBoundingClientRect(); });
+      check("explain: the two pickers are aligned", Math.abs(pickers[0].top - pickers[1].top) < 1 && Math.abs(pickers[0].height - pickers[1].height) < 1);
+      var tbl = $(T("explain-features"), ex), fr = $$(T("row"), tbl);
+      var cellOf = function (tr, key) { return $(T("cell") + '[data-key="' + key + '"]', tr); };
+      check("explain: lists the 16 served features, yoy at 0, no calendar columns", fr.length === 16 && /yoy_available/.test(tbl.textContent) && ["yoy_mean_5w", "yoy_available"].every(function (n) { return cellOf($(T("row") + '[data-id="' + n + '"]', tbl), "value").textContent === "0"; }) && !/is_christmas_week|trading_days_expected|uk_bank_holiday_count/.test(tbl.textContent));
+      check("explain: each feature has a label with its internal name in grey", fr.every(function (tr) { var s = cellOf(tr, "name").querySelector("small"); return s && s.textContent === tr.dataset.id && cellOf(tr, "name").textContent !== s.textContent; }));
+      check("explain: integers without decimals, headers aligned with their cells", !fr.some(function (tr) { return /\.00$/.test(cellOf(tr, "value").textContent); }) && $$(T("th"), tbl).every(function (th) { return w.getComputedStyle(th).textAlign === w.getComputedStyle(cellOf(fr[0], th.dataset.key)).textAlign; }));
+      check("explain: features sorted by size, each contribution with a diverging bar and the API's number", fr.map(function (tr) { return tr.dataset.id; }).join() === told.features.slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); }).map(function (f) { return f.name; }).join() && told.features.every(function (f) { var c = cellOf($(T("row") + '[data-id="' + f.name + '"]', tbl), "contribution"), bar = c.querySelector("b"); return bar.className === (f.contribution < 0 ? "down" : "up") && parseFloat(c.textContent.replace(/,/g, "").replace("−", "-")) === Number(f.contribution.toFixed(2)); }));
+      var tr0 = tbl.querySelector("table");
+      check("explain: 8 other features, calendar context note, interval scale ends", /8 other features/.test(ex.textContent) && /context only/.test(ex.textContent) && /^0.*units$/.test($(T("interval-ends"), ex).textContent));
+      check("explain: feature table fits at 1100px, Value and Contribution visible", tr0.offsetWidth <= tr0.parentNode.clientWidth + 1 && $$(T("th"), tbl).slice(-2).every(function (th) { var b = th.getBoundingClientRect(); return b.width > 0 && b.right <= tr0.parentNode.getBoundingClientRect().right + 1; }), tr0.offsetWidth + " > " + tr0.parentNode.clientWidth);
+      check("explain: group column is a colour chip plus a short name", fr.every(function (tr) { var chip = cellOf(tr, "group").firstChild; return /^(Core|Last year|Order shape|Holidays|Returns)$/.test(chip.textContent.trim()) && chip.title.length > 3 && w.getComputedStyle(chip, "::before").backgroundColor !== "rgba(0, 0, 0, 0)"; }));
       check("explain: calendar note uses readable labels", /context only/.test(ex.textContent) && /Trading days expected in the week/.test(ex.textContent) && !/trading_days_expected as|uk_bank_holiday_count as|is_christmas_week as/.test(ex.textContent));
-      check("explain: no waterfall label is cut off", (function () { var sv = ex.querySelector(T("chart") + '[data-chart="waterfall"]'), vb = sv.viewBox.baseVal; return $$(T("chart-label"), sv).length > 3 && $$(T("chart-label"), sv).every(function (t) { var b = t.getBBox(); return b.x >= 0 && b.x + b.width <= vb.width; }); })());
-      check("explain: waterfall fills the panel (tall chart)", ex.querySelectorAll(T("chart") + '[data-chart="waterfall"]').length === 1);
+      check("explain: calendar docket and an empty last-year state", /UK bank holidays/.test($(T("calendar-docket"), ex).textContent) && /No prior-year weeks are stored/.test(ex.textContent));
+      var cut = function () { var sv = $(T("waterfall") + " " + T("chart-svg"), pane("explain")), width = sv.viewBox.baseVal.width, texts = $$("text", sv); return texts.length < 12 ? ["too few"] : texts.filter(function (t) { var b = t.getBBox(); return b.x < -0.5 || b.x + b.width > width + 0.5; }).map(function (t) { return t.textContent; }); };
+      check("explain: no waterfall label is cut off", !cut().length, cut().join(" | "));
+      check("explain: one waterfall beside its reading guide", $$(T("waterfall"), ex).length === 1 && $$(T("guide"), ex).length === 1);
       var wf = $$(T("wf-bar"), ex), kinds = wf.map(function (b) { return b.dataset.kind; });
       check("explain: waterfall uses no group or risk colour in either theme", wf.length === 11 && bothThemes(function () {
         var bad = tokens(RESERVED);
@@ -212,34 +253,95 @@
       }), kinds.join());
       check("explain: base is solid, output yellow, raises --bar, lowers hatched", bothThemes(function () {
         var want = tokens(["--solid", "--y", "--bar"]), fill = function (k) { return wf.filter(function (b) { return b.dataset.kind === k; }).map(function (b) { return w.getComputedStyle(b).fill; }); };
-        return fill("base").join() === want[0] && fill("out").join() === want[1] && fill("up").every(function (f) { return f === want[2]; }) && fill("down").every(function (f) { return /wf-hatch/.test(f); }) && kinds.indexOf("up") > 0 && kinds.indexOf("down") > 0;
+        return fill("base").join() === want[0] && fill("out").join() === want[1] && fill("up").every(function (f) { return f === want[2]; }) && fill("down").every(function (f) { return /hatch-/.test(f); }) && kinds.indexOf("up") > 0 && kinds.indexOf("down") > 0;
       }), kinds.join());
-      check("explain: waterfall, history, interval", $$(T("chart"), ex).length === 2 && /Base value/.test(ex.textContent) && /p10/.test(ex.textContent));
-      $(T("ex-week")).value = "2011-10-17"; $(T("ex-week")).dispatchEvent(new w.Event("change"));
+      check("explain: waterfall, history, interval", $$(T("chart"), ex).length === 2 && /Base value/.test(ex.textContent) && /p10/.test(ex.textContent) && !!$(T("interval-pin"), ex));
+      check("explain: history has one column per week", $$(T("col"), ex).length + $$(T("col-none"), ex).length === told.history_used.length);
+      check("explain: contributions that add up log a pass and show no caution", !$(T("sum-warning"), ex) && logged.some(function (m) { return /^info Explain check passed/.test(m); }) && !logged.some(function (m) { return /FAILED/.test(m); }), logged.join(" / "));
+      change($(T("ex-week")), "2011-10-17");
       await until(function () { return /No interval is stored/.test(ex.textContent); }, "no-interval state");
+      check("explain: without an interval the band says none is stored", stats("explain")[2] === "n/a" && /none stored for this week/.test($(T("band"), ex).textContent));
+      var realExplain = api.getExplain;
+      api.getExplain = function (id, week) { return realExplain(id, week).then(function (r) { r.data.base_value = r.data.base_value + 10; return r; }); };
+      change($(T("ex-week")), "2011-12-05");
+      await until(function () { return $(T("sum-warning"), ex); }, "sum warning");
+      var warn = $(T("sum-warning"), ex);
+      check("explain: contributions that do not add up show one caution callout", !!warn && $$(T("sum-warning"), ex).length === 1 && $(T("callout"), warn).classList.contains("caution") && logged.some(function (m) { return /^warn Explain check FAILED/.test(m); }));
+      check("explain: a failed check changes no value", stats("explain")[0] === n0(told.base_value + 10, 1) + " units" && stats("explain")[1] === n0(told.model_output, 1) + " units" && $$(T("row"), $(T("explain-features"), ex)).length === 16 && $(T("explain-features"), ex).textContent === tbl.textContent);
+      api.getExplain = realExplain;
 
+      // ---------- 7. how to get an output ----------
       w.sessionStorage.setItem("shelfwatch-last-prediction", "");
       await open("lineage", function () { return true; });
       await open("output", function (p) { return /No prediction has been made/.test(p.textContent); });
       check("index: a section without data reads empty", status("output") === "empty", status("output"));
-      check("output: empty state without a prediction", !!$(T("predict-link") + '[href="predict.html"]', pane("output")));
+      check("output: empty state without a prediction", !!$(T("predict-link") + '[href="predict.html"]', pane("output")) && !$(T("parcel"), pane("output")));
       var r = await w.ShelfApi.predict({ product_id: "85123A", lead_time_weeks: 1, service_level: 0.95, on_hand: null });
       w.sessionStorage.setItem("shelfwatch-last-prediction", JSON.stringify({ request: { product_id: "85123A", lead_time_weeks: 1, service_level: 0.95, on_hand: null }, result: r.data, description: "TEST", savedAt: "2011-12-01T10:00:00Z" }));
       await open("lineage", function () { return true; });
       await open("output", function (p) { return $$(T("step-box"), p).length === 4; });
       await until(function () { return /Features built/.test(pane("output").textContent); }, "step 2 details");
-      check("output: four steps with real values", /85123A/.test(pane("output").textContent) && /Reorder point/.test(pane("output").textContent));
+      check("output: four steps with real values", /85123A/.test(pane("output").textContent) && /Reorder point/.test(pane("output").textContent) && pane("output").textContent.indexOf(n0(r.data.reorder_point)) >= 0);
+      redraw("output");
+      var said = $(T("chart"), pane("output")).getAttribute("aria-label");
+      check("output: the conveyor carries the saved prediction", !!$(T("parcel"), pane("output")) && !!$(T("replay"), pane("output")) && said.indexOf("85123A") >= 0 && said.indexOf(n0(r.data.forecast_weekly) + " units") >= 0 && said.indexOf("Build the features: for 5 Dec 2011") >= 0 && said.toLowerCase().indexOf(r.data.risk_level.toLowerCase() + " risk") >= 0, said);
+      check("output: risk badge, small stamp and the rule sentence", $$(T("badge"), $$(T("step-box"), pane("output"))[3]).some(function (b) { return /^(High|Medium|Low)$/.test(b.textContent); }) && /Rule: risk is HIGH/.test(pane("output").textContent));
 
-      await open("log", function (p) { return $$(T("log-table") + " " + T("table-row"), p).length > 0 && /inventory_levels/.test(p.textContent); });
-      var lg = pane("log");
-      check("log: rows, health counts, middleware sentence", /middleware writes one row/.test(lg.textContent) && /api_logs/.test(lg.textContent));
-      var auto = $(T("auto-refresh"), lg);
+      // ---------- 8. system log ----------
+      await open("log", function (p) { return $$(T("log-table") + " " + T("row"), p).length > 0 && /inventory_levels/.test(p.textContent); });
+      var lg = pane("log"), logs = (await api.getLogs(50, 0)).data, tables = (await api.getHealth()).data.database.tables;
+      var logRows = function () { return $$(T("log-table") + " " + T("row"), pane("log")); };
+      check("log: rows, health counts, middleware sentence", logRows().length === logs.length && /middleware writes one row/.test(lg.textContent) && /api_logs/.test(lg.textContent));
+      var times = logs.map(function (l) { return l.duration_ms; }).sort(function (a, b) { return a - b; }), mid = Math.floor(times.length / 2), med = times.length % 2 ? times[mid] : (times[mid - 1] + times[mid]) / 2;
+      bandCheck("log", 8, [n0(logs.length), n0(med, 1) + " ms", n0(logs.filter(function (l) { return l.status >= 400; }).length / logs.length * 100, 1) + "%"]);
+      check("log: mono time and path, status chip, duration in-cell bar", logRows().every(function (tr) { var c = function (k) { return $(T("cell") + '[data-key="' + k + '"]', tr); }; return /^\d{4}-\d\d-\d\d \d\d:\d\d/.test(c("created_at").textContent) && ["created_at", "path"].every(function (k) { return /mono/i.test(w.getComputedStyle(c(k).querySelector("span")).fontFamily); }) && /^\d{3} /.test($(T("badge"), c("status")).textContent) && !!$(T("bar"), c("duration_ms")); }));
+      var head = $(T("th") + '[data-key="path"]', lg), first = $(T("cell") + '[data-key="path"]', lg);
+      var textLeft = function (n) { var range = d.createRange(); range.selectNodeContents(n); return range.getBoundingClientRect().left; };
+      check("log: every duration sits on one line inside the table", logRows().every(function (tr) { var b = $(T("bar"), tr), r = b.getBoundingClientRect(); return r.height < 26 && r.right <= tr.getBoundingClientRect().right - 4; }));
+      check("log: the Path header lines up with its column", Math.abs(textLeft(head) - textLeft(first)) < 1.5, textLeft(head) + " vs " + textLeft(first));
+      var tiles = $$(T("stat"), cardOf("log", "Rows in each table")).map(function (t) { return t.querySelector("span span").textContent + "=" + $(T("stat-value"), t).textContent; });
+      check("log: one database tile per table with the API's row count", tiles.join() === Object.keys(tables).map(function (k) { return k + "=" + n0(tables[k]); }).join(), tiles.join());
+      var auto = $(T("auto-refresh"), lg), led = $(T("auto-led"), lg);
+      var ledOff = led.getBoundingClientRect().width === 0;
       auto.click();
       check("auto-refresh toggle is pressed", auto.getAttribute("aria-pressed") === "true");
+      check("auto-refresh: a pulsing lamp only while on", ledOff && led.getBoundingClientRect().width > 0 && w.getComputedStyle(led.querySelector("i")).animationName === "pulse");
+      var durationSort = function () { return $(T("th") + '[data-key="duration_ms"]', pane("log")); };
+      var table0 = $(T("ledger"), lg);
+      $(T("sort"), durationSort()).click();
+      $(T("log-refresh"), lg).click();
+      await until(function () { return status("log") === "loaded"; }, "log refresh");
+      check("log: a refresh keeps the table and its sort", $(T("ledger"), pane("log")) === table0 && durationSort().getAttribute("aria-sort") === "descending");
+      auto.click();
+      check("auto-refresh off again: not pressed, no lamp", auto.getAttribute("aria-pressed") === "false" && led.getBoundingClientRect().width === 0 && /off/.test(auto.textContent));
+
+      // ---------- sections 5 to 8 on a phone ----------
+      var frame = document.querySelector(T("frame"));
+      frame.style.width = "390px";
+      await until(function () { return w.innerWidth <= 390; }, "narrow frame");
+      for (var s = 4; s < IDS.length; s++) {
+        await open(IDS[s], function (p) { return !p.hidden; });
+        if (IDS[s] === "output") await until(function () { return /Features built/.test(pane("output").textContent) && /ensemble/.test(pane("output").textContent); }, "narrow steps");
+        await wait(250); redraw(IDS[s]);
+        var wide = $$(T("card"), pane(IDS[s])).filter(function (c) { return c.scrollWidth > c.clientWidth + 1; }).map(function (c) { return c.querySelector("h3").textContent; });
+        var scrollers = $$("*", pane(IDS[s])).filter(function (n) { return /auto|scroll/.test(w.getComputedStyle(n).overflowX) && n.scrollWidth > n.clientWidth + 1; });
+        check("390px, no sideways scrolling: " + IDS[s], !wide.length && !scrollers.length && d.documentElement.scrollWidth <= w.innerWidth + 1, wide.join() + " " + scrollers.length + " " + d.documentElement.scrollWidth);
+        if (IDS[s] === "explain") check("390px: no waterfall label is cut off, and they are drawn at full size", !cut().length && Math.abs($(T("waterfall") + " " + T("chart-svg"), pane("explain")).viewBox.baseVal.width - $(T("waterfall") + " " + T("chart"), pane("explain")).clientWidth) <= 1, cut().join(" | "));
+        if (IDS[s] === "output") {
+          var dd = $$("dd", $$(T("step-box"), pane("output"))[2]).filter(function (n) { return n.textContent === "ensemble"; })[0];
+          var range = d.createRange(); if (dd) range.selectNodeContents(dd);
+          check("390px: 'ensemble' stays on one line in step 3", !!dd && range.getClientRects().length === 1, dd && range.getClientRects().length);
+          var sv = $(T("chart-svg"), pane("output")), box = Math.min(150, sv.viewBox.baseVal.width / 4 - 8);
+          var over = $$("text", sv).filter(function (t) { return t.getBBox().width > box + 1; }).map(function (t) { return t.textContent; });
+          check("390px: every conveyor word fits its station", !over.length, over.join(" | "));
+        }
+      }
+      frame.style.width = "";
+      await until(function () { return w.innerWidth > 1000; }, "wide frame");
       await open("lineage", function () { return true; });
       for (var i = 0; i < IDS.length; i++) {
         var txt = pane(IDS[i]).textContent;
-        check("source line in mock mode: " + IDS[i], (i < 4 ? /Sample data · mock mode/ : /Sample data \(mock mode\)/).test(txt) && !/MySQL/.test(txt) && !/Source:/.test(txt), txt.match(/.{0,30}(MySQL tables|Source:).{0,30}/));
+        check("source line in mock mode: " + IDS[i], /Sample data · mock mode/.test(txt) && !/MySQL/.test(txt) && !/Source ·|Source:/.test(txt), txt.match(/.{0,30}(MySQL tables|Source).{0,30}/));
       }
       check("metrics are MAE, RMSE, WAPE and bias, never MAPE", !/MAPE/i.test(d.body.textContent) && /MAE/.test(pane("evaluation").textContent) && /RMSE/.test(pane("evaluation").textContent));
       var bad = d.body.textContent.match(/.{0,20}(undefined|NaN|\[object).{0,20}/);
