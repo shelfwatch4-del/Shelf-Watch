@@ -3,8 +3,9 @@
 The app runs in a background thread on a free local port, so the demo exercises real
 HTTP: sockets, headers, JSON, status codes. Every route the server handles uses a private
 in-memory SQLite database (get_db is overridden), so these tests share no state with other
-modules and never touch the MySQL database. Retry and timeout behaviour uses
-httpx.MockTransport so no sleeping server is needed.
+modules and never touch the MySQL database. The server is shared by the module; clean_state
+empties the stock and order tables around each test that writes to them. Retry and timeout
+behaviour uses httpx.MockTransport so no sleeping server is needed.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import os
 import socket
 import threading
 import time
+from datetime import datetime
 
 import httpx
 import pytest
@@ -22,8 +24,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from api.db import get_db, init_db
-from api.main import app, data_store
-from api.models import Product
+from api.main import _invalidate_risk_cache, app, data_store
+from api.models import InventoryLevel, Product, PurchaseOrder
 from scripts import api_client
 from scripts.api_client import ApiConnectionError, ApiError, ShelfwatchClient, run_demo
 
@@ -31,7 +33,8 @@ KEY = os.environ["API_KEY"]
 
 
 @pytest.fixture(scope="module")
-def base_url():
+def server_and_db():
+    """(base URL, session factory) of one server and its private database."""
     engine = create_engine(
         "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
@@ -61,15 +64,40 @@ def base_url():
                 sess.add(Product(product_id=p["product_id"], description=p["description"]))
             sess.commit()
         app.dependency_overrides[get_db] = _override
-        yield f"http://127.0.0.1:{port}"
+        yield f"http://127.0.0.1:{port}", Session
     finally:
         app.dependency_overrides.pop(get_db, None)
         server.should_exit = True
         thread.join(timeout=10)
 
 
+@pytest.fixture(scope="module")
+def base_url(server_and_db):
+    return server_and_db[0]
+
+
 @pytest.fixture
-def api(base_url):
+def db_session(server_and_db):
+    return server_and_db[1]
+
+
+@pytest.fixture
+def clean_state(db_session):
+    """No stock records and no orders before the test, and none left after it, even if it fails."""
+    def empty():
+        with db_session() as sess:
+            sess.query(InventoryLevel).delete()
+            sess.query(PurchaseOrder).delete()
+            sess.commit()
+        _invalidate_risk_cache()  # a direct delete does not pass through the API, which clears it
+
+    empty()
+    yield
+    empty()
+
+
+@pytest.fixture
+def api(base_url, clean_state):
     with ShelfwatchClient(base_url, KEY) as c:
         yield c
 
@@ -90,7 +118,7 @@ def test_demo_runs_end_to_end(api):
     assert any("DELETE /api/orders" in line for line in lines)
 
 
-def test_main_cli_demo(base_url, capsys):
+def test_main_cli_demo(base_url, clean_state, capsys):
     assert api_client.main(["demo", "--base-url", base_url, "--api-key", KEY]) == 0
     assert "demo finished" in capsys.readouterr().out
 
@@ -234,11 +262,20 @@ class _Boom(Exception):
     pass
 
 
-def test_demo_failure_midway_restores_pre_existing_state(api, monkeypatch):
+def _without_timestamp(rows):
+    return [{k: v for k, v in r.items() if k != "updated_at"} for r in rows]
+
+
+def test_demo_failure_midway_restores_pre_existing_state(api, db_session, monkeypatch):
     """The cancel step fails once, after the order was approved and stock changed. The finally
     block must leave no demo order behind and the original stock record (on_hand 33) intact."""
     pid = api.products()[0]["product_id"]
     api.put_inventory(pid, on_hand=33, lead_time_weeks=3, service_level=0.9)
+    # updated_at has one-second resolution and the restore is a new write, so it may or may not differ
+    # from the first write. Backdating the first write makes the outcome the same on every run.
+    with db_session() as sess:
+        sess.query(InventoryLevel).filter_by(product_id=pid).update({"updated_at": datetime(2000, 1, 1)})
+        sess.commit()
     inventory_before = api.list_inventory()
     orders_before = api.list_orders()
 
@@ -257,9 +294,10 @@ def test_demo_failure_midway_restores_pre_existing_state(api, monkeypatch):
         run_demo(api, out=lines.append)
     assert state["failed"]
     assert api.list_orders() == orders_before        # demo order cancelled and deleted
-    assert api.list_inventory() == inventory_before  # original stock restored
+    inventory_after = api.list_inventory()
+    assert _without_timestamp(inventory_after) == _without_timestamp(inventory_before)  # original stock restored
+    assert inventory_after[0]["updated_at"] > inventory_before[0]["updated_at"]  # by a new write
     assert any("cleanup" in line for line in lines)
-    api.delete_inventory(pid)
 
 
 def test_demo_failure_removes_stock_record_it_created(api, monkeypatch):
