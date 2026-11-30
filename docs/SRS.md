@@ -806,7 +806,7 @@ The mentor asked for a board that shows the analysis and graphs of what the mode
 | NFR-9 | Observability | The API logs start-up, request errors and artifact versions. |
 | NFR-10 | Size | Artifacts total under 50 MB so free-tier hosting works. |
 | NFR-11 | Documentation | README with setup, run, test and deploy steps; every module documented. |
-| NFR-12 | Front-end payload | Dashboard HTML, CSS, JavaScript and config total at most 500 KB uncompressed and 150 KB gzip (raised from 400 KB and 120 KB in Task R5; web fonts, mock data, `design-kit.html`, `tests/` and `prototype/` excluded; CR-005), with no build step and a mock-data mode for offline development. |
+| NFR-12 | Front-end payload | Dashboard HTML, CSS, JavaScript and config total at most 600,000 bytes uncompressed and 175,000 bytes gzip, the size guideline (raised on 2026-11-30 from 500,000 and 150,000; web fonts, mock data, `design-kit.html`, `tests/` and `prototype/` excluded; CR-005), with no build step and a mock-data mode for offline development. |
 | NFR-13 | Persistence | All data is stored in MySQL and survives restarts of the server and the laptop. The system also starts cleanly on a freshly loaded database, and scripts/reset\_demo.py restores the demo state. |
 | NFR-14 | Write security | Write endpoints need an API key; SQL is parameterised; every piece of API text is escaped before display. |
 | NFR-15 | Evaluation readiness | The system runs for an evaluation of more than 2 hours without crashes or slowdown (3-hour soak test), starts in under 60 seconds, and has a documented fallback (11.7). |

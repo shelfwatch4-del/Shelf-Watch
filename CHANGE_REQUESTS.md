@@ -6,13 +6,13 @@
 
 | CR | Subject | Status | In the dashboard | Still open |
 |---|---|---|---|---|
-| CR-005 | Stockroom v2 design system and size cap (500,000 raw / 150,000 gzip) | Proposed | Done: all five pages and the kit | SRS Section 8.4 still holds the first design system's tokens |
+| CR-005 | Stockroom v2 design system and size guideline (600,000 raw / 175,000 gzip) | Proposed | Done: all five pages and the kit | SRS Section 8.4 still holds the first design system's tokens |
 | CR-006 | `data_to` and `forecast_week` in `GET /api/model-info` | Proposed | Not possible without the API: the footer shows the fields the contract has | Contract and API |
 | CR-007 | `forecast_lead_time` in `POST /api/predict` | Proposed | The Predict gauge leaves out the "needed before delivery" mark | Contract and API |
 | CR-008 | What-if compares with the default settings | Proposed (team decided the dashboard change) | Done | `baseline` object in `/api/simulate`; SRS and contract text |
 | CR-009 | Product intelligence also reads `GET /api/forecast/{id}` | Proposed (team decided the dashboard change) | Done | SRS page table |
 | CR-010 | Design rules clarified in the final audit | Proposed | Done | Team to confirm |
-| CR-013 | Accessibility and motion (Task F8, rounds 1 and 2) | Proposed | Done | Size cap: 1,797 gzip bytes left |
+| CR-013 | Accessibility and motion (Task F8, rounds 1 and 2) | Proposed | Done | Nothing on size: see the CR-005 guideline |
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
@@ -168,6 +168,7 @@ The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does no
 - **Task R11 follow-up (2026-11-27), no raise used:** what-if caption line, Day focus ring and part carton: before 447,272 raw / 138,915 gzip; after 449,955 raw / 139,664 gzip.
 - **Task R11c (2026-11-27), no raise used:** carton proportion: before 449,955 raw / 139,664 gzip; after 449,982 raw / 139,671 gzip.
 - **Task R12 (2026-11-27), no raise used:** presenter extras: before R12 449,982 raw / 139,671 gzip; after 465,700 raw / 143,849 gzip (same file set, LF endings, level 9, per file). Caps unchanged.
+- **New size guideline (2026-11-30, team decision, before Task F9):** **175,000 bytes gzip and 600,000 bytes raw**, replacing the cap of 150,000 / 500,000. Measured at the time of the change: **480,031 raw / 148,203 gzip** (committed LF files, same counted file set, level 9, per file), which leaves 119,969 raw and 26,797 gzip. What counts and what is excluded does not change; both sizes are still reported every time. The figures in the entries above are the history. SRS NFR-12, `.agents/rules/04-frontend-rules.md` and `dashboard/DESIGN.md` Section 13 say the same.
 
 ### Open Points
 - The product files were **already above 150 KB** before R0.
