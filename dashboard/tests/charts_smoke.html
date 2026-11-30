@@ -385,6 +385,8 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     var st = all(G.funnel, "funnel-step");
     check("funnel: square-root widths and the cut per step", st.length === 3 && /--w: ?90\.0%/.test(st[1].querySelector("[style]").getAttribute("style")) && /−1,900/.test(text(st[1])) && /square-root/.test(text(G.funnel)), st[1].querySelector("[style]").getAttribute("style"));
     check("funnel: no steps draws", !!one(P.funnel([]), "pict"));
+    var named = one(G.funnel, "pict").querySelector('[role="img"]').getAttribute("aria-label");
+    check("A6 funnel: the sentence names every step and its rows", /From 10,000 to 400 rows in 3 steps/.test(named) && /Raw 10,000/.test(named) && /Cleaned 8,100/.test(named) && /Used 400/.test(named), named);
 
     var bin = G.bin;
     check("shelf bin: class, marks clamped to the bin, label", bin.classList.contains("MEDIUM") && bin.style.getPropertyValue("--h") === "55%" && bin.style.getPropertyValue("--rp") === "100%" && bin.getAttribute("aria-label") === "T100: covers 3 weeks" && /your stock/.test(text(bin)));

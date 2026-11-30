@@ -413,7 +413,7 @@
             { label: "Candidates", value: cands.length || null },
             { label: "Best validation WAPE", value: best && per(best.best_mean_val_wape), decimals: 2, unit: "%", note: best && best.candidate, accent: true }
           ]),
-          kcard("A3-01", "Validation WAPE of every trial", d, "trials", trials.length ? [servedLine(info, metrics), tuneChart(trials, cands)] : empty("No tuning trials are stored.")),
+          kcard("A3-01", "Validation WAPE of every trial", d, "trials", trials.length ? [servedLine(info, metrics), tuneChart(trials)] : empty("No tuning trials are stored.")),
           kcard("A3-02", "Best parameters", d, "best_params", names.length ? [
             headline("Tuned settings are stored for " + plural(names.length, "candidate", "candidates") + "."),
             el("div", { class: "an-sheets an-params" }, names.map(function (c) {
@@ -439,18 +439,19 @@
         : "Its validation WAPE is " + pct(mine.WAPE, 2) + ", not the lowest of the " + val.length + " models compared (" + others[0].model_name + " has " + pct(others[0].WAPE, 2) + ")."));
   }
 
-  function tuneChart(trials, cands) {
+  function tuneChart(trials) {
     var chart = C.beeswarm({
-      unit: "%", decimals: 2, lane: 190, aria: "Validation WAPE of each tuning trial, one row per candidate. Lower is better. Show as table lists the best value for each candidate.",
+      unit: "%", decimals: 2, lane: 190, aria: "Validation WAPE of each tuning trial, one row per candidate. Lower is better. Show as table lists every trial.",
       rows: trials.map(function (t) {
         return { group: t.candidate, value: per(t.mean_val_wape), best: t.is_best, label: "Trial " + t.trial_no + ": " + pct(t.mean_val_wape, 2), flag: "Best trial #" + t.trial_no + ": " + pct(t.mean_val_wape, 2) };
       })
     });
-    return [hint("Each dot is one trial; the yellow dot is that candidate's best. Lower WAPE is better."), cands.length ? C.asTable(chart, cands, [
+    return [hint("Each dot is one trial; the yellow dot is that candidate's best. Lower WAPE is better."), C.asTable(chart, trials, [
       { key: "candidate", label: "Candidate", type: "name" },
-      { key: "n_trials", label: "Trials", type: "num" },
-      { key: "best_mean_val_wape", label: "Best validation WAPE", type: "num", format: function (v) { return pct(v, 2); } }
-    ], { noun: "candidates" }) : chart];
+      { key: "trial_no", label: "Trial", type: "num" },
+      { key: "mean_val_wape", label: "Validation WAPE", type: "num", format: function (v) { return pct(v, 2); } },
+      { key: "is_best", label: "Candidate's best", render: function (v) { return v ? "Yes" : "No"; } }
+    ], { noun: "trials" })];
   }
 
   /* ---------- 4. evaluation ---------- */
@@ -662,7 +663,7 @@
   function backtest(body) {
     loadInto(body, "Loading the backtest...", function () {
       return Promise.all([ShelfApi.getBacktest(), products()]).then(function (res) {
-        var d = need(res[0]), plist = res[1].ok ? arr(res[1].data) : [];
+        var d = need(res[0]);
         var summary = arr(d.summary), classes = [];
         summary.forEach(function (s) { if (s.abc_class && classes.indexOf(s.abc_class) < 0) classes.push(s.abc_class); });
         var shownClass = classes.indexOf("ALL") >= 0 ? "ALL" : classes[0];
@@ -686,7 +687,7 @@
           classSel.value = shownClass;
           classSel.addEventListener("change", function () { shownClass = classSel.value; drawSummary(); });
         }
-        var pick = plist.length ? productSelect("bt-product", plist) : null;
+        var pick = null, bar;
 
         // The band and the comparison show the API's summary rows as they are: nothing here is worked out again.
         function drawSummary() {
@@ -701,10 +702,9 @@
           Shelf.replace(compareBox, kcard("A5-01", "How each ordering policy would have done", d, "summary", rows.length ? comparison(rows, key, who()) : empty("No backtest results are stored.")));
         }
 
+        var title = "Replay one product, week by week";
         function drawReplay() {
-          var title = "Replay one product, week by week";
-          if (!pick) return Shelf.replace(replayBox, kcard("A5-02", title, null, null, empty("The product list is not available.")));
-          if (!data) return;
+          if (!pick || !data) return;
           var rows = arr(data.replay).filter(function (r) { return comboKey(r) === key; }).sort(function (a, b) { return a.week_start < b.week_start ? -1 : 1; });
           var content = rows.length ? replayBody(rows) : empty("No weekly replay is stored for this product.");
           Shelf.replace(replayBox, kcard("A5-02", title, data, "replay", content));
@@ -718,22 +718,38 @@
           var mine = ++req;
           data = null;
           Shelf.replace(replayBox, loading("Loading the replay..."));
+          markContent(body);
           ShelfApi.getBacktest(pick.value).then(function (r) {
             if (mine !== req) return;
-            if (!r.ok) return Shelf.replace(replayBox, failed(r.error, load));
+            if (!r.ok) { Shelf.replace(replayBox, failed(r.error, load)); return markContent(body); }
             data = r.data;
             var have = combos(arr(data.replay));
             if (!keys.length) { keys = have; key = keys[0]; fillPolicies(); }
             else if (!picked && have.length && have.indexOf(key) < 0) { key = have[0]; polSel.value = key; drawSummary(); }
             drawReplay();
+            markContent(body);
           });
         }
 
+        // The replay needs the product list: its picker arrives with it, or an error with a Retry for the list alone.
+        function usePlist(r) {
+          if (!r.ok) return Shelf.replace(replayBox, failed(r.error, loadPlist));
+          if (!arr(r.data).length) return Shelf.replace(replayBox, kcard("A5-02", title, null, null, empty("No products are available for the replay.")));
+          pick = productSelect("bt-product", r.data);
+          pick.addEventListener("change", load);
+          bar.appendChild(kfield("Product for the replay", pick));
+          load();
+        }
+        function loadPlist() {
+          Shelf.replace(replayBox, loading("Loading the product list..."));
+          markContent(body);
+          products().then(function (r) { usePlist(r); markContent(body); });
+        }
+
         drawSummary();
-        if (pick) { pick.addEventListener("change", load); load(); } else drawReplay();
-        return [bandBox, el("div", { class: "an-bar" }, [
-          kfield("Policy and lead time", polSel), classSel ? kfield("Products in the summary", classSel) : null, pick ? kfield("Product for the replay", pick) : null
-        ]), compareBox, replayBox];
+        bar = el("div", { class: "an-bar" }, [kfield("Policy and lead time", polSel), classSel ? kfield("Products in the summary", classSel) : null]);
+        usePlist(res[1]);
+        return [bandBox, bar, compareBox, replayBox];
       });
     });
   }
@@ -807,23 +823,27 @@
         function load() {
           var mine = ++req;
           Shelf.replace(area, loading("Working out the explanation..."));
+          markContent(body);
           ShelfApi.getExplain(pick.value, weekSel.value || undefined).then(function (res) {
             if (mine !== req) return;
             Shelf.replace(bandBox, explainBand(res.ok ? res.data : null));
-            if (!res.ok) return Shelf.replace(area, failed(res.error, load));
-            Shelf.replace(area, explainCards(res.data));
+            Shelf.replace(area, res.ok ? explainCards(res.data) : failed(res.error, load));
+            markContent(body);
           });
         }
         function loadWeeks() {
           var mine = ++weekReq;
+          req++;   // an explanation still on the way belongs to the product before
           Shelf.replace(weekSel, []); weekSel.disabled = true;
+          Shelf.replace(bandBox, explainBand(null));
+          Shelf.replace(area, loading("Loading the weeks..."));
+          markContent(body);
           ShelfApi.getForecast(pick.value).then(function (res) {
             if (mine !== weekReq) return;
+            if (!res.ok) { Shelf.replace(area, failed(res.error, loadWeeks)); return markContent(body); }
             var weeks = [];
-            if (res.ok) {
-              arr(res.data.test_predictions).forEach(function (t) { weeks.push({ w: t.week_start, label: shortDate(t.week_start) + " (test week)" }); });
-              if (res.data.next_week_forecast) weeks.push({ w: res.data.next_week_forecast.week_start, label: shortDate(res.data.next_week_forecast.week_start) + " (next week)" });
-            }
+            arr(res.data.test_predictions).forEach(function (t) { weeks.push({ w: t.week_start, label: shortDate(t.week_start) + " (test week)" }); });
+            if (res.data.next_week_forecast) weeks.push({ w: res.data.next_week_forecast.week_start, label: shortDate(res.data.next_week_forecast.week_start) + " (next week)" });
             // Newest first, so the next forecast week is the default.
             weeks.reverse();
             Shelf.replace(weekSel, weeks.map(function (x) { return el("option", { value: x.w, text: x.label }); }));
@@ -833,7 +853,6 @@
         }
         pick.addEventListener("change", loadWeeks);
         weekSel.addEventListener("change", load);
-        Shelf.replace(bandBox, explainBand(null));
         loadWeeks();
         return [bandBox, el("div", { class: "an-bar" }, [kfield("Product", pick), kfield("Target week", weekSel, "Weeks the model has a prediction for.")]), area];
       });
@@ -993,14 +1012,13 @@
     var r = last.result, q = last.request || {};
     var lead = missing(q.lead_time_weeks) ? null : weeksText(q.lead_time_weeks), service = missing(q.service_level) ? null : pct(q.service_level, 0);
     var units = missing(r.forecast_weekly) ? null : fmt(r.forecast_weekly, 0) + " units";
-    var featBox = el("div", {}, hint("Loading the features..."));
+    var featBox = el("div", {});
     var modelBox = el("div", {});
     function drawModel(ex) {
       Shelf.replace(modelBox, kvList([["Model", ex && ex.model_name], ["Forecast for the week of", shortDate(r.week_start)], ["Forecast", units],
         ["Range (p10 to p90)", missing(r.forecast_p10) || missing(r.forecast_p90) ? null : fmt(r.forecast_p10, 0) + " to " + fmt(r.forecast_p90, 0) + " units"]]) || hint("n/a"));
     }
     drawModel(null);
-    mark(body, "loaded");
     var verdict = [RISK_WORDS[r.risk_level] || r.risk_level, ACTION_WORDS[r.action] || r.action].filter(Boolean).join(", ");
     var stations = [
       { title: "Choose the product", value: txt(r.product_id) },
@@ -1034,14 +1052,20 @@
         }))
       ])
     ]);
-    ShelfApi.getExplain(r.product_id, r.week_start).then(function (res) {
-      if (!res.ok) { Shelf.replace(featBox, hint("The feature details could not be loaded: " + (res.error || "unknown error"))); return; }
-      var d = res.data, f = arr(d.features), top = bySize(f).slice(0, 3);
-      var groups = []; f.forEach(function (x) { if (x.group && groups.indexOf(x.group) < 0) groups.push(x.group); });
-      Shelf.replace(featBox, [kvList([["Features built", f.length || null], ["Feature groups", groups.map(groupText).join(", ")], ["History used", arr(d.history_used).length ? arr(d.history_used).length + " weeks" : null]]),
-        top.length ? hint("Biggest pushes: " + top.map(function (t) { return t.name + " " + signed(t.contribution, 1); }).join(", ")) : null]);
-      drawModel(d);
-    });
+    function loadFeatures() {
+      Shelf.replace(featBox, loading("Loading the features..."));
+      markContent(body);
+      ShelfApi.getExplain(r.product_id, r.week_start).then(function (res) {
+        if (!res.ok) { Shelf.replace(featBox, failed("The feature details could not be loaded: " + (res.error || "unknown error"), loadFeatures)); return markContent(body); }
+        var d = res.data, f = arr(d.features), top = bySize(f).slice(0, 3);
+        var groups = []; f.forEach(function (x) { if (x.group && groups.indexOf(x.group) < 0) groups.push(x.group); });
+        Shelf.replace(featBox, [kvList([["Features built", f.length || null], ["Feature groups", groups.map(groupText).join(", ")], ["History used", arr(d.history_used).length ? arr(d.history_used).length + " weeks" : null]]),
+          top.length ? hint("Biggest pushes: " + top.map(function (t) { return t.name + " " + signed(t.contribution, 1); }).join(", ")) : null]);
+        drawModel(d);
+        markContent(body);
+      });
+    }
+    loadFeatures();
   }
 
   /* ---------- 8. system log ---------- */
@@ -1055,12 +1079,13 @@
     return !s.length ? null : s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
   }
 
-  // The band's numbers cover only the rows returned: the API sends no totals. null rows: the log could not be loaded.
+  // The band's numbers cover only the rows returned: the API sends no totals. null rows: the log could not be loaded;
+  // no argument: it is on the way.
   function logBand(rows) {
     var times = arr(rows).filter(function (l) { return !missing(l.duration_ms); }).map(function (l) { return Number(l.duration_ms); });
     var errors = arr(rows).filter(function (l) { return Number(l.status) >= 400; }).length, n = arr(rows).length;
     var last = "of the last " + plural(n, "request", "requests");
-    var say = !rows ? "The request log could not be loaded." : !n ? "No requests have been logged yet." : errors + " " + last + " ended in an error (status 400 or higher).";
+    var say = rows === undefined ? "Loading the request log..." : !rows ? "The request log could not be loaded." : !n ? "No requests have been logged yet." : errors + " " + last + " ended in an error (status 400 or higher).";
     return band(8, "System log", say, [
       { label: "Requests in the log", value: rows ? n : null, note: "newest returned", accent: true, still: true },
       { label: "Median duration", value: median(times), decimals: 1, unit: "ms", note: n ? last : null, still: true },
@@ -1080,7 +1105,7 @@
   }
 
   function systemLog(body) {
-    var bandBox = el("div", {}, logBand([])), tableBox = el("div", {}), countBox = el("div", {});
+    var bandBox = el("div", {}, logBand()), tableBox = el("div", {}), countBox = el("div", {});
     var status = el("span", { class: "hint", role: "status" }), ledger = null, req = 0;
     var logLine = headline("Loading the log..."), countLine = headline("Counting the rows...");
     var refresh = U.button({ icon: "refresh", text: "Refresh", test: "log-refresh", onClick: load });
@@ -1092,6 +1117,10 @@
       var mine = ++req;
       status.textContent = "Loading...";
       mark(body, "loading");
+      // Only an empty or failed box shows loading: a refresh keeps what is on screen.
+      [[tableBox, "Loading the log..."], [countBox, "Loading the row counts..."]].forEach(function (p) {
+        if (!p[0].firstChild || p[0].querySelector('[data-kind="error"]')) Shelf.replace(p[0], loading(p[1]));
+      });
       Promise.all([ShelfApi.getLogs(50, 0), ShelfApi.getHealth()]).then(function (res) {
         if (mine !== req) return;
         var logs = res[0], health = res[1], rows = logs.ok ? arr(logs.data) : null;
@@ -1151,8 +1180,11 @@
     b.lastChild.textContent = ", " + STATUS[status];
   }
 
-  // A section is empty when every card in it (or the section itself) shows only an empty state.
+  // A section is loading or failed while any part of it is; empty when every card in it (or the section itself) shows
+  // only an empty state.
   function markContent(pane) {
+    var part = ["loading", "error"].filter(function (k) { return pane.querySelector('[data-kind="' + k + '"]'); })[0];
+    if (part) return mark(pane, part);
     var blocks = [].slice.call(pane.querySelectorAll('[data-test="card"]'));
     if (!blocks.length) blocks = [pane];
     mark(pane, blocks.every(function (c) { return c.querySelector('[data-kind="empty"]'); }) ? "empty" : "loaded");
@@ -1190,7 +1222,7 @@
   function printAll(button) {
     if (waitTimer) return;
     SECTIONS.forEach(function (s) { if (!loaded[s.id]) load(s.id); });
-    var left = PRINT_WAIT_MS / 100;
+    var left = PRINT_WAIT_MS / 100, focused = document.activeElement === button;
     button.disabled = true;
     button.textContent = "Preparing...";
     waitTimer = setInterval(function () {
@@ -1199,6 +1231,8 @@
       waitTimer = null;
       button.disabled = false;
       button.textContent = PRINT_LABEL;
+      // Disabling it dropped the focus; it comes back unless the user has moved on.
+      if (focused && (!document.activeElement || document.activeElement === document.body)) button.focus();
       window.print();
     }, 100);
   }

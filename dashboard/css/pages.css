@@ -3,7 +3,7 @@
 :where(#page-content) p { margin: 0; }
 .phead .subline { color: var(--ink); font-weight: 600; }
 /* Home (DESIGN.md section 10). Only index.html has these classes, and it has body.kit. */
-.hm-stats { margin-bottom: var(--s5); }
+.hm-stats, #status:not(:empty) { margin-bottom: var(--s5); }
 .hm-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s5); align-items: start; margin-bottom: var(--s5); }
 .hm-ctl { grid-column: span 4; position: sticky; top: calc(var(--hdr-off, var(--hdr-h)) + var(--s2)); }
 .hm-pick { grid-column: span 8; min-width: 0; container: hmp / inline-size; }
@@ -35,6 +35,7 @@
 .hm-due.soon { border-color: var(--me-t); color: var(--me-t); }
 .hm-pick .cellbar { grid-template-columns: 56px minmax(5.5em, auto); }
 .dim:not(.hbars) { opacity: .28; }
+.dim:not(.hbars):is(:hover, :focus-within) { opacity: 1; }
 .hm-bar { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); align-items: center; justify-content: space-between; margin-bottom: var(--s4); }
 .hm-bar .hint { margin-right: var(--s2); }
 .hm-marks { display: flex; flex-wrap: wrap; gap: 6px var(--s5); font-size: 13px; color: var(--mu); margin: var(--s4) 0 0; }

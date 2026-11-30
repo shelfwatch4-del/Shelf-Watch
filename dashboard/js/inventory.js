@@ -27,6 +27,7 @@
       why: { Approved: "Only Pending or Cancelled orders can be deleted", Received: "Only Pending or Cancelled orders can be deleted" } }
   };
   var OP_ORDER = ["approve", "receive", "cancel", "delete"];
+  var NO_ORDERS = "No purchase orders yet";
   var COLUMNS = ["Pending", "Approved", "Received", "Cancelled"];
 
   var root = document.getElementById("page-content");
@@ -319,7 +320,12 @@
     ];
   }
 
+  // A headline count is a live region: written only when it changes, so it is not read out again for nothing.
+  function headline(test, text) { return el("p", { class: "headline", "data-test": test, "aria-live": "polite", "aria-atomic": "true", text: text }); }
+  function retell(node, text) { if (node.textContent !== text) node.textContent = text; }
+
   function stockHeadline() {
+    if (!items.length) return "No stock to show yet.";
     var high = countRisk(["HIGH"]);
     if (!high) return "No product has less stock than its forecast demand over the lead time.";
     return fmt(high) + " of " + fmt(items.length) + " products " + (high === 1 ? "has" : "have") + " less stock than the forecast demand over the lead time.";
@@ -339,7 +345,15 @@
     });
   }
 
-  function filterStock() { ui.stock.update(shownStock(), items.length); }
+  // What the empty ledger says: nothing came back at all, or the search and chips hide every row.
+  var stockEmpty = {};
+  function sayEmpty() {
+    Object.assign(stockEmpty, items.length
+      ? { title: "No products match", text: "Clear the search or the risk filter.", action: { text: "Clear filters", onClick: function () { ui.clearFilters(); } } }
+      : { title: "No stock to show", text: "The risk check returned no products.", action: null });
+  }
+
+  function filterStock() { sayEmpty(); ui.stock.update(shownStock(), items.length); }
 
   function stockFilter() {
     var search = U.search({ label: "Search stock", placeholder: "Code or description", onInput: function (v) { query = v; filterStock(); } });
@@ -359,13 +373,14 @@
 
   function stockCard() {
     rememberStock();
+    sayEmpty();
     ui.stock = U.ledger({
       columns: stockColumns(), rows: items, total: items.length, countLabel: "products", rowKey: "product_id", naturalSort: true,
       caption: "Stock, forecast, cover, risk and recommended action for every product",
-      empty: { title: "No products match", text: "Clear the search or the risk filter.", action: { text: "Clear filters", onClick: function () { ui.clearFilters(); } } },
+      empty: stockEmpty,
       rowAttrs: function (i) { return { "data-test": "stock-row", dataset: { sig: stockSig(i) } }; }
     });
-    ui.stockHeadline = el("p", { class: "headline", "data-test": "stock-headline", text: stockHeadline() });
+    ui.stockHeadline = headline("stock-headline", stockHeadline());
     var card = ui.stockCard = block("stock-panel", {
       loc: "V2-01", title: "Stock ledger", source: "MySQL and CSV", sourceTables: ["inventory_levels", "next_week_forecast.csv"],
       body: [ui.stockHeadline, el("p", { class: "hint iv-lead", text: "Forecast is for next week. Edit stock to enter what is really on the shelf; the risk badge updates straight away." }), stockFilter(), ui.stock]
@@ -384,7 +399,7 @@
       if (row) flash(row);
     });
     rememberStock();
-    ui.stockHeadline.textContent = stockHeadline();
+    retell(ui.stockHeadline, stockHeadline());
     if (editor) editor.preview();
   }
 
@@ -439,7 +454,11 @@
         needed: sameSettings ? now.forecast_lead_time : null, reorderPoint: sameSettings ? now.reorder_point : null, height: 180
       };
       var key = JSON.stringify(spec);
-      if (key !== shown) { shown = key; gauge.replaceChildren(P.binGauge(spec)); }
+      if (key !== shown) {
+        shown = key;
+        gauge.replaceChildren(P.binGauge(spec));
+        if (spec.risk) gauge.prepend(el("p", { "data-test": "preview-risk" }, U.risk(spec.risk))); // the word and shape of the fill colour
+      }
       caption.textContent = (sameSettings ? "Lines are for the saved lead time and service level. " : "The lines are hidden: they belong to the saved lead time and service level. ") +
         "Risk is worked out again when you save.";
     };
@@ -542,7 +561,7 @@
       ],
       rows: orders, total: orders.length, countLabel: "orders", rowKey: "id", naturalSort: true, caption: "Purchase orders, newest first",
       rowAttrs: function (o) { return { "data-test": "order-row", dataset: { sig: orderSig(o) } }; },
-      empty: { text: "No purchase orders yet. Create one below." }
+      empty: { title: NO_ORDERS, text: NO_ORDERS + ". Create one below." }
     });
   }
 
@@ -562,7 +581,7 @@
         return {
           key: status, title: status, fold: status === "Cancelled", open: cancelledOpen,
           items: orders.filter(function (o) { return o.status === status; }).map(orderDocket),
-          empty: orders.length ? "No " + status.toLowerCase() + " orders" : "No purchase orders yet. Create one below."
+          empty: orders.length ? "No " + status.toLowerCase() + " orders" : "None"
         };
       })
     });
@@ -610,6 +629,8 @@
     if (fold) cancelledOpen = fold.open;
     ui.table = view === "table" ? orderTable() : null;
     ui.ordersHost.replaceChildren(ui.table || orderBoard());
+    // The table says it in its own empty row; the board gets one state above its columns.
+    if (!ui.table && !orders.length) ui.ordersHost.prepend(U.state({ kind: "empty", title: NO_ORDERS, text: "Create one below." }));
     ui.boardNote.hidden = view !== "board";
   }
 
@@ -623,7 +644,7 @@
     });
     if (before) slide(before);
     rememberOrders();
-    ui.ordersHeadline.textContent = ordersHeadline();
+    retell(ui.ordersHeadline, ordersHeadline());
   }
 
   function savedView() {
@@ -669,7 +690,7 @@
     });
     toggle.setAttribute("data-test", "view-toggle");
     ui.ordersHost = el("div", { "data-test": "orders-view" });
-    ui.ordersHeadline = el("p", { class: "headline", "data-test": "orders-headline", text: ordersHeadline() });
+    ui.ordersHeadline = headline("orders-headline", ordersHeadline());
     ui.boardNote = el("p", { class: "hint iv-lead", id: "iv-board-note", "data-test": "board-note", text: "The Table view lists the same orders as a table, with the same actions." });
     var card = ui.ordersCard = block("orders-panel", {
       loc: "V3-01", title: "Purchase orders", sourceTables: "purchase_orders",

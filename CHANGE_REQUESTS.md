@@ -12,7 +12,7 @@
 | CR-008 | What-if compares with the default settings | Proposed (team decided the dashboard change) | Done | `baseline` object in `/api/simulate`; SRS and contract text |
 | CR-009 | Product intelligence also reads `GET /api/forecast/{id}` | Proposed (team decided the dashboard change) | Done | SRS page table |
 | CR-010 | Design rules clarified in the final audit | Proposed | Done | Team to confirm |
-| CR-013 | Accessibility and motion, shared fixes (Task F8, round 1) | Proposed | Done | Kit port of changes 2 to 4; size cap; page-specific items (round 2) |
+| CR-013 | Accessibility and motion (Task F8, rounds 1 and 2) | Proposed | Done | Size cap: 1,797 gzip bytes left |
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
@@ -325,10 +325,10 @@ The documents do not list 503: the SRS lists only 422 for this endpoint, and the
 
 ---
 
-## CR-013: Accessibility and motion, shared fixes
+## CR-013: Accessibility and motion
 
 - **Date:** 2026-11-30
-- **Status:** Proposed (Task F8, round 1). The dashboard and `dashboard/DESIGN.md` already say this.
+- **Status:** Proposed (Task F8, rounds 1 and 2). The dashboard and `dashboard/DESIGN.md` already say this.
 - **Affected Spec:** `dashboard/DESIGN.md` Sections 2, 4, 5, 6, 7, 8, 9, 12 and 13. No contract, API or SRS change.
 
 ### Changes
@@ -340,4 +340,13 @@ The documents do not list 503: the SRS lists only 422 for this endpoint, and the
 6. Size (same method as CR-005): before 468,579 raw / 144,738 gzip, after 472,076 raw / 145,821 gzip. Inside the caps.
 
 ### Open Points
-- `design-kit.html` shows only the Stop button; changes 2 to 4 are not ported to the kit yet.
+- Closed in round 2: changes 2 to 4 are in `design-kit.html`.
+
+### Round 2 changes
+1. Loading, error (with Retry) and empty states for the parts of Home, Predict, Inventory manager and Analysis that had none.
+2. Predict: `aria-live` moved from the whole result and what-if output to status lines; disabled buttons give the focus back, as does "Print all sections".
+3. The theme button is named by its visible words and has no `aria-pressed` (DESIGN.md section 5).
+4. Inventory manager: the headline counts are live; the editor preview names the risk with its shape.
+5. The tuning table lists every trial; the funnel's label names every step.
+6. Dimmed items are at full opacity on hover and focus; the selected matrix cell in Day shift has one ink outline.
+7. Size (same method as CR-005): before 472,076 raw / 145,821 gzip, after 480,031 raw / 148,203 gzip. Inside the caps.

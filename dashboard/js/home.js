@@ -168,7 +168,9 @@
       open(row);
     });
 
-    return el("div", { class: "hm-pick" }, U.card({ loc: "H1-02", title: "What to order", body: [ui.summary, list], source: "POST /api/risk" }));
+    ui.pickState = el("div");
+    ui.pickData = el("div", { hidden: true }, list);
+    return el("div", { class: "hm-pick" }, U.card({ loc: "H1-02", title: "What to order", body: [ui.summary, ui.pickState, ui.pickData], source: "POST /api/risk" }));
   }
 
   function actionRow(item, tone, maxRev) {
@@ -354,18 +356,26 @@
       el("span", {}, [el("s", { class: "k-lt" }), "Demand while the delivery is on its way"])
     ]);
     ui.shelfLine = el("p", { class: "headline", "data-test": "shelf-headline" });
-    var body = [
+    ui.wallState = el("div");
+    ui.wallData = el("div", { hidden: true }, [
       ui.shelfLine,
       el("div", { class: "hm-bar" }, [chips, el("div", {}, [el("span", { class: "hint", text: "Sort by" }), sort])]),
       ui.wall, marks,
       el("p", { class: "hint", text: "A bin fills with weeks of stock (up to 6). Select one for its forecast; a risk chip dims the rest." })
-    ];
-    return U.card({ loc: "H1-03", title: "The shelf", body: body, source: "POST /api/risk" });
+    ]);
+    return U.card({ loc: "H1-03", title: "The shelf", body: [ui.wallState, ui.wallData], source: "POST /api/risk" });
   }
 
   /* ---------- data ---------- */
 
   function setStatus(node) { ui.status.replaceChildren.apply(ui.status, node ? [node] : []); }
+
+  // Before the first answer, the stat strip, the pick list and the shelf each show their own loading or error state.
+  function eachPart(kind, text) {
+    [[ui.stats, "totals"], [ui.pickState, "pick list"], [ui.wallState, "shelf"]].forEach(function (p) {
+      p[0].replaceChildren(U.state(kind === "error" ? { kind: kind, text: text, action: refresh } : { kind: kind, title: "Loading the " + p[1] + "..." }));
+    });
+  }
 
   function showHeadline(text, n, m) {
     $headline.textContent = text;
@@ -387,32 +397,48 @@
     var m = items.length;
     var n = s.n_high || 0;
 
-    var text = n === 0
+    var text = !m ? "In this simulation, there are no products on the shelf." : n === 0
       ? "In this simulation, no product runs out before the next delivery."
       : "In this simulation, " + n + " of " + m + " " + plural(m, "product", "products") + " " +
         plural(n, "runs", "run") + " out before the next delivery.";
     showHeadline(text, n, m);
-    $subline.textContent = (s.n_medium || 0) + " at medium risk and " + (s.n_low || 0) +
+    $subline.textContent = !m ? "" : (s.n_medium || 0) + " at medium risk and " + (s.n_low || 0) +
       " at low risk. Revenue at risk: " + money(s.total_revenue_at_risk) + ".";
 
     lastItems = items;
-    ui.shelfLine.textContent = "Of " + fmt(m) + " " + plural(m, "bin", "bins") + ", " + fmt(n) + " " + plural(n, "is", "are") + " high risk and " + fmt(s.n_medium || 0) + " medium.";
     renderStats(s, m);
+    [[ui.pickState, ui.pickData, "No products to order"], [ui.wallState, ui.wallData, "No bins to show"]].forEach(function (p) {
+      p[0].replaceChildren.apply(p[0], m ? [] : [U.state({ kind: "empty", title: p[2], text: "The risk check returned no products." })]);
+      p[1].hidden = !m;
+    });
+    painted = true;
+    if (!m) {
+      // Nothing old stays behind the empty states, and the next products build the shelf again.
+      ui.summary.textContent = lastSummaryText = "";
+      GROUPS.forEach(function (g) { groupEls[g.key].body.replaceChildren(); });
+      ui.wall.replaceChildren();
+      bins = {};
+      wallBuilt = false;
+      return;
+    }
+    ui.shelfLine.textContent = "Of " + fmt(m) + " " + plural(m, "bin", "bins") + ", " + fmt(n) + " " + plural(n, "is", "are") + " high risk and " + fmt(s.n_medium || 0) + " medium.";
     renderActions(items);
     renderWall(items);
-    painted = true;
   }
 
   async function refresh() {
     var mine = ++seq;
     ui.wall.setAttribute("aria-busy", "true");
+    if (!painted) eachPart("loading");
     var res = await ShelfApi.getRisk(params());
     if (res.aborted || mine !== seq) return;
     ui.wall.removeAttribute("aria-busy");
 
     if (!res.ok) {
-      if (!wallBuilt) showHeadline("The shelf could not be loaded.", 0, 0);
-      setStatus(U.state({ kind: "error", text: res.error || "The data could not be loaded. Check that the API is running, then try again.", action: refresh }));
+      var why = res.error || "The data could not be loaded. Check that the API is running, then try again.";
+      if (!painted) { showHeadline("The shelf could not be loaded.", 0, 0); eachPart("error", why); }
+      // Once there are figures they stay, with one message and one Retry above them.
+      else setStatus(U.state({ kind: "error", title: "The figures could not be updated", text: why, action: refresh }));
       return;
     }
     setStatus(null);
@@ -430,18 +456,30 @@
     var docsLi = list.querySelector('[data-key="docs"]');
     docsLi.replaceChildren(el("a", { href: docsHref, text: "API documentation" }));
     note.textContent = KAGGLE_PENDING;
+    var box = note.parentNode.appendChild(el("div"));   // the failure and its Retry
 
-    ShelfApi.getModelInfo().then(function (r) {
-      if (!r.ok) { note.textContent = "The Kaggle links could not be loaded because the API is not reachable."; return; }
-      var k = (r.data && r.data.kaggle) || {};
-      var missing = 0;
-      ["model_url", "notebook_url", "dataset_url"].forEach(function (key) {
-        var li = list.querySelector('[data-key="' + key + '"]');
-        if (Shelf.isPublishedUrl(k[key])) li.replaceChildren(el("a", { href: k[key], target: "_blank", rel: "noopener", text: li.textContent }));
-        else { missing++; li.classList.add("muted"); }
+    function load() {
+      ShelfApi.getModelInfo().then(function (r) {
+        if (!r.ok) {
+          note.textContent = "";
+          box.replaceChildren(U.state({ kind: "error", text: "The Kaggle links could not be loaded because the API is not reachable.", action: function () {
+            box.replaceChildren(U.state({ kind: "loading", title: "Loading the links..." }));
+            load();
+          } }));
+          return;
+        }
+        box.replaceChildren();
+        var k = (r.data && r.data.kaggle) || {};
+        var missing = 0;
+        ["model_url", "notebook_url", "dataset_url"].forEach(function (key) {
+          var li = list.querySelector('[data-key="' + key + '"]');
+          if (Shelf.isPublishedUrl(k[key])) li.replaceChildren(el("a", { href: k[key], target: "_blank", rel: "noopener", text: li.textContent }));
+          else { missing++; li.classList.add("muted"); }
+        });
+        note.textContent = missing ? KAGGLE_PENDING : "";
       });
-      note.textContent = missing ? KAGGLE_PENDING : "";
-    });
+    }
+    load();
   }
 
   /* ---------- start ---------- */
@@ -456,7 +494,7 @@
       el("div", { class: "hm-grid" }, [buildControls(), ui.pick]),
       el("div", { class: "hm-section" }, buildWall())
     );
-    setStatus(U.state({ kind: "loading", title: "Loading the shelf..." }));
+    eachPart("loading");
   }
 
   async function start() {

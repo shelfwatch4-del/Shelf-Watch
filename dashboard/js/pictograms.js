@@ -184,7 +184,8 @@
   function funnel(steps) {
     var max = Math.max.apply(null, steps.map(function (s) { return Number(s.value) || 0; }).concat(1)), end = steps[steps.length - 1] || {};
     return H("div", { "data-test": "pict" }, [H("div", {
-      class: "funnel", role: "img", "aria-label": steps.length ? "From " + num(steps[0].value) + " to " + num(end.value) + " rows in " + count(steps.length, "step") : "No steps"
+      class: "funnel", role: "img", "aria-label": steps.length ? "From " + num(steps[0].value) + " to " + num(end.value) + " rows in " + count(steps.length, "step") + ": " +
+        steps.map(function (s) { return s.label + " " + num(s.value); }).join(", ") + "." : "No steps"
     }, steps.map(function (s, i) {
       var cut = i ? steps[i - 1].value - s.value : 0;
       return H("div", { class: "fstep", "data-test": "funnel-step" }, [

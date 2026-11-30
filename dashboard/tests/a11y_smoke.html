@@ -407,6 +407,176 @@
     f.remove();
   }
 
+  /* ---------- round 2: the button's name, dimming, stubbed failures and empty data, the kit ---------- */
+  // Whether a stylesheet rule matching `part` sets full opacity (nested rules are searched too).
+  function fullOpacity(d, part) {
+    function search(rules) {
+      return [].some.call(rules || [], function (r) {
+        return (r.selectorText && part.test(r.selectorText) && r.style.opacity === "1") || search(r.cssRules);
+      });
+    }
+    return [].some.call(d.styleSheets, function (s) { try { return search(s.cssRules); } catch (e) { return false; } });
+  }
+  function still(d) { d.head.appendChild(d.createElement("style")).textContent = "*{transition:none!important;animation:none!important}"; }
+
+  function themeName(d, tag) {
+    var button = d.querySelector("[data-theme-toggle]," + T("theme-toggle"));
+    for (var i = 0; i < 2; i++) {
+      var seen = button.innerText.trim(), said = button.getAttribute("aria-label") || button.textContent.trim();
+      check("2.5.3 the theme button's name contains the words it shows " + tag + " \"" + seen + "\"", seen.length > 3 && said.toLowerCase().indexOf(seen.toLowerCase()) >= 0 && !button.hasAttribute("aria-pressed"), said);
+      button.click();
+    }
+  }
+
+  async function names() {
+    var pages = ["index.html", "predict.html", "intelligence.html", "inventory.html", "analysis.html"];
+    for (var i = 0; i < pages.length; i++) {
+      var f = await open(pages[i], 1440, function (d) { return d.querySelector(T("theme-toggle")); });
+      themeName(f.contentDocument, "[" + pages[i] + "]");
+      f.remove();
+    }
+  }
+
+  async function dimming() {
+    var f = await open("index.html", 1440, function (d) { return d.querySelector(".bin.HIGH") && d.querySelector(T("pick-row")); });
+    var w = f.contentWindow, d = f.contentDocument;
+    still(d);
+    all(d, T("group")).forEach(function (g) { g.open = true; });
+    all(d, T("chip")).filter(function (c) { return /High/.test(c.textContent); })[0].click();
+    var opacity = function (x) { return Number(w.getComputedStyle(x).opacity); };
+    var bins = all(d, T("bin") + ".dim"), row = all(d, T("pick-row") + ".dim")[0];
+    check("dimming: a risk chip still dims the other classes", bins.length > 0 && !!row && opacity(bins[0]) < 0.5 && opacity(row) < 0.5, bins.length);
+    bins[0].focus();
+    check("dimming: a focused bin is at full opacity, the others stay dim", opacity(bins[0]) === 1 && (bins.length < 2 || opacity(bins[1]) < 0.5), opacity(bins[0]));
+    row.focus();
+    check("dimming: a focused row is at full opacity", opacity(row) === 1, opacity(row));
+    var link = row.querySelector("a"); link.focus();
+    check("dimming: so is a row with the focus inside it", opacity(row) === 1, opacity(row));
+    check("dimming: hover restores bins and rows", fullOpacity(d, /\.dim[^,]*:hover|:hover[^,]*\.dim/));
+    check("dimming: hover restores the importance bars", fullOpacity(d, /\.hbars\.dim[^,]*\.hbar[^,]*:hover/));
+    f.remove();
+  }
+
+  // A page whose API answers are replaced before its script runs.
+  async function openStubbed(page, script, stub, width, ready) {
+    var html = await (await fetch("../" + page)).text();
+    html = html.replace("<head>", '<head><base href="' + new URL("../", location.href).href + '">')
+      .replace('<script src="js/' + script + '">', "<script>(" + stub.toString() + ")()<\/script><script src=\"js/" + script + "\">");
+    var f = document.createElement("iframe");
+    f.width = width; f.srcdoc = html; frames.appendChild(f);
+    if (!await until(function () { return f.contentDocument.querySelector(T("footer")) && ready(f.contentDocument); }, 5000)) check("stubbed " + page + " reached its state at " + width, false);
+    return f;
+  }
+
+  async function failures(f, page, view, width, errors) {
+    var d = f.contentDocument, found = all(d, T("state") + "[data-kind=error]").filter(function (x) { return x.getClientRects().length > 0; });
+    check(view + ": " + errors + " error states, each an alert with Retry", found.length === errors && found.every(function (x) { return x.getAttribute("role") === "alert" && !!x.querySelector(T("retry")); }), found.length);
+    await audit(f, page, view, width);
+    f.remove();
+  }
+  async function empties(f, page, view, width, count) {
+    var found = all(f.contentDocument, T("state") + "[data-kind=empty]").filter(function (x) { return x.getClientRects().length > 0; });
+    check(view + ": " + count + " empty states", found.length >= count, found.length);
+    await audit(f, page, view, width);
+    f.remove();
+  }
+
+  async function stubbedViews(width) {
+    var tag = function (name) { return name + " " + width; };
+    var states = function (kind, n) { return function (d) { return all(d, T("state") + "[data-kind=" + kind + "]").length >= n; }; };
+    var f = await openStubbed("index.html", "home.js", function () {
+      var no = function () { return Promise.resolve({ ok: false, data: null, error: "Stubbed outage.", status: 500 }); };
+      ShelfApi.getRisk = no; ShelfApi.getModelInfo = no;
+    }, width, states("error", 1));
+    await sleep(200);
+    await failures(f, "Home", tag("home down"), width, 4);
+
+    f = await openStubbed("index.html", "home.js", function () {
+      ShelfApi.getRisk = function () { return Promise.resolve({ ok: true, data: { items: [], summary: { n_high: 0, n_medium: 0, n_low: 0, total_revenue_at_risk: 0 } } }); };
+    }, width, function (d) { return d.querySelector(T("stat")); });
+    await sleep(200);
+    await empties(f, "Home", tag("home empty"), width, 2);
+
+    f = await openStubbed("predict.html", "predict.js", function () {
+      ShelfApi.getForecast = function () { return Promise.resolve({ ok: false, data: null, error: "Stubbed outage.", status: 500 }); };
+    }, width, function (d) { return d.querySelector(T("predict")); });
+    f.contentDocument.querySelector(T("p-product")).value = "85123A";
+    f.contentDocument.querySelector(T("predict")).click();
+    await until(function () { return f.contentDocument.querySelector(T("plain")); }, 3000);
+    await failures(f, "Predict", tag("predict history down"), width, 1);
+
+    f = await openStubbed("predict.html", "predict.js", function () {
+      ShelfApi.getProducts = function () { return Promise.resolve({ ok: true, data: [] }); };
+      ShelfApi.getRisk = function () { return Promise.resolve({ ok: true, data: { items: [], summary: { n_high: 0, n_medium: 0, n_low: 0 } } }); };
+    }, width, function (d) { return d.querySelector(T("sim-result")); });
+    await sleep(200);
+    await empties(f, "Predict", tag("predict empty"), width, 3);
+
+    f = await openStubbed("inventory.html", "inventory.js", function () {
+      var risk = ShelfApi.getRisk;
+      ShelfApi.getRisk = async function (p) { var r = await risk(p); r.data.items = []; return r; };
+      ShelfApi.getOrders = function () { return Promise.resolve({ ok: true, data: [] }); };
+    }, width, function (d) { return d.querySelector(T("board")); });
+    await empties(f, "Inventory manager", tag("inventory empty"), width, 2);
+
+    f = await open("analysis.html#output", width, function (d) { return d.querySelector(T("section-btn")); });
+    var w = f.contentWindow;
+    w.ShelfApi.getProducts = w.ShelfApi.getLogs = w.ShelfApi.getHealth = function () { return Promise.resolve({ ok: false, data: null, error: "Stubbed outage.", status: 500 }); };
+    await section(f, 4);
+    await failures(f, "Analysis", tag("analysis backtest without products"), width, 1);
+    f = await open("analysis.html#output", width, function (d) { return d.querySelector(T("section-btn")); });
+    w = f.contentWindow;
+    w.ShelfApi.getLogs = w.ShelfApi.getHealth = function () { return Promise.resolve({ ok: false, data: null, error: "Stubbed outage.", status: 500 }); };
+    await section(f, 7);
+    await failures(f, "Analysis", tag("analysis log down"), width, 2);
+  }
+
+  // design-kit.html shows the same looks as the pages.
+  async function kit() {
+    async function load(width) {
+      var f = document.createElement("iframe");
+      f.width = width; frames.appendChild(f);
+      var done = new Promise(function (r) { f.addEventListener("load", r, { once: true }); });
+      f.src = "../design-kit.html";
+      await done;
+      await sleep(200);
+      still(f.contentDocument);
+      return f;
+    }
+    var f = await load(1440), w = f.contentWindow, d = f.contentDocument;
+    d.documentElement.dataset.theme = "light";
+    themeName(d, "[kit]");
+    d.documentElement.dataset.theme = "light";
+    var css = function (s, pseudo) { var node = d.querySelector(s); return node ? w.getComputedStyle(node, pseudo) : {}; };
+    var is = function (value, t) { return String(colour(value || "")) === String(token(w, t)); };
+    var shapes = [".led:not(.live):not(.down) i", ".led.live i", ".led.down i"].map(function (s) {
+      var x = d.querySelector(s) || make(d, "span" + (/live i/.test(s) ? ".led.live" : /down i/.test(s) ? ".led.down" : ".led") + ">i");
+      var c = w.getComputedStyle(x); return [c.borderRadius, c.transform].join("|");
+    });
+    check("kit S2 each lamp state has its own shape", new Set(shapes).size === 3, shapes.join(" / "));
+    var size = d.getElementById("kit-size"); size.click();
+    check("kit S11 Presenter says it is on", String(w.getComputedStyle(size, "::after").content).indexOf("(on)") >= 0, w.getComputedStyle(size, "::after").content);
+    size.click();
+    var fill = css(".bin.HIGH .fill"), icon = css(".bin.HIGH .ico"), gauge = css(".gauge .g-fill");
+    check("kit S13 bin fill, bin icon and gauge fill have the risk text colour as an edge", fill.borderTopWidth === "2px" && is(fill.borderTopColor, "--hi-t") && is(icon.stroke, "--hi-t") && gauge.strokeWidth === "2px" && is(gauge.stroke, "--hi-t"), [fill.borderTopColor, icon.stroke, gauge.stroke].join(" "));
+    var band = css(".chart .band"), mark = css(".k-rp"), range = css(".an-iv .range");
+    check("kit S14 forecast band, reorder legend and interval range have an ink edge", is(band.stroke, "--ink") && mark.outlineStyle === "solid" && is(mark.outlineColor, "--ink") && range.outlineStyle === "solid" && is(range.outlineColor, "--ink"), [band.stroke, mark.outlineColor, range.outlineColor].join(" "));
+    var cell = d.querySelector(".mcell"); cell.setAttribute("aria-pressed", "true");
+    var c = w.getComputedStyle(cell);
+    check("kit S14 the pressed matrix cell has one even ink outline", [c.borderTopColor, c.borderRightColor, c.borderBottomColor, c.borderLeftColor].every(function (x) { return is(x, "--ink"); }) && (c.boxShadow.match(/\) -?[\d.]+px -?[\d.]+px/g) || []).every(function (o) { return o === ") 0px 0px"; }), c.boxShadow);
+    check("kit S15 a hot bar is striped", /gradient/.test(css(".cellbar.hot i b").backgroundImage));
+    var score = d.getElementById("ch-score");
+    check("kit S15 the best baseline is a square, in the chart and the legend", !!score.querySelector("rect.base-mark") && css(".an-key.base").borderRadius === "0px" && css(".an-key.served").borderRadius === "50%", css(".an-key.base").borderRadius);
+    var subs = all(d, "#imp .hbar small");
+    check("kit S15 importance bars name their group and the chips carry its swatch", subs.length > 0 && subs.every(function (x) { return /^(Core|Last year)/.test(x.textContent); }) && !!d.querySelector("#grp-legend .an-chip-sw"), subs.length && subs[0].textContent);
+    check("kit dimming: hover restores", fullOpacity(d, /\.hbars\.dim[^,]*\.hbar[^,]*:hover/));
+    f.remove();
+    f = await load(390); w = f.contentWindow; d = f.contentDocument;
+    var led = d.querySelector(".hdr-tools .led");
+    check("kit S2 the data lamp shows a word on a phone", led.lastElementChild.getBoundingClientRect().width > 10 && /^mock$/i.test(led.innerText.trim()), led.innerText);
+    f.remove();
+  }
+
   (async function () {
     try { sessionStorage.removeItem("shelfwatch-last-prediction"); localStorage.removeItem("shelfwatch-size"); localStorage.removeItem("shelfwatch-orders-view"); } catch (e) { /* storage blocked */ }
     await headerOrder();
@@ -414,6 +584,11 @@
     await walk(1440);
     await walk(390);
     await walk(1100);
+    await names();
+    await dimming();
+    await stubbedViews(1440);
+    await stubbedViews(390);
+    await kit();
     Object.keys(lows).sort().forEach(function (k) { check("lowest small-text contrast [" + k + "] " + lows[k].ratio.toFixed(2) + " " + lows[k].text, lows[k].ratio >= 4.495, lows[k].ratio.toFixed(2)); });
 
     var v = document.querySelector(T("verdict"));

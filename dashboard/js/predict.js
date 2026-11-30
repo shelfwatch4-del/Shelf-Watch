@@ -89,16 +89,35 @@
 
   /* ---------- result area ---------- */
 
-  var resultBox = el("div", { id: "result", class: "pr-8", "aria-live": "polite" });
+  var resultBox = el("div", { id: "result", class: "pr-8" });
   var detailBox = el("div", { id: "detail", class: "pr-detail" });
+
+  // A screen reader hears one sentence from a line that is always in the page, not the whole redrawn result.
+  // An error is announced by its own state (role="alert").
+  function statusLine(test) { return el("p", { class: "sr", role: "status", "data-test": test }); }
+  function say(line, text) { if (line.textContent !== text) line.textContent = text; }
+  var resultStatus = statusLine("result-status");
+
+  // The button of the request in flight. Releasing it, also when another request or a mode change has replaced that one,
+  // enables it again and gives it back the focus it lost by being disabled.
+  var held = null;
+  function hold(button) {
+    if (held) {
+      var b = held.button, at = document.activeElement;
+      b.disabled = false;
+      if (held.focused && (!at || at === document.body || at === b)) b.focus();
+    }
+    held = button ? { button: button, focused: document.activeElement === button } : null;
+    if (button) button.disabled = true;
+  }
 
   function waiting() {
     return U.state({ kind: "empty", title: "No forecast yet", text: "Choose a product, or enter your own weekly sales, then press Predict." });
   }
-  function clearResult() { requestId++; resultBox.replaceChildren(waiting()); detailBox.replaceChildren(); }
-  function showResult(result, detail) { resultBox.replaceChildren(result); detailBox.replaceChildren.apply(detailBox, detail || []); }
+  function clearResult() { requestId++; hold(null); showResult(waiting()); }
+  function showResult(result, detail, words) { resultBox.replaceChildren(result); detailBox.replaceChildren.apply(detailBox, detail || []); say(resultStatus, words || ""); }
   function showError(message, retry) { showResult(U.state({ kind: "error", text: message, action: retry })); }
-  function showLoading() { showResult(U.state({ kind: "loading", title: "Working out the forecast..." })); }
+  function showLoading() { var words = "Working out the forecast..."; showResult(U.state({ kind: "loading", title: words }), null, words); }
 
   // The history chart with its "Show as table" alternative. points: [{label, value|null}], next: {label, value, lo, hi}.
   function forecastChart(points, next, aria, tableLabel) {
@@ -129,14 +148,25 @@
     });
     result.dataset.kind = "product";
 
-    var pts = (history || []).slice(-12).map(function (h) { return { label: shortDate(h.week_start), full: Shelf.formatDate(h.week_start), value: h.units === undefined ? null : h.units }; });
+    var chartBox = el("div");
     var next = { label: shortDate(r.week_start), full: Shelf.formatDate(r.week_start), value: r.forecast_weekly, lo: r.forecast_p10, hi: r.forecast_p90 };
-    var chart = pts.length
-      ? forecastChart(pts, next, "Recent weekly sales for " + describe(r.product_id) + ". Forecast " + fmt(r.forecast_weekly) + " units, likely range " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + ".", "Week of")
-      : U.state({ kind: "empty", title: "No sales history", text: "The sales history for the chart could not be loaded." });
+    // history: the answer of getForecast. A failure is an error with a Retry that asks for the history only.
+    function drawHistory(answer) {
+      if (!answer.ok) return chartBox.replaceChildren(U.state({ kind: "error", text: "The sales history for the chart could not be loaded.", action: reload }));
+      var pts = (answer.data.history || []).slice(-12).map(function (h) { return { label: shortDate(h.week_start), full: Shelf.formatDate(h.week_start), value: h.units === undefined ? null : h.units }; });
+      chartBox.replaceChildren(pts.length
+        ? forecastChart(pts, next, "Recent weekly sales for " + describe(r.product_id) + ". Forecast " + fmt(r.forecast_weekly) + " units, likely range " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + ".", "Week of")
+        : U.state({ kind: "empty", title: "No sales history", text: "No past weeks are stored for this product." }));
+    }
+    function reload() {
+      var mine = requestId;
+      chartBox.replaceChildren(U.state({ kind: "loading", title: "Loading the sales history..." }));
+      ShelfApi.getForecast(r.product_id).then(function (answer) { if (mine === requestId) drawHistory(answer); });
+    }
+    drawHistory(history);
     var chartCard = U.card({
       loc: "P2-01", title: "Recent weeks and next week", source: "GET /api/forecast",
-      body: [el("p", { class: "headline", text: "Next week: about " + fmt(r.forecast_weekly) + " units, most likely " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + "." }), chart]
+      body: [el("p", { class: "headline", text: "Next week: about " + fmt(r.forecast_weekly) + " units, most likely " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + "." }), chartBox]
     });
     chartCard.classList.add("pr-8");
     // Only values the API returned go to the gauge. /api/predict has no "needed before delivery" value, so that tick is left out (CR-007).
@@ -150,7 +180,7 @@
       body: [el("p", { class: "headline", text: (cover ? "No demand is forecast, so stock lasts" : "Stock covers about " + fmt(r.days_of_cover, 1) + " days") + "; the delivery takes " + fmt(leadWeeks * 7) + " days." }), P.leadRoad({ daysCover: r.days_of_cover, leadDays: leadWeeks * 7 })]
     });
     road.classList.add("pr-12");
-    return { result: result, detail: [chartCard, side, road] };
+    return { result: result, detail: [chartCard, side, road], words: describe(r.product_id) + ": " + sentence(r) };
   }
 
   function customResult(r, units, target) {
@@ -161,10 +191,11 @@
     ]);
     strip.classList.add("pr-strip");
     var features = r.features_used && r.features_used.length ? el("p", { class: "note", text: "Inputs used: " + r.features_used.join(", ") }) : null;
+    var words = "Expect about " + fmt(r.forecast_weekly) + " units that week, most likely between " + fmt(r.forecast_p10) + " and " + fmt(r.forecast_p90) + ".";
     var result = U.card({
       loc: "P1-02", title: "Forecast for " + Shelf.formatDate(target), source: "POST /api/predict/custom",
       body: [
-        el("p", { class: "headline", "data-test": "plain", text: "Expect about " + fmt(r.forecast_weekly) + " units that week, most likely between " + fmt(r.forecast_p10) + " and " + fmt(r.forecast_p90) + "." }),
+        el("p", { class: "headline", "data-test": "plain", text: words }),
         strip,
         cartonRow(r.forecast_weekly),
         U.callout({ kind: "caution", text: r.notes || "No notes.", summary: "What this forecast did not use", details: features }),
@@ -178,12 +209,13 @@
       body: [el("p", { class: "headline", text: "You entered " + units.length + " weeks, from " + fmt(Math.min.apply(null, units)) + " to " + fmt(Math.max.apply(null, units)) + " units." }), forecastChart(pts, { label: shortDate(target), full: Shelf.formatDate(target), value: r.forecast_weekly, lo: r.forecast_p10, hi: r.forecast_p90 }, "The weeks you entered. Forecast " + fmt(r.forecast_weekly) + " units, likely range " + fmt(r.forecast_p10) + " to " + fmt(r.forecast_p90) + ".", "Week")]
     });
     chartCard.classList.add("pr-12");
-    return { result: result, detail: [chartCard] };
+    return { result: result, detail: [chartCard], words: words };
   }
 
   /* ---------- mode 1: choose a product ---------- */
 
   function buildProductPanel(products) {
+    if (!products.length) return { form: U.state({ kind: "empty", title: "No products are available", text: "The product list is empty. You can still enter your own weekly sales." }) };
     var select = el("select", { id: "p-product", class: "select", name: "product", "data-test": "p-product" },
       [el("option", { value: "", text: "Choose a product..." })].concat(products.map(function (p) {
         return el("option", { value: p.product_id, text: p.product_id + " - " + p.description });
@@ -230,17 +262,17 @@
         return;
       }
       var mine = ++requestId;
-      button.disabled = true;
+      hold(button);
       showLoading();
       var out = await Promise.all([ShelfApi.predict(body), ShelfApi.getForecast(body.product_id)]);
       if (mine !== requestId) return;
-      button.disabled = false;
+      hold(null);
       ran = true;
       if (!out[0].ok) return showError(out[0].error || "The forecast could not be made.", run);
       // Remembered for the Analysis page ("How to get an output"); lasts for this browser tab only.
       try { window.sessionStorage.setItem(LAST_KEY, JSON.stringify({ request: body, result: out[0].data, description: out[1].ok ? out[1].data.description : null, savedAt: new Date().toISOString() })); } catch (e) { /* storage blocked */ }
-      var view = productResult(out[0].data, out[1].ok ? out[1].data.history : null, body.lead_time_weeks);
-      showResult(view.result, view.detail);
+      var view = productResult(out[0].data, out[1], body.lead_time_weeks);
+      showResult(view.result, view.detail, view.words);
     }
 
     function paintTag() { tag.replaceChildren(select.value ? U.code(select.value) : ""); }
@@ -335,14 +367,14 @@
       var body = { recent_units: v.units, target_week: v.target };
       body.recent_prices = v.prices; // null unless the user entered a price for every week
       var mine = ++requestId;
-      button.disabled = true;
+      hold(button);
       showLoading();
       var r = await ShelfApi.predictCustom(body);
       if (mine !== requestId) return;
-      button.disabled = false;
+      hold(null);
       if (!r.ok) return showError(r.error || "The forecast could not be made.", run);
       var view = customResult(r.data, v.units, v.target);
-      showResult(view.result, view.detail);
+      showResult(view.result, view.detail, view.words);
     }
 
     var form = el("form", { id: "form-custom", novalidate: true, class: "pr-form", "data-test": "form-custom" }, [
@@ -394,7 +426,7 @@
       { key: "initial_stock_weeks", label: "Starting stock, in weeks of sales", min: 0.5, max: 8, step: 0.5, value: 3, unit: "weeks", ticks: [0.5, 4, 8] }
     ];
     var sliders = {}, dots = {}, simSeq = 0, basePromise = null;
-    var output = el("div", { id: "sim-result", "aria-live": "polite", "data-test": "sim-result" });
+    var output = el("div", { id: "sim-result", "data-test": "sim-result" }), status = statusLine("sim-status");
 
     function toParam(d, v) { return Math.round(Number(v) * (d.scale || 1) * 100) / 100; }
     function params() {
@@ -443,12 +475,14 @@
       }));
     }
 
-    function fail(message) { output.removeAttribute("aria-busy"); output.replaceChildren(U.state({ kind: "error", text: message, action: run })); }
+    function fail(message) { output.removeAttribute("aria-busy"); output.replaceChildren(U.state({ kind: "error", text: message, action: run })); say(status, ""); }
 
     async function run() {
       var mine = ++simSeq, p = params();
       markChanged();
       output.setAttribute("aria-busy", "true");
+      // Earlier figures stay while the next ones are on the way.
+      if (!output.querySelector('[data-test="sim-headline"]')) output.replaceChildren(U.state({ kind: "loading", title: "Working out the what-if..." }));
       var base = await baseline();
       if (base.aborted) base = await baseline();
       if (mine !== simSeq) return;
@@ -468,13 +502,20 @@
       }
       var b = base.data.summary, w = cur.data.summary, total = b.n_high + b.n_medium + b.n_low;
       output.removeAttribute("aria-busy");
-      output.replaceChildren(
-        el("p", { class: "headline", "data-test": "sim-headline", text: "What-if: " + fmt(w.n_high) + " of " + fmt(total) + " products at high risk, against " + fmt(b.n_high) + " now." }),
+      if (!total) {
+        output.replaceChildren(U.state({ kind: "empty", title: "No products to compare", text: "The risk check returned no products." }));
+        return say(status, "No products to compare.");
+      }
+      var line = "What-if: " + fmt(w.n_high) + " of " + fmt(total) + " products at high risk, against " + fmt(b.n_high) + " now.";
+      var moved = changed ? changed.length + (changed.length === 1 ? " product changed class" : " products changed class") : null;
+      output.replaceChildren.apply(output, [
+        el("p", { class: "headline", "data-test": "sim-headline", text: line }),
         el("div", { class: "draw" }, [stackRow("Now", b, total), stackRow("What-if", w, total)]),
         changeList(b, w),
-        changed ? el("h4", { class: "pr-sub", "aria-level": 3, "data-test": "changed-count", text: changed.length + (changed.length === 1 ? " product changed class" : " products changed class") }) : null,
+        moved ? el("h4", { class: "pr-sub", "aria-level": 3, "data-test": "changed-count", text: moved }) : null,
         changed ? chips(changed) : el("p", { class: "note pr-none", "data-test": "no-list", text: "The list of products is not available when lead time plus delay is more than 4 weeks. The counts above still are." })
-      );
+      ].filter(Boolean));
+      say(status, moved ? line + " " + moved + "." : line);
     }
 
     var ctls = defs.map(function (d) {
@@ -492,7 +533,7 @@
     run();
     var resetBtn = U.button({ kind: "small", icon: "refresh", text: "Reset", test: "sim-reset", onClick: reset });
     var left = U.card({ loc: "P3-01", title: "What if?", source: false, actions: resetBtn, body: [el("p", { class: "note", text: "Move a slider to test an assumption across all products. A yellow dot marks a slider that is not at its default." }), el("div", { class: "pr-sliders" }, ctls)] });
-    var right = U.card({ loc: "P3-02", title: "Now vs What-if", source: "POST /api/risk", body: [el("p", { class: "note pr-cap", "data-test": "sim-caption", text: caption }), output] });
+    var right = U.card({ loc: "P3-02", title: "Now vs What-if", source: "POST /api/risk", body: [el("p", { class: "note pr-cap", "data-test": "sim-caption", text: caption }), output, status] });
     left.classList.add("pr-4"); right.classList.add("pr-8");
     return el("div", { class: "pr-grid pr-sim", "data-test": "sim" }, [left, right]);
   }
@@ -540,7 +581,7 @@
     ticket.dataset.test = "ticket";
 
     resultBox.replaceChildren(waiting());
-    root.replaceChildren(el("div", { class: "pr-grid" }, [ticket, resultBox, detailBox]), buildSimulator());
+    root.replaceChildren(el("div", { class: "pr-grid" }, [ticket, resultBox, detailBox]), buildSimulator(), resultStatus);
 
     var wanted = new URLSearchParams(window.location.search).get("product");
     if (wanted) {

@@ -562,6 +562,47 @@
     close(none);
   }
 
+  // V1 to V3.
+  async function pageItems() {
+    forget();
+    var t = await open();
+    var heads = [T("stock-headline"), T("orders-headline")].map(function (h) { return t.$(h); });
+    check("V1 both headline counts are polite live regions", heads.every(function (h) { return h.getAttribute("aria-live") === "polite" && h.getAttribute("aria-atomic") === "true"; }), "aria-live");
+    var changes = 0, seen = new t.w.MutationObserver(function (list) { changes += list.length; });
+    seen.observe(heads[1], { childList: true, characterData: true, subtree: true });
+    t.act(t.ord(2), "approve").click();
+    await until(function () { return /Order 2 approved/.test(t.status()); }, "approve");
+    await wait(50);
+    check("V1 an unchanged count is not announced again", changes === 0, changes);
+    seen.disconnect();
+    var item = (await t.w.ShelfApi.getRisk({})).data.items.filter(function (i) { return i.product_id === "84077"; })[0];
+    var word = { HIGH: "High", MEDIUM: "Medium", LOW: "Low" }[item.risk_level];
+    t.act(t.stock("84077"), "edit").click();
+    var gauge = t.$(T("preview-gauge"));
+    var badge = function () { return t.$(T("preview-risk"), gauge); };
+    check("V2 the preview gauge shows the risk word and its shape", !!badge() && badge().textContent === word && !!badge().querySelector("use") && badge().getBoundingClientRect().height > 0, badge() ? badge().textContent : "none");
+    t.type(t.$(T("edit-on-hand")), "4321");
+    await until(function () { return /4,321/.test(gauge.textContent); }, "typed figure");
+    check("V2 a typed figure has no risk word", !badge() && !/\b(High|Medium|Low)\b/.test(gauge.textContent), gauge.textContent);
+    close(t);
+
+    var none = await open({ stub: function () {
+      var risk = ShelfApi.getRisk;
+      ShelfApi.getRisk = async function (p) { var r = await risk(p); r.data.items = []; return r; };
+      ShelfApi.getOrders = function () { return Promise.resolve({ ok: true, data: [] }); };
+    } });
+    await until(function () { return none.$(T("board")); }, "empty page");
+    var panel = none.$(T("stock-panel")), state = none.$(T("state") + '[data-kind="empty"]', panel);
+    check("V3 no stock: a kit empty state that says so, with nothing to clear", !!state && /No stock to show/.test(state.textContent) && !none.$("button", state), state ? state.textContent : "none");
+    check("V3 no stock: the headline does not claim all is well", /No stock/.test(none.$(T("stock-headline")).textContent), none.$(T("stock-headline")).textContent);
+    var empty = function () { return none.$$(T("state") + '[data-kind="empty"]', none.panel()); };
+    check("V3 no orders: the board view has one kit empty state", empty().length === 1 && /No purchase orders yet/.test(empty()[0].textContent), empty().length);
+    none.view("table");
+    check("V3 no orders: the table view has the same one", empty().length === 1 && /No purchase orders yet/.test(empty()[0].querySelector("b").textContent), empty().length ? empty()[0].textContent : "none");
+    close(none);
+    forget();
+  }
+
   (async function () {
     try {
       await tableFlow();
@@ -571,6 +612,7 @@
       await stockAndEditor();
       await layout(1440); await layout(1100); await layout(390);
       await states();
+      await pageItems();
       var src = (await (await fetch("../js/inventory.js")).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       check("inventory.js: no innerHTML, insertAdjacentHTML, document.write, eval or inline handlers", src.length > 8000 && !/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bon[a-z]+=["']/.test(src), src.length);
       check("inventory.js: no risk or action is worked out", !/(on_hand|reorder_point|safety_stock|days_of_cover|forecast_lead_time)\s*[<>]=?\s*[a-z]/i.test(src) && !/(risk_level|action)\s*=[^=]/.test(src));

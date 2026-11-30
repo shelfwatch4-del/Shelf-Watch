@@ -102,9 +102,9 @@ a{color:inherit}
 .nav a[aria-current="page"]:hover{color:var(--on-y)}
 .hdr-tools{margin-left:auto;display:flex;align-items:center;gap:10px}
 .led{display:inline-flex;align-items:center;gap:7px;padding:5px 9px;border:1px solid var(--ln);background:var(--pn);font:700 11px/1 var(--f-mono);letter-spacing:.1em;text-transform:uppercase}
-.led i{width:9px;height:9px;border-radius:50%;background:var(--me);box-shadow:0 0 0 3px color-mix(in srgb,var(--me) 25%,transparent)}
-.led.live i{background:var(--lo);box-shadow:0 0 0 3px color-mix(in srgb,var(--lo) 25%,transparent);animation:pulse 2s infinite}
-.led.down i{background:var(--hi);box-shadow:0 0 0 3px color-mix(in srgb,var(--hi) 25%,transparent)}
+.led i{width:9px;height:9px;background:var(--me);box-shadow:0 0 0 3px color-mix(in srgb,var(--me) 25%,transparent)}
+.led.live i{border-radius:50%;background:var(--lo);box-shadow:0 0 0 3px color-mix(in srgb,var(--lo) 25%,transparent);animation:pulse 2s 2}
+.led.down i{transform:rotate(45deg);background:var(--hi);box-shadow:0 0 0 3px color-mix(in srgb,var(--hi) 25%,transparent)}
 .led span,.hdr-tools .btn span{white-space:nowrap}
 @keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--lo) 0%,transparent)}}
 
@@ -403,7 +403,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .cellbar{display:grid;grid-template-columns:44px 3.6em;gap:8px;align-items:center;justify-content:end}
 .cellbar i{height:7px;background:var(--bin);position:relative;display:block}
 .cellbar i b{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--bar);transition:width var(--t-slow) var(--ease)}
-.cellbar.hot i b{background:var(--y);box-shadow:inset 0 0 0 1px #16212B}
+.cellbar.hot i b{background:repeating-linear-gradient(-45deg,var(--y) 0 3px,#16212B 3px 4px);box-shadow:inset 0 0 0 1px #16212B}
 .go{display:inline-flex;align-items:center;gap:4px;min-height:24px;font-weight:700;font-size:13px;text-decoration:none;border-bottom:2px solid var(--y);padding-bottom:1px}
 .go:hover svg{transform:translateX(3px)}
 .go svg{width:14px;height:14px;transition:transform var(--t-fast) var(--ease)}
@@ -430,6 +430,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 /* Footer buttons, and presenter mode: everything 15% larger, only where zoom works and never in print. */
 .foot-tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
 .foot-tools [aria-pressed="true"]{background:var(--y);color:var(--on-y)}
+.foot-tools [aria-pressed="true"]::after{content:"(on)"}
 @supports (zoom:1.15){@media screen{:root[data-size="large"]{zoom:1.15}}}
 .kv{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--ln);border:1px solid var(--ln)}
 .kv div{background:var(--pn);padding:10px 12px}
@@ -458,6 +459,13 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .chart .area{opacity:.9}
 .chart .dot{fill:var(--pn);stroke:var(--ink);stroke-width:2}
 .chart .band{stroke:var(--y);stroke-width:1.5}
+:root:not([data-theme="dark"]) .chart .band,:root:not([data-theme="dark"]) .legend .k-band{stroke:var(--ink);border-color:var(--ink)}
+.legend .k-band{border:1.5px solid var(--y);background:repeating-linear-gradient(45deg,var(--y) 0 2px,transparent 2px 5px)}
+.hm-marks{display:flex;flex-wrap:wrap;gap:6px var(--s5);font-size:13px;color:var(--mu);margin:var(--s4) 0 0}
+.hm-marks span{display:inline-flex;align-items:center;gap:6px}
+.hm-marks s{display:inline-block;width:22px;height:0;text-decoration:none}
+.hm-marks .k-rp{border-top:6px solid var(--y);outline:1px solid var(--ink)}
+.hm-marks .k-lt{border-top:2px dashed var(--hi)}
 .chart .pin{fill:var(--y);stroke:#16212B;stroke-width:2}
 .chart .annot{font:700 12px var(--f-body);fill:var(--ink)}
 .chart .annot-mu{font:600 11.5px var(--f-body);fill:var(--mu)}
@@ -481,6 +489,10 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mu);margin-top:10px}
 .legend span{display:inline-flex;align-items:center;gap:7px}
 .legend i{display:inline-block;width:16px;height:10px}
+.legend .an-key{width:14px;height:14px;border-radius:50%}
+.legend .an-key.served{width:16px;height:16px;background:var(--y);border:2px solid #16212B}
+.legend .an-key.base{width:12px;height:12px;border-radius:0;background:var(--bar)}
+.an-chip-sw{width:11px;height:11px;background:var(--c)}
 
 .hbars{display:grid;gap:4px}
 .hbar{display:grid;grid-template-columns:minmax(150px,40%) minmax(0,1fr) 4.5em;gap:14px;align-items:center;padding:6px 8px;margin:0 -8px;transition:background var(--t-fast),opacity var(--t-mid)}
@@ -495,6 +507,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .hbar.ns .trk b{background:repeating-linear-gradient(-45deg,var(--c) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 1.5px var(--c)}
 .hbar .v{font:800 22px/1 var(--f-display);text-align:right;font-variant-numeric:tabular-nums}
 .hbars.dim .hbar:not(.hot){opacity:.32}
+.hbars.dim .hbar:hover{opacity:1}
 .scale-note{display:flex;justify-content:space-between;font:600 11px var(--f-mono);color:var(--mu);border-top:1px solid var(--ln);margin-top:8px;padding-top:6px}
 
 .div{display:grid;gap:0;container-type:inline-size}
@@ -559,7 +572,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .gauge text{font:600 11px var(--f-mono);fill:var(--mu)}
 .gauge .t-strong{font:700 12px var(--f-body);fill:var(--ink)}
 .gauge .g-tank{fill:var(--bin);stroke:var(--pl);stroke-width:2}
-.gauge .g-fill{fill:var(--bar)} .gauge .HIGH{fill:var(--hi)} .gauge .MEDIUM{fill:var(--me)} .gauge .LOW{fill:var(--lo)} /* the class the API returned */
+.gauge .g-fill{fill:var(--bar)} .gauge .HIGH{fill:var(--hi);stroke:var(--hi-t)} .gauge .MEDIUM{fill:var(--me);stroke:var(--me-t)} .gauge .LOW{fill:var(--lo);stroke:var(--lo-t)} .gauge .g-fill{stroke-width:2} /* the class the API returned */
 .gauge .need{stroke:var(--hi);stroke-width:2;stroke-dasharray:6 4}
 .gauge .lead{fill:none;stroke:var(--ink)} .gauge .g-base{fill:var(--solid)}
 .gauge .rop,.balance .rop{fill:var(--y);stroke:#16212B;stroke-width:1.5}
@@ -588,6 +601,12 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .mcell:focus-visible{outline:3px solid var(--y);outline-offset:3px}
 :root:not([data-theme="dark"]) :is(.mcell,.sortbtn,.bin):focus-visible{outline-offset:3px}
 .mcell[aria-pressed="true"]{border:2px solid var(--y);box-shadow:3px 3px 0 var(--y)}
+/* Day shift: one ink outline, even on all four sides. The panel line inside it keeps it clear of a dark cell. */
+:root:not([data-theme="dark"]) .mcell[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),inset 0 0 0 2px var(--pn)}
+.an-iv{position:relative;height:22px;margin-top:var(--s4);background:var(--bin);border:1px solid var(--ln)}
+.an-iv .range{position:absolute;top:0;bottom:0;background:var(--ysoft);border:2px solid var(--y)}
+:root:not([data-theme="dark"]) .an-iv .range{outline:1px solid var(--ink)}
+.an-iv .pin{position:absolute;top:-6px;width:12px;height:32px;margin-left:-6px;background:var(--y);border:2px solid #16212B}
 .mcell .k{font:700 11px var(--f-mono);letter-spacing:.08em;opacity:.86}
 .mcell .cnt{font:800 38px/1 var(--f-display)}
 .mcell .pol{font-size:12px;line-height:1.3;opacity:.9}
@@ -646,8 +665,10 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
 
 .bin{all:unset;cursor:pointer;display:inline-flex;flex-direction:column;align-items:center;gap:6px;width:56px;font-size:11px;color:var(--mu)}
 .bin .tank{position:relative;width:100%;height:150px;background:var(--bin);border:2px solid var(--pl);border-bottom:6px solid var(--pl)}
-.bin.HIGH{--c:var(--hi)} .bin.MEDIUM{--c:var(--me)} .bin.LOW{--c:var(--lo)}
-.bin .fill{position:absolute;inset:auto 0 0 0;height:var(--h,0%);background:var(--c)}
+.bin.HIGH{--c:var(--hi);--ct:var(--hi-t)} .bin.MEDIUM{--c:var(--me);--ct:var(--me-t)} .bin.LOW{--c:var(--lo);--ct:var(--lo-t)}
+.bin .fill{position:absolute;inset:auto 0 0 0;height:var(--h,0%);background:var(--c);border-top:2px solid var(--ct)}
+.bin .lbl{display:flex;align-items:center;gap:3px;white-space:nowrap}
+.bin .ico{width:12px;height:12px;flex:none;fill:var(--c);stroke:var(--ct);stroke-width:2;overflow:visible}
 .bin .rp{position:absolute;left:-4px;right:-4px;bottom:var(--rp,0%);height:6px;background:var(--y);border:1px solid var(--ink)}
 .bin .lt{position:absolute;left:-4px;right:-4px;bottom:var(--lt,0%);border-top:2px dashed var(--hi)}
 
@@ -693,7 +714,7 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
   .sec-h{grid-template-columns:1fr;gap:6px}
   .sec-h .no{font-size:48px}
   .sec-h h2{font-size:32px}
-  .hdr-tools .led span{display:none}
+  .hdr-tools .led .more{display:none}
   .route a span{display:none}
   .route li[aria-current="step"] a span{display:block;position:absolute;top:34px;left:50%;width:150px;margin-left:-75px;text-align:center}
   .route li:first-child[aria-current="step"] a span{left:0;margin-left:0;text-align:left}
@@ -728,10 +749,13 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
   .foot .wrap{grid-template-columns:1fr}
   .stat .val{font-size:40px}
 }
-@media (max-width:380px){
-  .brand{font-size:26px}
+@media (max-width:420px){
+  .brand{font-size:26px;gap:7px}
   .hdr .wrap{gap:8px 6px}
   .hdr-tools{gap:6px}
+  .hdr-tools .led{gap:5px;padding:5px;letter-spacing:.04em}
+  .hdr-tools .btn{gap:5px;padding:5px 7px}
+  .hdr-tools .ic{width:15px;height:15px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
@@ -839,8 +863,8 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
       <a href="#" aria-current="page"><svg class="ic"><use href="#i-clip"/></svg><span>Analysis</span></a>
     </nav>
     <div class="hdr-tools">
-      <span class="led" title="Data source: sample files (mock mode)"><i></i><span>Mock data</span></span>
-      <button class="btn btn-sm" data-theme-toggle aria-pressed="false" aria-label="Night shift theme"><svg class="ic"><use href="#i-sun"/></svg><span>Day shift</span></button>
+      <span class="led" title="Data source: sample files (mock mode)"><i></i><span>Mock<span class="more"> data</span></span></span>
+      <button class="btn btn-sm" data-theme-toggle title="Switch to Night shift"><svg class="ic"><use href="#i-sun"/></svg><span>Day shift</span></button>
     </div>
   </div>
 </header>
@@ -1092,7 +1116,7 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
             <div class="card-body">
               <p class="headline">Next week is forecast at <mark>902 units</mark>, below the 12-week average of 1,205. The real figure should land between 309 and 1,187 in 8 of 10 weeks.</p>
               <div class="chart" id="ch-hist" role="img" aria-label="Line chart of weekly units from 12 September to 28 November, with the forecast for 5 December"></div>
-              <div class="legend"><span><i style="background:var(--ink);height:3px"></i>Units sold</span><span><i style="border:1.5px solid var(--y);background:repeating-linear-gradient(45deg,var(--y) 0 2px,transparent 2px 5px)"></i>Likely range (p10 to p90)</span><span><i style="background:var(--y);border:2px solid #16212B;border-radius:50%;width:11px;height:11px"></i>Forecast</span></div>
+              <div class="legend"><span><i style="background:var(--ink);height:3px"></i>Units sold</span><span><i class="k-band"></i>Likely range (p10 to p90)</span><span><i style="background:var(--y);border:2px solid #16212B;border-radius:50%;width:11px;height:11px"></i>Forecast</span></div>
             </div>
             <div class="card-foot"><span class="src mock"><svg class="ic" style="width:14px;height:14px"><use href="#i-db"/></svg>Sample data · mock mode</span><span class="hint">Move the pointer over the chart.</span></div>
           </div>
@@ -1110,6 +1134,7 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
               <div class="card-body">
                 <p class="headline" style="font-size:16px">Lower is better. Only the served model and the best baseline are coloured.</p>
                 <div class="chart" id="ch-score"></div>
+                <div class="legend"><span><i class="an-key served"></i>served model</span><span><i class="an-key base"></i>best baseline</span></div>
               </div>
             </div>
           </div>
@@ -1158,7 +1183,9 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
             </div>
             <div class="card reveal">
               <div class="card-tape"><span class="loc">A7-02</span><h3>Stock against the rule</h3><div class="act"><span class="stamp now" id="stampdemo">Order now</span></div></div>
-              <div class="card-body"><div id="gauge"></div></div>
+              <div class="card-body"><div id="gauge"></div>
+                <div class="an-iv" role="img" aria-label="The model expects between 309 and 1,187 units, with 902 as its central value. The scale runs from 0 to 1,500 units."><span class="range" style="left:20.6%;width:58.5%"></span><span class="pin" style="left:60.1%"></span></div>
+                <p class="hint" style="margin-top:12px">Forecast interval, p10 to p90.</p></div>
             </div>
           </div>
           <div class="card reveal">
@@ -1188,7 +1215,7 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
         </div>
       </section>
 
-      <div class="cols c-6-6" style="margin:-32px 0 56px"><div class="card reveal"><div class="card-tape"><span class="loc">A7-08</span><h3>Shelf bin</h3></div><div class="card-body" id="bins" style="padding-top:70px"></div></div><div class="card reveal"><div class="card-tape"><span class="loc">A7-09</span><h3>Split timeline and check stamp</h3></div><div class="card-body"><ol class="weeks"><li class="seg-train" style="flex-grow:34"><strong>Train</strong><span>34 weeks</span></li><li class="seg-val" style="flex-grow:9"><strong>Validation</strong><span>9 weeks</span></li><li class="seg-test" style="flex-grow:8"><strong>Test</strong><span>8 weeks</span></li></ol><div class="btn-row" style="gap:16px"><span class="stamp pass"><svg class="ic"><use href="#i-check"/></svg>Passed</span><span class="stamp fail"><svg class="ic"><use href="#i-x"/></svg>Overlap found</span></div></div></div></div>
+      <div class="cols c-6-6" style="margin:-32px 0 56px"><div class="card reveal"><div class="card-tape"><span class="loc">A7-08</span><h3>Shelf bin</h3></div><div class="card-body" style="padding-top:70px"><div id="bins"></div><div class="hm-marks"><span><s class="k-rp"></s>Reorder point</span><span><s class="k-lt"></s>Demand while the delivery is on its way</span></div></div></div><div class="card reveal"><div class="card-tape"><span class="loc">A7-09</span><h3>Split timeline and check stamp</h3></div><div class="card-body"><ol class="weeks"><li class="seg-train" style="flex-grow:34"><strong>Train</strong><span>34 weeks</span></li><li class="seg-val" style="flex-grow:9"><strong>Validation</strong><span>9 weeks</span></li><li class="seg-test" style="flex-grow:8"><strong>Test</strong><span>8 weeks</span></li></ol><div class="btn-row" style="gap:16px"><span class="stamp pass"><svg class="ic"><use href="#i-check"/></svg>Passed</span><span class="stamp fail"><svg class="ic"><use href="#i-x"/></svg>Overlap found</span></div></div></div></div>
 
       <!-- ============================== 08 STATES ============================== -->
       <section class="sec" id="s8">
@@ -1252,7 +1279,7 @@ function hatchDefs(svg){var id='h'+(++uid),d=S('defs');
 
 /* ---------- theme ---------- */
 var root=document.documentElement;
-function paintToggle(){var t=root.dataset.theme;$$('[data-theme-toggle]').forEach(function(b){b.setAttribute('aria-pressed',String(t==='dark'));b.querySelector('span').textContent=t==='dark'?'Night shift':'Day shift';b.querySelector('use').setAttribute('href',t==='dark'?'#i-moon':'#i-sun')})}
+function paintToggle(){var t=root.dataset.theme;$$('[data-theme-toggle]').forEach(function(b){b.title='Switch to '+(t==='dark'?'Day shift':'Night shift');b.querySelector('span').textContent=t==='dark'?'Night shift':'Day shift';b.querySelector('use').setAttribute('href',t==='dark'?'#i-moon':'#i-sun')})}
 $$('[data-theme-toggle]').forEach(function(b){b.addEventListener('click',function(){var t=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('shelfwatch-theme',t)}catch(e){}paintToggle();paintSwatches()})});
 paintToggle();
 
@@ -1293,7 +1320,7 @@ paintSwatches();
 
 /* ---------- sliders ---------- */
 function paintRange(r){var p=(r.value-r.min)/(r.max-r.min)*100;r.style.setProperty('--p',p+'%');var o=$('output[for="'+r.id+'"]');o.textContent='';o.append(String(r.value),H('small',{text:r.dataset.unit}))}
-$$('.range').forEach(function(r){paintRange(r);r.addEventListener('input',function(){paintRange(r)})});
+$$('input.range').forEach(function(r){paintRange(r);r.addEventListener('input',function(){paintRange(r)})});
 $('#reset-sl').addEventListener('click',function(){[['#sl1',1],['#sl2',95],['#sl3',3]].forEach(function(p){var r=$(p[0]);r.value=p[1];paintRange(r)})});
 
 /* ---------- glyphs: XYZ, demand pattern, lifecycle ---------- */
@@ -1428,10 +1455,10 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
 })();
 
 /* ---------- chart 2: importance bars, cross-highlight by group ---------- */
-(function(){var IMP=[['Average weekly units, last 4 weeks','roll_mean_4','base',26.2],['Month of the year','month','base',12.9,1],['Average weekly units, last 8 weeks','roll_mean_8','base',11.0],['Week of the year','week_of_year','base',10.5,1],['Average weekly units, all past weeks','prod_past_mean','base',9.0],['Customers last week','prev_customers','base',6.6],['Variability, all past weeks','prod_past_std','base',6.1],['Average price last week','prev_avg_price','base',4.6]];
-  var box=$('#imp');IMP.forEach(function(r,i){box.append(H('div',{class:'hbar'+(r[4]?' ns':''),'data-g':r[4]?'ns':'served',style:'--c:var(--c-base);--i:'+i+';--w:'+(r[3]/30*100)+'%'},[
-    H('span',{class:'nm'},[r[0],r[4]?H('span',{class:'tag-ns',style:'margin-left:8px',text:'not served'}):null,H('small',{text:r[1]})]),H('span',{class:'trk'},[H('b',{class:'grow grow-x'})]),H('span',{class:'v',text:r[3].toFixed(1)+'%'})]))});
-  var lg=$('#grp-legend');[['served','In the served set'],['ns','Not in the served set']].forEach(function(p){var b=H('button',{class:'fchip','aria-pressed':'false',type:'button'},[p[1]]);
+(function(){var IMP=[['Average weekly units, last 4 weeks','roll_mean_4','base',26.2],['Month of the year','month','base',12.9,1],['Average weekly units, last 8 weeks','roll_mean_8','base',11.0],['Week of the year','week_of_year','base',10.5,1],['Average weekly units, all past weeks','prod_past_mean','base',9.0],['Customers last week','prev_customers','base',6.6],['Variability, all past weeks','prod_past_std','base',6.1],['Average price last week','prev_avg_price','base',4.6],['Same weeks last year','yoy_mean_5w','g3',3.2]];
+  var GROUP={base:'Core',g3:'Last year'},box=$('#imp');IMP.forEach(function(r,i){box.append(H('div',{class:'hbar'+(r[4]?' ns':''),'data-g':r[2],style:'--c:var(--c-'+r[2]+');--i:'+i+';--w:'+(r[3]/30*100)+'%'},[
+    H('span',{class:'nm'},[r[0],r[4]?H('span',{class:'tag-ns',style:'margin-left:8px',text:'not served'}):null,H('small',{text:GROUP[r[2]]+' · '+r[1]})]),H('span',{class:'trk'},[H('b',{class:'grow grow-x'})]),H('span',{class:'v',text:r[3].toFixed(1)+'%'})]))});
+  var lg=$('#grp-legend');[['base','Core'],['g3','Last year']].forEach(function(p){var b=H('button',{class:'fchip','aria-pressed':'false',type:'button'},[H('i',{class:'an-chip-sw',style:'--c:var(--c-'+p[0]+')','aria-hidden':'true'}),p[1]]);
     b.addEventListener('click',function(){var on=b.getAttribute('aria-pressed')!=='true';$$('button',lg).forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed',String(on));box.classList.toggle('dim',on);$$('.hbar',box).forEach(function(h){h.classList.toggle('hot',on&&h.dataset.g===p[0])})});lg.append(b)})})();
 
 /* ---------- chart 3: scoreboard lollipop with tie bracket ---------- */
@@ -1442,7 +1469,8 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
   D.forEach(function(d,i){var cy=m.t+i*rh+rh/2,hl=d[2];
     svg.append(S('text',{x:m.l-10,y:cy+4,'text-anchor':'end',class:'ax',style:hl?'fill:var(--ink);font-weight:700':''},d[0]));
     svg.append(S('line',{x1:x(lo),x2:x(d[1]),y1:cy,y2:cy,stroke:hl?'var(--ink)':'var(--ln)','stroke-width':hl?2:1.5}));
-    svg.append(S('circle',{cx:x(d[1]),cy:cy,r:hl?7:4.5,class:'grow',style:'--i:'+i+';fill:'+(hl==='served'?'var(--y)':hl?'var(--bar)':'var(--mu)')+';stroke:'+(hl?'#16212B':'none')+';stroke-width:2;transform-origin:center'}));
+    if(hl==='base')svg.append(S('rect',{x:x(d[1])-6,y:cy-6,width:12,height:12,class:'base-mark fade',style:'fill:var(--bar)'}));
+    else svg.append(S('circle',{cx:x(d[1]),cy:cy,r:hl?7:4.5,class:'grow',style:'--i:'+i+';fill:'+(hl?'var(--y)':'var(--mu)')+';stroke:'+(hl?'#16212B':'none')+';stroke-width:2;transform-origin:center'}));
     svg.append(S('text',{x:x(d[1])+(hl?12:9),y:cy+4,class:'ax',style:hl?'fill:var(--ink);font-weight:700':''},d[1].toFixed(1)))});
   var bx=x(48)+48,y0=m.t+rh/2,y1=m.t+rh*1.5;svg.append(S('path',{d:'M'+(bx-6)+' '+y0+' H'+bx+' V'+y1+' H'+(bx-6),fill:'none',stroke:'var(--ink)','stroke-width':1.5,class:'fade'}));
   svg.append(S('text',{x:bx+6,y:(y0+y1)/2+4,class:'annot fade'},'tied, 0.1 pts'));
@@ -1488,7 +1516,8 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
   svg.append(S('path',{d:'M'+OH.map(function(v,i){return x(i)+' '+y(v)}).join('L'),class:'line',pathLength:1,style:'--len:1'}));
   Object.keys(OR).forEach(function(i){svg.append(S('path',{d:'M'+x(i)+' '+(y(OR[i])-7)+'l7 7-7 7-7-7z',class:'best fade'}))});svg.append(S('text',{x:x(0),y:218,class:'ax'},'10 Oct'));svg.append(S('text',{x:x(11),y:218,'text-anchor':'end',class:'ax'},'26 Dec'));$('#ch-replay').append(svg);
   OH.forEach(function(v,i){$('#cal').append(H('i',{class:UN[i]?'on':'',title:'Week '+(i+1)+(UN[i]?': stockout':''),text:UN[i]?'×':''}))})})();
-[['85099B','HIGH',18,40,62,'runs out in 3 days'],['22423','MEDIUM',52,38,60,'below the reorder point'],['47566','LOW',84,30,55,'covers 5 weeks']].forEach(function(b){var n=H('button',{class:'bin '+b[1],type:'button',style:'margin-right:14px;--h:'+b[2]+'%;--lt:'+b[3]+'%;--rp:'+b[4]+'%'},[H('span',{class:'tank'},[H('i',{class:'fill'}),H('u',{class:'rp'}),H('u',{class:'lt'})]),H('span',{},[b[0]]),H('span',{class:'tip'},[H('b',{text:b[0]}),' '+b[5]])]);bindTilt(n,6);$('#bins').append(n)});
+function mark(risk){var s=S('svg',{class:'ico',viewBox:'0 0 12 12','aria-hidden':'true'});s.append(S('use',{href:'#i-'+{HIGH:'tri',MEDIUM:'dia',LOW:'dot'}[risk]}));return s}
+[['85099B','HIGH',18,40,62,'runs out in 3 days'],['22423','MEDIUM',52,38,60,'below the reorder point'],['47566','LOW',84,30,55,'covers 5 weeks']].forEach(function(b){var n=H('button',{class:'bin '+b[1],type:'button',style:'margin-right:14px;--h:'+b[2]+'%;--lt:'+b[3]+'%;--rp:'+b[4]+'%'},[H('span',{class:'tank'},[H('i',{class:'fill'}),H('u',{class:'rp'}),H('u',{class:'lt'})]),H('span',{class:'lbl'},[mark(b[1]),b[0]]),H('span',{class:'tip'},[H('b',{text:b[0]}),' '+b[5]])]);bindTilt(n,6);$('#bins').append(n)});
 
 /* ---------- pictogram: isotype cartons + chance grid ---------- */
 (function(){var units=902,per=100,n=Math.floor(units/per),part=(units%per)/per,box=$('#iso');

@@ -134,9 +134,11 @@
   var THEME_KEY = "shelfwatch-theme";
   function isDark() { return document.documentElement.dataset.theme === "dark"; }
 
+  // The name is the visible word, the theme in use (WCAG 2.5.3), so the button has no pressed state: a name that changes
+  // and a state would contradict each other. The title says what a press does.
   function paintThemeButton(button) {
     var dark = isDark();
-    button.setAttribute("aria-pressed", dark ? "true" : "false");
+    button.title = "Switch to " + (dark ? "Day shift" : "Night shift");
     replace(button, icon(dark ? "moon" : "sun"), el("span", { text: dark ? "Night shift" : "Day shift" }));
   }
 
@@ -289,7 +291,7 @@
   }
 
   function buildHeader() {
-    var themeBtn = el("button", { type: "button", class: "btn btn-sm", "aria-label": "Night shift theme", "data-test": "theme-toggle" });
+    var themeBtn = el("button", { type: "button", class: "btn btn-sm", "data-test": "theme-toggle" });
     paintThemeButton(themeBtn);
     themeBtn.addEventListener("click", function () { toggleTheme(themeBtn); });
     var nav = el("nav", { class: "nav", "aria-label": "Pages", "data-test": "nav" }, PAGES.map(function (p) {

@@ -120,7 +120,7 @@
     var saved = null;
     try { saved = w.localStorage.getItem("shelfwatch-theme"); } catch (e) { /* blocked */ }
     var was = root.dataset.theme, e = press(w, body, "t");
-    check("t switches the theme and the button with it", root.dataset.theme !== was && e.defaultPrevented && q("theme-toggle").getAttribute("aria-pressed") === String(root.dataset.theme === "dark"));
+    check("t switches the theme and the button with it", root.dataset.theme !== was && e.defaultPrevented && q("theme-toggle").textContent === (root.dataset.theme === "dark" ? "Night shift" : "Day shift"));
     press(w, body, "T", { shiftKey: true });
     check("T switches it back", root.dataset.theme === was);
     ["ctrlKey", "metaKey", "altKey", "repeat"].forEach(function (mod) {
@@ -318,11 +318,12 @@
     var f = await page(PAGES[0], 1440), d = f.contentDocument, root = d.documentElement, btn = d.querySelector(T("theme-toggle"));
     var store = f.contentWindow.localStorage, saved = null;
     try { saved = store.getItem("shelfwatch-theme"); } catch (e) { /* storage blocked */ }
-    function state() { return [root.dataset.theme, btn.getAttribute("aria-pressed"), btn.textContent, btn.querySelector("use").getAttribute("href")].join("|"); }
-    var DAY = "light|false|Day shift|#i-sun", NIGHT = "dark|true|Night shift|#i-moon", first = state();
+    function state() { return [root.dataset.theme, btn.getAttribute("aria-label") || btn.textContent, btn.hasAttribute("aria-pressed"), btn.textContent, btn.querySelector("use").getAttribute("href")].join("|"); }
+    var DAY = "light|Day shift|false|Day shift|#i-sun", NIGHT = "dark|Night shift|false|Night shift|#i-moon", first = state();
     check("theme button starts in a valid state", first === DAY || first === NIGHT, first);
     btn.click();
-    check("theme button switches theme, label, icon and aria-pressed", state() === (first === DAY ? NIGHT : DAY), state());
+    check("theme button switches theme, name and icon together, with no pressed state", state() === (first === DAY ? NIGHT : DAY), state());
+    check("theme button says what a press does", btn.title === "Switch to " + (btn.textContent === "Day shift" ? "Night shift" : "Day shift"), btn.title);
     var kept = null; try { kept = store.getItem("shelfwatch-theme"); } catch (e) { kept = root.dataset.theme; }
     check("theme choice is stored", kept === root.dataset.theme, kept);
     btn.click();

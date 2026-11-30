@@ -41,6 +41,106 @@
 
   var NAMES = ["lineage", "features", "tuning", "evaluation", "backtest", "explain", "output", "log"];
 
+  // A1 to A5 and A7, in frames of their own: a section loads when opened, so the API is stubbed just before.
+  async function states() {
+    var f, w, d;
+    var $ = function (s, r) { return (r || d).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || d).querySelectorAll(s)); };
+    var pane = function (id) { return $(T("pane-" + id)); };
+    var of = function (id, kind) { return $$(T("state") + '[data-kind="' + kind + '"]', pane(id)); };
+    var go = function (id) { $$(T("section-btn"))[NAMES.indexOf(id)].click(); };
+    var retry = function (id) { var b = $(T("retry"), pane(id)); if (b) b.click(); return !!b; };
+    var NO = { ok: false, data: null, error: "Stubbed outage.", status: 500 };
+    async function fresh(hash) {
+      if (f) f.remove();
+      f = document.createElement("iframe"); f.style.width = "1100px"; document.body.appendChild(f);
+      var done = new Promise(function (r) { f.addEventListener("load", r, { once: true }); });
+      f.src = "../analysis.html?s=" + hash + "#" + hash;
+      await done; w = f.contentWindow; d = f.contentDocument;
+      await until(function () { return $$(T("section-btn")).length === 8; }, "fresh " + hash);
+    }
+    // Replaces one API call: "wait" holds it, "down" fails it, "ok" is the real one.
+    function stub(name) {
+      var real = w.ShelfApi[name], s = { mode: "ok", held: [], release: function (answer) { s.held.splice(0).forEach(function (h) { h.done(answer || real.apply(null, h.args)); }); } };
+      w.ShelfApi[name] = function () {
+        var args = arguments;
+        if (s.mode === "down") return Promise.resolve(NO);
+        if (s.mode === "wait") return new Promise(function (done) { s.held.push({ done: done, args: args }); });
+        return real.apply(null, args);
+      };
+      return s;
+    }
+
+    await fresh("tuning");
+    var trials = (await w.ShelfApi.getTuning()).data.trials.filter(function (t) { return t.mean_val_wape !== null; });
+    await until(function () { return $(T("as-table"), pane("tuning")); }, "tuning");
+    $(T("as-table"), pane("tuning")).click();
+    check("A5 the tuning table lists every trial plotted", trials.length > 6 && $$(T("row"), pane("tuning")).length === trials.length && !!$(T("th") + '[data-key="trial_no"]', pane("tuning")), $$(T("row"), pane("tuning")).length + " rows, " + trials.length + " trials");
+    check("A5 the chart's sentence says so", /Show as table lists every trial/.test($(T("chart"), pane("tuning")).getAttribute("aria-label")), $(T("chart"), pane("tuning")).getAttribute("aria-label"));
+
+    var weeks = stub("getForecast"); weeks.mode = "wait";
+    go("explain"); await until(function () { return weeks.held.length; }, "week list call");
+    check("A1 Explain shows loading while the weeks load", of("explain", "loading").length === 1, of("explain", "loading").length);
+    weeks.release(NO); weeks.mode = "ok"; await wait(400);
+    check("A1 a failed week list shows an error with Retry", of("explain", "error").length === 1 && !!$(T("retry"), pane("explain")), pane("explain").textContent.slice(0, 120));
+    if (!retry("explain")) $(T("ex-product"), pane("explain")).dispatchEvent(new w.Event("change"));
+    await until(function () { return $(T("waterfall"), pane("explain")); }, "explain after retry");
+    check("A1 Retry loads the weeks and the explanation", $(T("ex-week"), pane("explain")).options.length > 0 && !of("explain", "error").length, $(T("ex-week"), pane("explain")).options.length);
+    var slow = stub("getExplain"); slow.mode = "wait";
+    var pick = $(T("ex-product"), pane("explain"));
+    $(T("ex-week"), pane("explain")).dispatchEvent(new w.Event("change")); await wait(50);
+    weeks.mode = "wait"; pick.selectedIndex = 1; pick.dispatchEvent(new w.Event("change")); await wait(50);
+    slow.release(); await wait(400);
+    check("A1 a new product drops the older explanation", of("explain", "loading").length === 1 && !$(T("waterfall"), pane("explain")), of("explain", "loading").length);
+
+    await fresh("output");
+    var list = stub("getProducts"); list.mode = "down";
+    go("backtest"); await until(function () { return $(T("compare"), pane("backtest")); }, "backtest");
+    await wait(200);
+    check("A2 a failed product list shows an error with Retry", of("backtest", "error").length === 1 && !!$(T("retry"), pane("backtest")) && !/product list is not available/.test(pane("backtest").textContent), pane("backtest").textContent.slice(-160));
+    list.mode = "ok"; retry("backtest"); await wait(800);
+    check("A2 Retry adds the product picker and draws the replay", !!$(T("bt-product"), pane("backtest")) && !!$(T("calendar"), pane("backtest")) && !of("backtest", "error").length, !!$(T("bt-product"), pane("backtest")));
+
+    var logs = stub("getLogs"), health = stub("getHealth"); logs.mode = health.mode = "wait";
+    go("log"); await until(function () { return logs.held.length; }, "log call");
+    check("A4 the log and the row counts show loading", of("log", "loading").length === 2, of("log", "loading").length);
+    check("A4 the band does not say there are no requests while loading", /Loading/.test($(T("takeaway"), pane("log")).textContent), $(T("takeaway"), pane("log")).textContent);
+    logs.release(NO); health.release(NO); await wait(200);
+    check("A4 a failure shows an error with Retry in both", of("log", "error").length === 2, of("log", "error").length);
+    if (!retry("log")) $(T("log-refresh"), pane("log")).click();
+    await wait(100);
+    check("A4 Retry shows loading again", of("log", "loading").length === 2, of("log", "loading").length);
+    logs.release(); health.release(); await until(function () { return $(T("log-table"), pane("log")); }, "log rows");
+    $(T("log-refresh"), pane("log")).click(); await wait(100);
+    check("A4 a refresh keeps the rows, with no loading blocks", !!$(T("log-table"), pane("log")) && !of("log", "loading").length, of("log", "loading").length);
+    logs.release(); health.release();
+
+    await fresh("lineage");
+    var r = await w.ShelfApi.predict({ product_id: "85123A", lead_time_weeks: 1, service_level: 0.95, on_hand: null });
+    w.sessionStorage.setItem("shelfwatch-last-prediction", JSON.stringify({ request: { product_id: "85123A" }, result: r.data, description: "TEST", savedAt: "2011-12-01T10:00:00Z" }));
+    var ex = stub("getExplain"); ex.mode = "wait";
+    go("output"); await until(function () { return ex.held.length; }, "feature call");
+    var box = function () { return $$(T("step-box"), pane("output"))[1]; };
+    check("A3 the feature details show the kit loading state", !!$(T("state") + '[data-kind="loading"]', box()), box().textContent);
+    ex.release(NO); ex.mode = "ok"; await wait(200);
+    check("A3 a failure shows the kit error state with Retry", !!$(T("state") + '[data-kind="error"] ' + T("retry"), box()) && /feature details could not be loaded/.test(box().textContent), box().textContent);
+    retry("output"); await wait(500);
+    check("A3 Retry shows the features", /Features built/.test(box().textContent) && !$(T("state"), box()), box().textContent);
+
+    var printed = 0, onButton = null;
+    w.print = function () { printed++; onButton = d.activeElement; };
+    var btn = $(T("print-all"));
+    // A browser drops the focus from a button it disables; blur() makes that certain here.
+    btn.focus(); btn.click(); btn.blur();
+    await until(function () { return printed === 1; }, "A7 print");
+    check("A7 Print all sections gives the focus back", onButton === btn && d.activeElement === btn, d.activeElement.tagName);
+    var other = $$(T("section-btn"))[0]; other.focus();
+    d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key: "p", ctrlKey: true, bubbles: true, cancelable: true }));
+    await until(function () { return printed === 2; }, "A7 Ctrl+P");
+    check("A7 Ctrl+P leaves the focus where it was", d.activeElement === other, d.activeElement.tagName);
+    w.sessionStorage.removeItem("shelfwatch-last-prediction");
+    f.remove();
+  }
+
   // Deep links, printing and presenter mode, each in a fresh frame.
   async function extras() {
     var f = document.createElement("iframe"), w, d;
@@ -475,6 +575,7 @@
       var bad = d.body.textContent.match(/.{0,20}(undefined|NaN|\[object).{0,20}/);
       check("no placeholder text left behind", !bad, bad && bad[0]);
       await extras();
+      await states();
     } catch (e) {
       check("no exceptions", false, e && e.stack || e);
     }

@@ -48,6 +48,7 @@
 .hbar.ns .trk b{background:repeating-linear-gradient(-45deg,var(--c) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 1.5px var(--c)}
 .hbar .v{font:800 22px/1 var(--f-display);text-align:right;font-variant-numeric:tabular-nums}
 .hbars.dim .hbar:not(.hot){opacity:.32}
+.hbars.dim .hbar:hover{opacity:1} /* a dimmed row can still be read */
 .scale-note{display:flex;justify-content:space-between;font:600 11px var(--f-mono);color:var(--mu);border-top:1px solid var(--ln);margin-top:8px;padding-top:6px}
 .div{display:grid;gap:0;container-type:inline-size}
 .div-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(220px,1.8fr) 5.2em 10em;gap:14px;align-items:center;padding:10px 10px;border-bottom:1px solid var(--ln2);position:relative;transition:background var(--t-fast)}
@@ -133,7 +134,8 @@
 .mcell:focus-visible{outline:3px solid var(--y);outline-offset:3px} /* clear of the pressed cell's yellow shadow */
 :root:not([data-theme="dark"]) & :is(.mcell,.sortbtn,.bin):focus-visible{outline-offset:3px}
 .mcell[aria-pressed="true"]{border:2px solid var(--y);box-shadow:3px 3px 0 var(--y)}
-:root:not([data-theme="dark"]) & .mcell[aria-pressed="true"]{border-color:var(--ink)}
+/* Day shift: one ink outline, even on all four sides. The panel line inside it keeps it clear of a dark cell. */
+:root:not([data-theme="dark"]) & .mcell[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),inset 0 0 0 2px var(--pn)}
 .mcell .k{font:700 11px var(--f-mono);letter-spacing:.08em;opacity:.86}
 .mcell .cnt{font:800 38px/1 var(--f-display)}
 .mcell .pol{font-size:12px;line-height:1.3;opacity:.9}

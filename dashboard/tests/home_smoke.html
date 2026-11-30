@@ -39,6 +39,67 @@
       forecast_weekly: 50, forecast_lead_time: 60, reorder_point: 80, days_to_reorder: 3, recommended_order_qty: 120, revenue_at_risk: 500 }, extra || {});
   }
 
+  // index.html with a stub that runs before the page script.
+  async function stubbedPage(stub, width) {
+    var html = await (await fetch("../index.html")).text();
+    html = html.replace("<head>", '<head><base href="' + new URL("../", location.href).href + '">')
+      .replace('<script src="js/home.js">', "<script>(" + stub.toString() + ")()<\/script><script src=\"js/home.js\">");
+    var f = document.createElement("iframe"); f.style.width = (width || 1100) + "px"; f.srcdoc = html; document.body.appendChild(f);
+    await loaded(f);
+    return f;
+  }
+
+  // H1 to H3: every part has its own loading, error and empty state.
+  async function states() {
+    var f = await stubbedPage(function () {
+      var risk = ShelfApi.getRisk, info = ShelfApi.getModelInfo;
+      window.__mode = "wait"; window.__info = "down"; window.__held = [];
+      var no = { ok: false, data: null, error: "Stubbed outage.", status: 500 };
+      ShelfApi.getRisk = function (p) {
+        if (window.__mode === "wait") return new Promise(function (r) { window.__held.push(r); });
+        if (window.__mode === "down") return Promise.resolve(no);
+        if (window.__mode === "empty") return Promise.resolve({ ok: true, data: { items: [], summary: { n_high: 0, n_medium: 0, n_low: 0, total_revenue_at_risk: 0 } } });
+        return risk(p);
+      };
+      ShelfApi.getModelInfo = function () { return window.__info === "down" ? Promise.resolve(no) : info(); };
+    });
+    var w = f.contentWindow, d = f.contentDocument;
+    var $ = function (s, r) { return (r || d).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
+    var parts = function () { return [$(T("stat-strip")), $(T("pick-summary")).closest(T("card")), $(T("wall")).closest(T("card"))]; };
+    var kind = function (k) { return parts().map(function (p) { return $$(T("state") + '[data-kind="' + k + '"]', p).length; }).join(); };
+    var move = function () { var i = $("#ctl-lead"); i.value = i.value === "2" ? "3" : "2"; i.dispatchEvent(new w.Event("input", { bubbles: true })); };
+    await until(function () { return w.__held.length; }, "H1 first call");
+    check("H1 first load: stat strip, pick list and shelf each show loading", kind("loading") === "1,1,1", kind("loading"));
+    w.__mode = "down"; w.__held.splice(0).forEach(function (r) { r({ ok: false, data: null, error: "Stubbed outage.", status: 500 }); });
+    await wait(200);
+    check("H1 first failure: each shows an error with Retry", kind("error") === "1,1,1" && parts().every(function (p) { return !!$(T("retry"), p); }) && kind("loading") === "0,0,0", kind("error"));
+    w.__mode = "ok";
+    var retry = $(T("retry"), parts()[1]);
+    if (retry) { retry.focus(); retry.click(); } else move();
+    await until(function () { return $$(T("pick-row")).length && $$(T("bin")).length; }, "H1 retry");
+    check("H1 Retry fills all three and clears the errors", $$(T("stat")).length === 5 && !$$("#page-content " + T("state") + '[data-kind="error"]').length && !$$("#page-content " + T("state") + '[data-kind="loading"]').length, $$(T("state")).length);
+    check("H1 the focus is not lost after Retry", !!retry && d.activeElement !== d.body, d.activeElement.tagName);
+    var rows = $$(T("pick-row")).length;
+    w.__mode = "down"; move(); await wait(500);
+    check("H1 a later failure keeps the data", $$(T("pick-row")).length === rows && $$(T("bin")).length > 0 && $$(T("stat")).length === 5, $$(T("pick-row")).length);
+    check("H1 a later failure shows one error with one Retry", $$("#page-content " + T("state") + '[data-kind="error"]').length === 1 && $$("#page-content " + T("retry")).length === 1, $$(T("retry")).length);
+    w.__mode = "ok"; if ($("#page-content " + T("retry"))) $("#page-content " + T("retry")).click(); await wait(500);
+    check("H1 its Retry clears it", !$$("#page-content " + T("state") + '[data-kind="error"]').length, $$(T("state")).length);
+    w.__mode = "empty"; move(); await wait(500);
+    check("H2 no products: the pick list has an empty state and no groups", $$(T("state") + '[data-kind="empty"]', parts()[1]).length === 1 && !$$(T("pick-row")).length && !$$(T("group")).filter(function (g) { return g.getClientRects().length; }).length, $$(T("pick-row")).length + " rows");
+    check("H2 no products: the shelf has an empty state and no bins", $$(T("state") + '[data-kind="empty"]', parts()[2]).length === 1 && !$$(T("bin")).length, $$(T("bin")).length + " bins");
+    check("H2 no products: the headline says so, not that nothing runs out", /no products/i.test($(T("headline-text")).textContent) && !/runs out/.test($(T("headline-text")).textContent), $(T("headline-text")).textContent);
+    w.__mode = "ok"; move(); await until(function () { return $$(T("bin")).length > 0; }, "H2 data returns");
+    await wait(300);
+    check("H2 data that returns replaces the empty states", $$(T("pick-row")).length === rows && !$$(T("state") + '[data-kind="empty"]').length, $$(T("pick-row")).length);
+    var card = $(T("home-links")).closest("section");
+    check("H3 Kaggle links failure: an error with Retry in the card", !!$(T("state") + '[data-kind="error"] ' + T("retry"), card), card.textContent.slice(-120));
+    w.__info = "ok";
+    var again = $(T("retry"), card); if (again) again.click(); await wait(400);
+    check("H3 Retry loads the links and clears the error", !!again && !$(T("state"), card) && /appear once published/.test($(T("home-links-note")).textContent), $(T("home-links-note")).textContent);
+    f.remove();
+  }
+
   async function run() {
     try {
       var wide = document.querySelector(T("frame")), narrow = document.querySelector(T("frame-narrow"));
@@ -158,6 +219,8 @@
         b.blur();
       }
       check("no horizontal scroll at 390", nd.documentElement.scrollWidth <= nd.documentElement.clientWidth, nd.documentElement.scrollWidth + " > " + nd.documentElement.clientWidth);
+
+      await states();
 
       // source rules
       var src = await (await fetch("../js/home.js")).text();

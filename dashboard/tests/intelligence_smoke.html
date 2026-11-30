@@ -227,6 +227,21 @@
     check("chips of one group add up, groups narrow down", same(t.ids(), ["10", "13"]), t.ids().join());
     var cells = t.$$(T("cell"), t.$(".matrix")), chips = t.$$(T("chip"));
     check("cells, chips and sort controls are real buttons in the tab order", cells.concat(chips, t.$$(T("sort"))).every(function (b) { return b.tagName === "BUTTON" && b.tabIndex === 0; }));
+    t.press(t.matrix("AZ")); t.matrix("AZ").blur();
+    var calm = t.d.head.appendChild(t.d.createElement("style")); calm.textContent = "*{transition:none!important}";
+    var page = t.d.documentElement, was = page.dataset.theme;
+    var look = function (theme) {
+      page.dataset.theme = theme;
+      var c = t.w.getComputedStyle(t.matrix("AZ")), probe = t.d.body.appendChild(t.d.createElement("i"));
+      probe.style.color = "var(--ink)"; var ink = t.w.getComputedStyle(probe).color; probe.style.color = "var(--y)"; var yellow = t.w.getComputedStyle(probe).color; probe.remove();
+      return { sides: [c.borderTopColor, c.borderRightColor, c.borderBottomColor, c.borderLeftColor], shadow: c.boxShadow, ink: ink, yellow: yellow };
+    };
+    var day = look("light");
+    check("matrix, Day: the selected cell has one ink outline on all four sides", day.sides.every(function (s) { return s === day.ink; }) && day.shadow.indexOf(day.yellow) < 0, day.sides.join() + " " + day.shadow);
+    check("matrix, Day: no offset shadow, so nothing shows on one side only", (day.shadow.match(/\) -?[\d.]+px -?[\d.]+px/g) || []).every(function (o) { return o === ") 0px 0px"; }), day.shadow);
+    var night = look("dark");
+    check("matrix, Night: unchanged, a yellow edge and shadow", night.sides[0] === night.yellow && night.shadow.indexOf(night.yellow) >= 0, night.shadow);
+    page.dataset.theme = was; calm.remove();
     t.press(t.$(T("clear")));
     check("Clear filters resets everything and moves to the search box", t.rows().length === 5 && !t.pills().length && d.activeElement === t.$(T("search")) && t.$$(T("chip") + '[aria-pressed="true"]').length === 0);
 

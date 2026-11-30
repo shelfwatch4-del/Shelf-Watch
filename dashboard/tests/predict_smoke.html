@@ -38,6 +38,83 @@
   }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
+  // predict.html with a stub that runs before the page script.
+  async function stubbedPage(stub, width) {
+    var html = await (await fetch("../predict.html")).text();
+    html = html.replace("<head>", '<head><base href="' + new URL("../", location.href).href + '">')
+      .replace('<script src="js/predict.js">', "<script>(" + stub.toString() + ")()<\/script><script src=\"js/predict.js\">");
+    var f = document.createElement("iframe"); f.style.width = (width || 1100) + "px"; f.srcdoc = html; document.body.appendChild(f);
+    await loaded(f);
+    return f;
+  }
+
+  // P1 to P5, against a stub that can hold, fail or empty an answer.
+  async function states() {
+    var f = await stubbedPage(function () {
+      var predict = ShelfApi.predict, history = ShelfApi.getForecast;
+      window.__wait = false; window.__held = []; window.__history = "ok"; window.__calls = 0;
+      ShelfApi.predict = async function (b) {
+        window.__calls++;
+        if (window.__wait) await new Promise(function (r) { window.__held.push(r); });
+        return predict(b);
+      };
+      ShelfApi.getForecast = function (id) { return window.__history === "down" ? Promise.resolve({ ok: false, data: null, error: "Stubbed history outage.", status: 500 }) : history(id); };
+    });
+    var w = f.contentWindow, d = f.contentDocument;
+    var $ = function (s, r) { return (r || d).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || d).querySelectorAll(s)); };
+    await until(function () { return $(T("predict")) && $("#p-product").options.length > 1; }, "stubbed form");
+    var quiet = function (n) { return !!n && !n.closest("[aria-live]"); };
+    check("P5 the result and the what-if output are not live regions", quiet($("#result")) && quiet($("#sim-result")), "aria-live");
+    var line = $(T("result-status")), sline = $(T("sim-status"));
+    check("P5 both status lines are there from the start", !!line && !!sline && line.getAttribute("role") === "status" && sline.getAttribute("role") === "status", "missing");
+    var btn = $(T("predict")), modes = $$(T("segmented") + " button");
+    var release = async function () { w.__wait = false; w.__held.splice(0).forEach(function (r) { r(); }); await wait(500); };
+    $("#p-product").value = "85123A";
+    w.__wait = true; btn.focus(); btn.click(); await wait(100);
+    var wasBusy = btn.disabled;
+    modes[1].click(); await wait(50);
+    check("P1 a superseded request re-enables the button at once", wasBusy && !btn.disabled, wasBusy + " " + btn.disabled);
+    await release();
+    check("P1 it stays enabled when the old answer arrives", !btn.disabled, btn.disabled);
+    modes[0].click(); await wait(50);
+    btn.disabled = false;
+    // A browser drops the focus from a button it disables; blur() makes that certain here.
+    w.__wait = true; btn.focus(); btn.click(); await wait(100); btn.blur();
+    await release();
+    check("P2 the focus returns to the button after it was disabled", d.activeElement === btn, d.activeElement.tagName);
+    w.__wait = true; btn.click(); await wait(100); $("#p-stock").focus();
+    await release();
+    check("P2 a focus moved elsewhere is left there", d.activeElement === $("#p-stock"), d.activeElement.tagName);
+    var said = $(T("plain"));
+    check("P5 the status line says the result in one sentence", !!line && !!said && line.textContent.indexOf(said.textContent) >= 0, line && line.textContent);
+    await until(function () { return $(T("sim-headline")); }, "what-if");
+    check("P5 the what-if status line says its headline", !!sline && sline.textContent.indexOf($(T("sim-headline")).textContent) >= 0, sline && sline.textContent);
+    w.__history = "down"; btn.click(); await wait(500);
+    var detail = function () { return $("#detail"); };
+    check("P3 failed history: an error with Retry, not an empty state", !!$(T("state") + '[data-kind="error"] ' + T("retry"), detail()) && !/No sales history/.test(detail().textContent), detail().textContent.slice(0, 120));
+    check("P3 the forecast itself is still shown", !!$(T("plain")), "no result");
+    w.__history = "ok"; var calls = w.__calls;
+    var retry = $(T("retry"), detail()); if (retry) retry.click(); await wait(500);
+    check("P3 Retry draws the chart without predicting again", !!retry && !!$(T("chart"), detail()) && !$(T("state"), detail()) && w.__calls === calls, w.__calls - calls);
+    f.remove();
+
+    f = await stubbedPage(function () {
+      window.__held = [];
+      ShelfApi.getProducts = function () { return Promise.resolve({ ok: true, data: [] }); };
+      ShelfApi.getRisk = function () { return new Promise(function (r) { window.__held.push(r); }); };
+    });
+    w = f.contentWindow; d = f.contentDocument;
+    await until(function () { return $("#sim-result") && w.__held.length; }, "empty page");
+    check("P4 first load: the what-if says it is loading", !!$(T("state") + '[data-kind="loading"]', $("#sim-result")), $("#sim-result").textContent);
+    check("P4 no products: the product panel says so", !!$(T("state") + '[data-kind="empty"]', $(T("panel-product"))) && !$("#p-product"), $(T("panel-product")).textContent.slice(0, 80));
+    $$(T("segmented") + " button")[1].click(); await wait(50);
+    check("P4 no products: your own sales still work", !$(T("panel-custom")).hidden && !!$(T("predict-custom")), "custom panel");
+    w.__held.splice(0).forEach(function (r) { r({ ok: true, data: { items: [], summary: { n_high: 0, n_medium: 0, n_low: 0 } } }); });
+    await wait(300);
+    check("P4 no products: the what-if shows an empty state, no zero bars", !!$(T("state") + '[data-kind="empty"]', $("#sim-result")) && !$(T("srow")), $("#sim-result").textContent.slice(0, 80));
+    f.remove();
+  }
+
   async function run() {
     try {
       var wide = document.querySelector(T("frame")), narrow = document.querySelector(T("frame-narrow"));
@@ -334,6 +411,7 @@
       check("predict.js: no innerHTML, outerHTML, insertAdjacentHTML, document.write, eval or inline handlers", src.length > 5000 && !/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bon[a-z]+=/.test(src), src.length + " bytes");
       check("predict.js: no risk class, chance or action is worked out", !/risk_level\s*(=|[<>])[^=]|stockout_probability\s*[<>]|\.action\s*=[^=]/.test(src.replace(/\/\*[\s\S]*?\*\//g, "")));
       check("body has the kit class and the icons used exist", d.body.classList.contains("kit") && Array.prototype.every.call(d.querySelectorAll("use"), function (u) { return d.querySelector(u.getAttribute("href")); }));
+      await states();
       check("no script errors", !pageErrors.length, pageErrors.join("; "));
     } catch (e) {
       check("no exceptions", false, e && e.stack || e);
