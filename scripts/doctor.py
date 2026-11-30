@@ -1,12 +1,15 @@
 """scripts/doctor.py - pre-flight check for the Shelfwatch deployment (SRS 11.4, 11.7).
 
 Usage: venv\\Scripts\\python.exe scripts\\doctor.py [--base-url http://127.0.0.1:8000]
+       (macOS/Linux: venv/bin/python scripts/doctor.py)
+       Add --versions-only to print the OS, Python and library versions and stop.
 Exit code 0 when every check passes, 1 otherwise. The API key and DB password are never printed.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import platform
 import re
 import sys
 from importlib import metadata
@@ -29,30 +32,65 @@ def fail(msg: str) -> None:
     print(f"[FAIL] {msg}")
 
 
-def check_python() -> None:
-    v = sys.version_info
-    if (v.major, v.minor) == (3, 11):
-        ok(f"Python {v.major}.{v.minor}.{v.micro}")
-    else:
-        fail(f"Python {v.major}.{v.minor}.{v.micro} found; the project is pinned to 3.11 "
-             "(run with venv\\Scripts\\python.exe)")
+# Files the API loads at start-up (api/main.py) plus the inputs of the feature pipeline.
+PROCESSED_FILES = [
+    "weekly_demand.parquet", "next_week_forecast.csv", "metrics.csv", "predictions.csv",
+    "error_analysis.csv", "product_intelligence.csv", "basket_pairs.csv", "closed_weeks.csv",
+    "calendar_weekly.csv", "prior_year_weekly.parquet", "enrichment_weekly.parquet",
+    "product_segments.csv",
+]
+# Either form of the primary UCI file is enough.
+RAW_FILES = ["Online Retail.xlsx", "Online Retail.parquet"]
 
 
-def check_packages() -> None:
-    bad = []
-    n = 0
-    for line in (ROOT / "requirements.txt").read_text().splitlines():
+def print_os() -> None:
+    """Print the operating system and machine type."""
+    print(f"OS: {platform.platform()} ({platform.machine()})")
+
+
+def read_pins() -> list[tuple[str, str, str | None]]:
+    """Return (name, required version, installed version or None) per pin in requirements.txt."""
+    pins = []
+    for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines():
         m = re.match(r"^([A-Za-z0-9_.\-]+)==(\S+)$", line.strip())
         if not m:
             continue
-        n += 1
         name, want = m.groups()
         try:
             have = metadata.version(name)
         except metadata.PackageNotFoundError:
+            have = None
+        pins.append((name, want, have))
+    return pins
+
+
+def print_versions() -> None:
+    """Print installed against required versions for every pinned library."""
+    print(f"{'Library':<16}{'Installed':<14}Required")
+    for name, want, have in read_pins():
+        print(f"{name:<16}{have or 'missing':<14}{want}")
+
+
+def check_python() -> None:
+    """Pass only on Python 3.11."""
+    v = sys.version_info
+    if (v.major, v.minor) == (3, 11):
+        ok(f"Python {v.major}.{v.minor}.{v.micro}")
+    else:
+        fail(f"Python {v.major}.{v.minor}.{v.micro} found; install Python 3.11 and run with the "
+             "venv python (scripts/setup.ps1 or scripts/setup.sh). Only 3.11 is supported: the "
+             "pinned shap and holidays need 3.11 or newer, and no other version is tested.")
+
+
+def check_packages() -> None:
+    """Fail when any pinned package is missing or has another version."""
+    bad = []
+    pins = read_pins()
+    n = len(pins)
+    for name, want, have in pins:
+        if have is None:
             bad.append(f"{name} missing (need {want})")
-            continue
-        if have != want:
+        elif have != want:
             bad.append(f"{name} {have} installed, need {want}")
     if bad:
         fail("Pinned packages differ: " + "; ".join(bad))
@@ -61,7 +99,11 @@ def check_packages() -> None:
 
 
 def load_env() -> dict:
-    from dotenv import dotenv_values
+    try:
+        from dotenv import dotenv_values
+    except ImportError:
+        fail(".env not checked: python-dotenv is not installed (pip install -r requirements.txt)")
+        return {}
     path = ROOT / ".env"
     if not path.is_file():
         fail(".env not found (copy .env.example to .env)")
@@ -87,7 +129,11 @@ def check_mysql(env: dict) -> None:
     url = env.get("DATABASE_URL")
     if not url or not url.startswith("mysql"):
         return
-    from sqlalchemy import create_engine, text
+    try:
+        from sqlalchemy import create_engine, text
+    except ImportError:
+        fail("MySQL not checked: SQLAlchemy is not installed (pip install -r requirements.txt)")
+        return
     try:
         eng = create_engine(url, pool_pre_ping=True)
         conn = eng.connect()
@@ -97,7 +143,7 @@ def check_mysql(env: dict) -> None:
         return
     ok("MySQL reachable")
 
-    schema = (ROOT / "sql" / "schema.sql").read_text()
+    schema = (ROOT / "sql" / "schema.sql").read_text(encoding="utf-8")
     tables = re.findall(r"CREATE TABLE IF NOT EXISTS\s+(\w+)", schema)
     missing, empty = [], []
     with conn:
@@ -125,6 +171,31 @@ def check_mysql(env: dict) -> None:
                 fail(f"{n} products have a next_week_forecast row; expected 100")
 
 
+def _has_content(path: Path) -> bool:
+    return path.is_file() and path.stat().st_size > 0
+
+
+def check_raw_file() -> None:
+    """Check that the primary raw UCI file is present."""
+    found = [f for f in RAW_FILES if _has_content(ROOT / "data" / "raw" / f)]
+    if found:
+        ok("Raw file present in data/raw/: " + ", ".join(found))
+    else:
+        fail("Raw file missing: put 'Online Retail.xlsx' (UCI Online Retail, id 352) in data/raw/. "
+             "It is not committed to Git.")
+
+
+def check_processed() -> None:
+    """Check that the processed tables exist and are not empty."""
+    pdir = ROOT / "data" / "processed"
+    bad = [f for f in PROCESSED_FILES if not _has_content(pdir / f)]
+    if bad:
+        fail("data/processed/ tables missing or empty: " + ", ".join(bad)
+             + " (restore them from Git or rerun the pipeline)")
+    else:
+        ok(f"{len(PROCESSED_FILES)} processed tables present in data/processed/")
+
+
 def check_models() -> None:
     mdir = ROOT / "models"
     miss = [f for f in MODEL_FILES if not (mdir / f).is_file()]
@@ -133,14 +204,18 @@ def check_models() -> None:
     else:
         ok("models/ files present: " + ", ".join(MODEL_FILES))
     try:
-        cfg = json.loads((mdir / "config.json").read_text())
+        cfg = json.loads((mdir / "config.json").read_text(encoding="utf-8"))
         ok(f"Served model (models/config.json): {cfg['model_name']}")
     except Exception as exc:
         fail(f"models/config.json unreadable ({type(exc).__name__})")
 
 
 def check_health(base: str) -> None:
-    import httpx
+    try:
+        import httpx
+    except ImportError:
+        fail("Server not checked: httpx is not installed (pip install -r requirements.txt)")
+        return
     try:
         r = httpx.get(base.rstrip("/") + "/health", timeout=5,
                       headers={"ngrok-skip-browser-warning": "true"})
@@ -157,16 +232,38 @@ def check_health(base: str) -> None:
         fail(f"GET {base}/health -> HTTP {r.status_code}, status={body.get('status')!r}")
 
 
-def main() -> int:
+def passes(check, *args) -> bool:
+    """Run one check and report whether it added no failure."""
+    before = len(FAILS)
+    check(*args)
+    return len(FAILS) == before
+
+
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--base-url", default="http://127.0.0.1:8000")
-    args = ap.parse_args()
+    ap.add_argument("--versions-only", action="store_true",
+                    help="print OS, Python and library versions, then stop")
+    args = ap.parse_args(argv)
+    print_os()
     check_python()
+    print_versions()
     check_packages()
+    if args.versions_only:
+        return 1 if FAILS else 0
     env = load_env()
-    check_mysql(env)
-    check_models()
+    raw_ok = passes(check_raw_file)
+    processed_ok = passes(check_processed)
+    # check_mysql returns silently without a MySQL URL, so that case is a FAIL here.
+    has_url = (env.get("DATABASE_URL") or "").startswith("mysql")
+    database_ok = passes(check_mysql, env) and has_url
+    models_ok = passes(check_models)
     check_health(args.base_url)
+    print()
+    print("Summary")
+    for label, good in (("Raw file", raw_ok), ("Processed tables", processed_ok),
+                        ("Model files", models_ok), ("Database", database_ok)):
+        print(f"  {'PASS' if good else 'FAIL'}  {label}")
     print()
     if FAILS:
         print(f"{len(FAILS)} check(s) FAILED.")

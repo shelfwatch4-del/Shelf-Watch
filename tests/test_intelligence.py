@@ -34,6 +34,11 @@ PROCESSED_INTELLIGENCE_PATH = Path("data/processed/product_intelligence.csv")
 PROCESSED_BASKET_PAIRS_PATH = Path("data/processed/basket_pairs.csv")
 WEEKLY_DEMAND_PATH = Path("data/processed/weekly_demand.parquet")
 RAW_MAIN_PATH = Path("data/raw/Online Retail.parquet")
+NEEDS_RAW = (
+    "needs the raw data file data/raw/Online Retail.parquet (not committed to Git; build with: "
+    'python -m src.data_prep --raw "data/raw/Online Retail.xlsx") and '
+    "data/processed/weekly_demand.parquet"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -214,7 +219,7 @@ def test_lifecycle_cases() -> None:
 def test_test_period_inflation_isolation() -> None:
     """Product intelligence must be 100% IDENTICAL when sales in test weeks are inflated."""
     if not WEEKLY_DEMAND_PATH.exists() or not RAW_MAIN_PATH.exists():
-        pytest.skip("Production data not available for inflation isolation test")
+        pytest.skip(NEEDS_RAW)
 
     weekly_clean = pd.read_parquet(WEEKLY_DEMAND_PATH)
 
@@ -250,7 +255,7 @@ def test_test_period_inflation_isolation() -> None:
 def test_no_row_for_outside_products() -> None:
     """Ensure product_intelligence contains only products from weekly demand (Top 100)."""
     if not WEEKLY_DEMAND_PATH.exists() or not RAW_MAIN_PATH.exists():
-        pytest.skip("Production data not available")
+        pytest.skip(NEEDS_RAW)
 
     weekly = pd.read_parquet(WEEKLY_DEMAND_PATH)
     top100_ids = set(weekly["product_id"].unique())
@@ -419,7 +424,7 @@ def test_basket_pairs_product_no_qualifying_yields_no_rows() -> None:
 def test_basket_pairs_training_period_isolation() -> None:
     """Inflating or adding test-period invoices changes nothing in basket pairs."""
     if not RAW_MAIN_PATH.exists() or not WEEKLY_DEMAND_PATH.exists():
-        pytest.skip("Production data not available")
+        pytest.skip(NEEDS_RAW)
 
     w_df = pd.read_parquet(WEEKLY_DEMAND_PATH)
     top10 = sorted(w_df["product_id"].unique().tolist())[:10]

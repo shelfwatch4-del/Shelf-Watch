@@ -269,3 +269,55 @@ The behaviour above is in the dashboard. No API, contract or SRS text is changed
 5. ABC x XYZ matrix tints between 52% and 70% are not used, so that cell text keeps 4.5:1.
 6. The Day shift focus ring has an ink line inside the yellow outline; yellow alone is 1.5:1 on a panel. Night shift is unchanged.
 7. A part carton is filled in proportion to the real fraction, clamped 10–90%, so that a filled and an empty part are always visible.
+
+---
+
+## CR-011: Python 3.11 only
+
+- **Date:** 2026-11-30
+- **Status:** Proposed (Task Q1). The setup scripts, `scripts/doctor.py` and `README.md` already say this.
+- **Affected Spec:** `docs/SRS.md` (operating environment, technology table "Language" row, NFR-7) and `PROJECT_CONTEXT.md` ("Python" row). No contract or API change.
+
+### Problem
+The documents say Python 3.10 or 3.11. Two pinned packages in `requirements.txt`, `shap==0.51.0` and `holidays==0.109`, require Python 3.11 or newer, so `pip install -r requirements.txt` fails on 3.10. The project is also untested on 3.10.
+
+### Decision
+Support Python 3.11 only. `requirements.txt` is unchanged. The setup scripts and the doctor refuse any other version and say why.
+
+### Proposed Changes
+Change "3.10 or 3.11" to "3.11" in the places listed above.
+
+### Until Agreed
+The SRS and `PROJECT_CONTEXT.md` text is not changed.
+
+---
+
+## CR-012: HTTP 503 from `POST /api/predict/custom` when a quantile model is missing
+
+- **Date:** 2026-11-30
+- **Status:** Proposed. The API already behaves this way and `/docs` declares the 503.
+- **Affected Spec:** `CONTRACTS.md` and `CONTRACTS_ADDENDUM.md` ("Error shape everywhere", including the copies in `docs/`) and `docs/SRS.md` Section 7.1 (`POST /api/predict/custom` row).
+
+### Problem
+`POST /api/predict/custom` needs `models/q10.joblib` and `models/q90.joblib` for the prediction interval. When either file was missing, it returned HTTP 200 with the point forecast as both p10 and p90, a range that claims a certainty the model does not have.
+
+### Decision
+The fallback is removed. If either file is missing, the endpoint returns HTTP 503 with the usual error body, naming each missing file:
+
+```json
+{"detail": "Quantile model file missing: models/q10.joblib. Run 'python -m src.quantiles' to create it."}
+```
+
+The documents do not list 503: the SRS lists only 422 for this endpoint, and the contracts list 401, 404, 409, 422 and 429.
+
+### Proposed Changes
+1. `CONTRACTS.md` and `CONTRACTS_ADDENDUM.md`: add to the error list "503 a required model file is missing (`POST /api/predict/custom`)".
+2. `docs/SRS.md` Section 7.1: change the Errors cell of `POST /api/predict/custom` from "422" to "422, 503".
+
+### Frontend part (a later dashboard task)
+`messageFor` in `dashboard/js/api.js` replaces the server's `detail` with "The server is not reachable" for any status of 500 or more. For this 503 that is wrong: the server answered, Retry does not help, and the user does not see which file is missing or how to create it. The Predict page shows it in an error card titled "The data could not be loaded".
+
+**Proposed fix:** for status 503, show the server's `detail`, and keep the current message when there is no `detail`. Not part of this change; nothing in `dashboard/` is edited.
+
+### Until Agreed
+`CONTRACTS.md`, `CONTRACTS_ADDENDUM.md` and the SRS are not changed. The dashboard keeps showing "The server is not reachable" for this error.

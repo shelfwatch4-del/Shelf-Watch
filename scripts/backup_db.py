@@ -49,14 +49,14 @@ def main() -> int:
     password = url.password or ""
     fd, cnf = tempfile.mkstemp(suffix=".cnf")
     try:
-        with os.fdopen(fd, "w") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write("[client]\n")
             fh.write(f"user={url.username}\n")
             fh.write('password="' + password.replace("\\", "\\\\").replace('"', '\\"') + '"\n')
             fh.write(f"host={url.host or 'localhost'}\nport={url.port or 3306}\n")
         cmd = [exe, f"--defaults-extra-file={cnf}", "--single-transaction", "--routines",
                "--result-file=" + str(out), url.database]
-        res = subprocess.run(cmd, capture_output=True, text=True)
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if res.returncode != 0:
             msg = res.stderr or ""
             if password:

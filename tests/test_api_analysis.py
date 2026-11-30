@@ -148,7 +148,7 @@ def test_explain_shape(client, pid):
     weeks = [h["week_start"] for h in body["history_used"]]
     assert weeks == sorted(weeks) and weeks[-1] < body["target_week"]
     assert (date.fromisoformat(body["target_week"]) - date.fromisoformat(weeks[0])).days == 12 * 7
-    feature_list = json.loads((ROOT / "models" / "feature_list.json").read_text())
+    feature_list = json.loads((ROOT / "models" / "feature_list.json").read_text(encoding="utf-8"))
     assert [f["name"] for f in body["features"]] == feature_list
     assert all(set(f) == {"name", "group", "value", "contribution"} for f in body["features"])
     assert {"p10", "p90"} == set(body["interval"]) and body["interval"]["p10"] is not None
@@ -218,7 +218,7 @@ def test_explain_tree_model_identity(sessionmaker_, pid, monkeypatch):
     import lightgbm as lgb
 
     cfg = dict(data_store.config, model_name="lightgbm", target_mode="raw")
-    names = json.loads((ROOT / "models" / "feature_list.json").read_text())
+    names = json.loads((ROOT / "models" / "feature_list.json").read_text(encoding="utf-8"))
     rng = np.random.default_rng(0)
     X = pd.DataFrame(rng.random((200, len(names))) * 100, columns=names)
     y = X["lag_1"] * 0.5 + rng.random(200)

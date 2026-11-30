@@ -19,6 +19,7 @@ from src.enrichment import (
     CALENDAR_OUTPUT_PATH,
     ENRICHMENT_OUTPUT_PATH,
     PRIOR_YEAR_OUTPUT_PATH,
+    RAW_MAIN_PATH,
     WEEKLY_DEMAND_PATH,
     build_calendar_weekly,
     build_enrichment_weekly,
@@ -211,6 +212,11 @@ def test_prior_year_missing_file_handling(tmp_path: Path) -> None:
 
 def test_enrichment_weekly_signals() -> None:
     """Test C8 enrichment_weekly: grid matches C1, gross_units == C1 units, C1 hash unchanged."""
+    if not RAW_MAIN_PATH.exists():
+        pytest.skip(
+            f"needs the raw data file {RAW_MAIN_PATH.as_posix()} (not committed to Git; "
+            'build with: python -m src.data_prep --raw "data/raw/Online Retail.xlsx")'
+        )
     assert WEEKLY_DEMAND_PATH.exists(), f"Prerequisite {WEEKLY_DEMAND_PATH} not found"
 
     # Compute hash of C1 before

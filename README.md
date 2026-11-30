@@ -10,23 +10,49 @@ Weekly product-level demand forecasting and configurable simulated stockout-risk
 
 ## Environment Setup
 
-Recommended Python versions: **Python 3.10** or **Python 3.11**.
+Required: **Python 3.11** only. The pinned `shap==0.51.0` and `holidays==0.109` need 3.11 or newer, and no other version is tested (CR-011 in [`CHANGE_REQUESTS.md`](CHANGE_REQUESTS.md)).
+
+The setup script finds Python 3.11, creates `venv/`, installs `requirements.txt`, prints the library versions and runs the tests. It reuses an existing `venv/` and never deletes it. To choose a particular interpreter, set `SHELFWATCH_PYTHON` to its path.
 
 ### Windows (PowerShell)
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+Or by hand:
+
+```powershell
+py -3.11 -m venv venv
+venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pytest -q
 ```
 
 ### macOS / Linux
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+bash scripts/setup.sh
 ```
+
+Or by hand:
+
+```bash
+python3.11 -m venv venv
+source venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
+
+Run every command in this README from the project root: the pipeline modules and tests use paths relative to it. The tests use in-memory SQLite and need neither `.env` nor MySQL; tests that need the raw data file skip with a reason when it is absent.
+
+### Check the machine
+
+```powershell
+venv\Scripts\python.exe scripts\doctor.py
+```
+
+(`venv/bin/python scripts/doctor.py` on macOS and Linux.) It prints the OS, Python and library versions, checks `.env`, the raw file, the processed tables, MySQL, the model files and the running server, and ends with a PASS or FAIL summary. A fresh clone fails the checks for the things Git does not carry: `.env`, the raw file in `data/raw/`, the loaded database and a running server. The model files, including the quantile models `models/q10.joblib` and `models/q90.joblib`, are committed; if either quantile model is missing, `POST /api/predict/custom` returns HTTP 503, and `python -m src.quantiles` rebuilds both. `--versions-only` prints just the versions.
 
 ## Mock Data Generation
 
@@ -133,6 +159,52 @@ Things to know:
 - The free ngrok URL **changes on restart unless you claim a static domain** in the ngrok dashboard. After a restart, update `baseUrl` in the public Postman environment and give faculty the new address.
 - Keep the latest `mysqldump` backup (`scripts\backup_db.bat`) and the project folder **on a second laptop**, so it can be restored there in minutes (`mysql -u shelf -p shelfwatch < backups\shelfwatch_<date>_<time>.sql`).
 
+On macOS and Linux the `.bat` scripts do not apply. Start the server with the command below; the empty `TEST_DATABASE_URL` makes sure it uses the MySQL `DATABASE_URL` from `.env`.
+
+```bash
+TEST_DATABASE_URL= venv/bin/python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+
+## Troubleshooting
+
+### Windows
+
+**`python` is the wrong version, opens the Microsoft Store, or is not found.** Ask the Python launcher for 3.11:
+
+```powershell
+py -0                      # lists the installed versions
+py -3.11 --version
+py -3.11 -m venv venv
+```
+
+If 3.11 is not listed, install the 64-bit installer from python.org (or `winget install Python.Python.3.11`) and open a new terminal.
+
+**"running scripts is disabled on this system"** (PowerShell execution policy). Run the script with a one-off bypass:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+To allow `venv\Scripts\Activate.ps1` for your user account: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Activation is optional; `venv\Scripts\python.exe` works without it.
+
+**LightGBM or pyarrow fails to install** (pip tries to build from source, mentions CMake or a C++ compiler). This usually means there is no ready-made wheel for that interpreter.
+
+1. Check that the venv uses 64-bit Python 3.11: `venv\Scripts\python.exe -c "import sys, platform; print(sys.version, platform.architecture()[0])"`.
+2. Upgrade pip, then accept wheels only:
+
+```powershell
+venv\Scripts\python.exe -m pip install --upgrade pip
+venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
+```
+
+**LightGBM or pyarrow installs but `import` fails with "DLL load failed".** Install the Microsoft Visual C++ Redistributable (x64), then open a new terminal.
+
+**The setup script says `venv\` uses another version or is broken.** Rename or delete the `venv` folder yourself, then run the script again. A venv cannot be copied between computers or operating systems.
+
+### macOS / Linux
+
+If `import lightgbm` fails because of a missing OpenMP library, install it: `brew install libomp` (macOS) or `sudo apt install libgomp1` (Debian, Ubuntu). If creating the venv fails on Debian or Ubuntu, install `python3.11-venv`.
+
 ## Running Tests
 
 Run the contract schema tests (checks `data/mock/` and `data/processed/` when present):
@@ -169,6 +241,9 @@ ShelfWatch/
 ├── models/               # Serialized model, feature_list.json, config.json (C5)
 ├── notebooks/            # EDA, modeling, error analysis, sensitivity
 ├── scripts/
+│   ├── setup.ps1         # First-time setup (Windows)
+│   ├── setup.sh          # First-time setup (macOS / Linux)
+│   ├── doctor.py         # Machine and server checks
 │   └── make_mocks.py     # Deterministic mock data generator
 ├── src/                  # Core Python modules (data_prep, features, train, risk_engine)
 └── tests/                # Pytest unit, leakage, API, and contract tests
