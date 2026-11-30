@@ -484,6 +484,8 @@
         return fill("base").join() === want[0] && fill("out").join() === want[1] && fill("up").every(function (f) { return f === want[2]; }) && fill("down").every(function (f) { return /hatch-/.test(f); }) && kinds.indexOf("up") > 0 && kinds.indexOf("down") > 0;
       }), kinds.join());
       check("explain: waterfall, history, interval", $$(T("chart"), ex).length === 2 && /Base value/.test(ex.textContent) && /p10/.test(ex.textContent) && !!$(T("interval-pin"), ex));
+      var track = $(".an-iv", ex).getBoundingClientRect().height, box = $(".an-iv .range", ex).getBoundingClientRect().height;
+      check("explain: the interval box is as high as its track", track > 0 && box === track, box + " on " + track);
       check("explain: history has one column per week", $$(T("col"), ex).length + $$(T("col-none"), ex).length === told.history_used.length);
       check("explain: contributions that add up log a pass and show no caution", !$(T("sum-warning"), ex) && logged.some(function (m) { return /^info Explain check passed/.test(m); }) && !logged.some(function (m) { return /FAILED/.test(m); }), logged.join(" / "));
       change($(T("ex-week")), "2011-10-17");
@@ -540,6 +542,12 @@
       $(T("log-refresh"), lg).click();
       await until(function () { return status("log") === "loaded"; }, "log refresh");
       check("log: a refresh keeps the table and its sort", $(T("ledger"), pane("log")) === table0 && durationSort().getAttribute("aria-sort") === "descending");
+      var stamp = function () { return $('.an-logbar [role="status"]', pane("log")).textContent; };
+      $$(T("section-btn"))[0].click();
+      $$(T("section-btn"))[7].click();
+      var was = stamp();
+      await wait(11000); // longer than one refresh period; the runner fast-forwards it
+      check("auto-refresh still runs after leaving the section and coming back", auto.getAttribute("aria-pressed") === "true" && stamp() !== was, was + " -> " + stamp());
       auto.click();
       check("auto-refresh off again: not pressed, no lamp", auto.getAttribute("aria-pressed") === "false" && led.getBoundingClientRect().width === 0 && /off/.test(auto.textContent));
 

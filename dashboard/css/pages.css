@@ -82,7 +82,8 @@
 @container hmp (max-width: 780px) {
   .docket thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .docket, .docket tbody { display: block; }
-  .docket tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 12px var(--s3); border-bottom: 2px dashed var(--ln); }
+  .docket tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 12px var(--s3); border-bottom: 2px dashed var(--ln); }
+  .docket td.nm { min-width: 0; } /* a card keeps its two halves: Presenter on a phone leaves no room for 9em */
   .docket tbody tr:last-child { border-bottom: 0; }
   :root:not([data-theme="dark"]) .docket tbody tr:focus-visible > td { box-shadow: none; }
   .docket td { display: block; padding: 0; border: 0; }
@@ -275,7 +276,7 @@
 .an-mini b.up { left: 50%; background: var(--bar); }
 .an-mini b.down { right: 50%; background: repeating-linear-gradient(-45deg, var(--bar) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--bar); }
 .an-iv { position: relative; height: 22px; margin-top: var(--s4); background: var(--bin); border: 1px solid var(--ln); }
-.an-iv .range { position: absolute; top: 0; bottom: 0; background: var(--ysoft); border: 2px solid var(--y); }
+.an-iv .range { position: absolute; top: -1px; bottom: -1px; height: auto; background: var(--ysoft); border: 2px solid var(--y); }
 :root:not([data-theme="dark"]) .an-iv .range { outline: 1px solid var(--ink); }
 .an-iv .pin { position: absolute; top: -6px; width: 12px; height: 32px; margin-left: -6px; background: var(--y); border: 2px solid var(--on-y); }
 /* Step details stack label over value, so a word is only broken when it cannot fit on a line of its own. */

@@ -1070,9 +1070,10 @@
 
   /* ---------- 8. system log ---------- */
 
-  var logTimer = null;
+  var logTimer = null, resumeLogTimer = null; // set by systemLog: starts the timer again while the button is on
   function stopLogTimer() { if (logTimer) { clearInterval(logTimer); logTimer = null; } }
   window.addEventListener("pagehide", stopLogTimer);
+  window.addEventListener("pageshow", function () { if (current === "log" && resumeLogTimer) resumeLogTimer(); }); // Back, from the page cache
 
   function median(list) {
     var s = list.slice().sort(function (a, b) { return a - b; }), mid = Math.floor(s.length / 2);
@@ -1144,9 +1145,12 @@
       word.textContent = "Auto-refresh: " + (on ? "on" : "off");
       lamp.hidden = !on;
       lamp.classList.toggle("live", on);
-      stopLogTimer();
-      if (on) logTimer = setInterval(load, LOG_REFRESH_MS);
+      resumeLogTimer();
     });
+    resumeLogTimer = function () {
+      stopLogTimer();
+      if (auto.getAttribute("aria-pressed") === "true") logTimer = setInterval(load, LOG_REFRESH_MS);
+    };
     Shelf.replace(body, [
       bandBox,
       el("div", { class: "an-bar an-logbar" }, [refresh, auto, status]),
@@ -1207,6 +1211,7 @@
     var b = buttons[id], list = b.parentNode.parentNode;
     if (list.scrollWidth > list.clientWidth) list.scrollLeft += (b.getBoundingClientRect().left - list.getBoundingClientRect().left) / Shelf.zoomOf(list) - (list.clientWidth - b.offsetWidth) / 2;
     if (!loaded[id] || id === "output") load(id);   // "output" reads the latest prediction every time it is opened
+    if (id === "log" && resumeLogTimer) resumeLogTimer(); // the button kept its state while the section was away
     if (focus && history.replaceState) history.replaceState(null, "", "#" + id);
   }
 
