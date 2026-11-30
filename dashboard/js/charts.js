@@ -131,7 +131,7 @@
       queued = true;
       requestAnimationFrame(function () {
         queued = false;
-        if (last !== null) host.scan.show(host.scan.near(last - host.getBoundingClientRect().left));
+        if (last !== null) host.scan.show(host.scan.near((last - host.getBoundingClientRect().left) / Shelf.zoomOf(host)));
       });
     });
     host.addEventListener("pointerleave", hide);

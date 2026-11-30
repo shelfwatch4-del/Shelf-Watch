@@ -1158,6 +1158,11 @@
     mark(pane, blocks.every(function (c) { return c.querySelector('[data-kind="empty"]'); }) ? "empty" : "loaded");
   }
 
+  function load(id) {
+    loaded[id] = true;
+    SECTIONS.filter(function (s) { return s.id === id; })[0].run(panes[id]);
+  }
+
   function show(id, focus) {
     if (!panes[id]) id = SECTIONS[0].id;
     if (current === "log" && id !== "log") stopLogTimer();
@@ -1168,12 +1173,65 @@
     });
     // On narrow screens the index scrolls sideways: keep the current entry in view without moving the page.
     var b = buttons[id], list = b.parentNode.parentNode;
-    if (list.scrollWidth > list.clientWidth) list.scrollLeft += b.getBoundingClientRect().left - list.getBoundingClientRect().left - (list.clientWidth - b.offsetWidth) / 2;
-    if (!loaded[id] || id === "output") {   // "output" reads the latest prediction every time it is opened
-      loaded[id] = true;
-      SECTIONS.filter(function (s) { return s.id === id; })[0].run(panes[id]);
-    }
+    if (list.scrollWidth > list.clientWidth) list.scrollLeft += (b.getBoundingClientRect().left - list.getBoundingClientRect().left) / Shelf.zoomOf(list) - (list.clientWidth - b.offsetWidth) / 2;
+    if (!loaded[id] || id === "output") load(id);   // "output" reads the latest prediction every time it is opened
     if (focus && history.replaceState) history.replaceState(null, "", "#" + id);
+  }
+
+  /* ---------- printing: each section starts a page (css/pages.css) ---------- */
+
+  var PRINT_LABEL = "Print all sections", PRINT_WAIT_MS = 15000, printing = null, waitTimer = null;
+
+  function busy() {
+    return SECTIONS.some(function (s) { return /^(idle|loading)$/.test(buttons[s.id].dataset.status); }) || !!root.querySelector('[data-kind="loading"]');
+  }
+
+  // Browsers do not wait for data once printing has started, so everything is loaded first.
+  function printAll(button) {
+    if (waitTimer) return;
+    SECTIONS.forEach(function (s) { if (!loaded[s.id]) load(s.id); });
+    var left = PRINT_WAIT_MS / 100;
+    button.disabled = true;
+    button.textContent = "Preparing...";
+    waitTimer = setInterval(function () {
+      if (busy() && --left > 0) return;
+      clearInterval(waitTimer);
+      waitTimer = null;
+      button.disabled = false;
+      button.textContent = PRINT_LABEL;
+      window.print();
+    }, 100);
+  }
+
+  function redrawCharts() {
+    [].forEach.call(root.querySelectorAll("*"), function (n) { if (n.redraw && !n.closest("[hidden]")) n.redraw(); });
+  }
+
+  // Runs on beforeprint, so it finishes at once: every pane shown, details open, draw-ins done, charts at page width.
+  function preparePrint() {
+    if (printing) return;
+    printing = { details: [].filter.call(root.querySelectorAll("details"), function (d) { return !d.open; }), notes: [] };
+    root.classList.add("an-printing");
+    SECTIONS.forEach(function (s) {
+      panes[s.id].hidden = false;
+      if (loaded[s.id]) return;
+      var note = el("p", { class: "hint", "data-test": "print-note", text: s.label + ": not loaded. Use the \"" + PRINT_LABEL + "\" button on the page, then print." });
+      panes[s.id].appendChild(note);
+      printing.notes.push(note);
+    });
+    printing.details.forEach(function (d) { d.open = true; });
+    redrawCharts();
+    if (Shelf.motion) Shelf.motion.finish(root);
+  }
+
+  function endPrint() {
+    if (!printing) return;
+    root.classList.remove("an-printing");
+    SECTIONS.forEach(function (s) { panes[s.id].hidden = s.id !== current; });
+    printing.details.forEach(function (d) { d.open = false; });
+    printing.notes.forEach(function (n) { n.remove(); });
+    printing = null;
+    redrawCharts();
   }
 
   function build() {
@@ -1183,14 +1241,27 @@
       ]);
       buttons[s.id] = b;
       return el("li", {}, b);
-    }))]);
+    })), el("button", { type: "button", class: "btn btn-sm an-print", "data-test": "print-all", text: PRINT_LABEL, on: { click: function () { printAll(this); } } })]);
     var main = el("div", { class: "an-panes" }, SECTIONS.map(function (s, i) {
       panes[s.id] = el("div", { id: "pane-" + s.id, "data-test": "pane-" + s.id, "data-id": s.id, class: "apane stack", hidden: true });
       return panes[s.id];
     }));
     Shelf.replace(root, el("div", { class: "an-layout" }, [list, main]));
     show(location.hash.replace("#", ""), false);
-    window.addEventListener("hashchange", function () { show(location.hash.replace("#", ""), false); });
+    // Only a section's name changes the section: the skip link's "#main" and other anchors leave it alone.
+    window.addEventListener("hashchange", function () {
+      var id = location.hash.replace("#", "");
+      if (panes[id]) show(id, false);
+    });
+    window.addEventListener("beforeprint", preparePrint);
+    window.addEventListener("afterprint", endPrint);
+    // Ctrl+P and Cmd+P go the same way as the button, so that every section is loaded.
+    document.addEventListener("keydown", function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "p" || e.key === "P")) {
+        e.preventDefault();
+        printAll(root.querySelector('[data-test="print-all"]'));
+      }
+    });
   }
 
   build();

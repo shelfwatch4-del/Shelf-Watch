@@ -28,6 +28,120 @@
     check("waited for " + label, false, "timeout"); return false;
   }
 
+  function spills(w, d) {
+    var found = [].filter.call(d.querySelectorAll("main *, footer *, header *"), function (n) {
+      if (n.closest("[hidden], nav") || n.scrollWidth <= n.clientWidth + 1 || !n.clientWidth) return false;
+      var table = n.firstElementChild && n.firstElementChild.getAttribute("data-test") === "ledger";
+      return table || n.getAttribute("data-test") === "card" || /auto|scroll/.test(w.getComputedStyle(n).overflowX);
+    }).map(function (n) { return (n.getAttribute("data-test") || n.tagName) + " " + n.scrollWidth + ">" + n.clientWidth; });
+    if (d.documentElement.scrollWidth > w.innerWidth) found.push("page " + d.documentElement.scrollWidth + ">" + w.innerWidth);
+    return found.join(", ");
+  }
+  var WIDTHS = [1100, 1280, 1440, 1920], THEMES = [["light", "Day"], ["dark", "Night"]];
+
+  var NAMES = ["lineage", "features", "tuning", "evaluation", "backtest", "explain", "output", "log"];
+
+  // Deep links, printing and presenter mode, each in a fresh frame.
+  async function extras() {
+    var f = document.createElement("iframe"), w, d;
+    document.body.appendChild(f);
+    var $ = function (s) { return d.querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || d).querySelectorAll(s)); };
+    var statuses = function () { return $$(T("section-btn")).map(function (b) { return b.dataset.status; }); };
+    var shown = function () { return NAMES.filter(function (n) { var p = $(T("pane-" + n)); return p && !p.hidden; }).join(); };
+    async function visit(url) {
+      var done = new Promise(function (r) { f.addEventListener("load", r, { once: true }); });
+      f.src = url;
+      await done;
+      w = f.contentWindow; d = f.contentDocument;
+      await until(function () { return $$(T("section-btn")).length === 8 && !/loading/.test(statuses().join()); }, url);
+    }
+    for (var i = 0; i < NAMES.length; i++) {
+      await visit("../analysis.html?n=" + i + "#" + NAMES[i]);
+      var st = statuses();
+      check("deep link #" + NAMES[i] + " opens that section and loads no other", shown() === NAMES[i] && st[i] !== "idle" && st.filter(function (s) { return s === "idle"; }).length === 7 && $$(T("section-btn"))[i].getAttribute("aria-current") === "true", shown() + " " + st.join());
+    }
+    await visit("../analysis.html?n=x#nothing-here");
+    check("an unknown link on arrival opens the first section", shown() === "lineage");
+    w.location.hash = "tuning"; await wait(300);
+    check("changing the link opens that section", shown() === "tuning");
+    $(T("skip-link")).click(); await wait(300);
+    check("the skip link keeps the section", w.location.hash === "#main" && shown() === "tuning", w.location.hash + " " + shown());
+    w.location.hash = "nothing-here"; await wait(300);
+    check("an unknown link keeps the section", shown() === "tuning");
+    var box = $(T("print-all")).getBoundingClientRect();
+    check("the print button reads on one line", box.height < 50 && box.width > 100, box.width + " x " + box.height);
+    var btns = $$(T("section-btn"));
+    check("every section button and the print button take the keyboard", btns.concat($(T("print-all"))).every(function (b) { return b.tagName === "BUTTON" && b.tabIndex === 0; }));
+
+    // Printing from the browser menu, before everything is loaded.
+    w.dispatchEvent(new w.Event("beforeprint"));
+    check("print from the menu: sections not opened say so", $$(T("print-note")).length === 6 && shown() === NAMES.join(), $$(T("print-note")).length + " " + shown());
+    w.dispatchEvent(new w.Event("afterprint"));
+    check("print from the menu: the screen is restored", !$$(T("print-note")).length && shown() === "tuning");
+
+    var printed = 0;
+    w.print = function () { printed++; };
+    $(T("print-all")).click();
+    check("print all: the button waits while loading", $(T("print-all")).disabled);
+    await until(function () { return printed === 1; }, "print");
+    check("print all: every section is loaded before printing", statuses().every(function (s) { return s === "loaded" || s === "empty"; }) && !$$('[data-kind="loading"]').length && !$(T("print-all")).disabled, statuses().join());
+    var folds = function () { return $$("details", $(T("page-content"))); };
+    var closed = folds().filter(function (x) { return !x.open; }).length;
+    w.dispatchEvent(new w.Event("beforeprint"));
+    check("print: all 8 sections are shown, with no missing note", shown() === NAMES.join() && !$$(T("print-note")).length);
+    check("print: details are open", closed > 0 && folds().every(function (x) { return x.open; }), closed);
+    var counts = $$("[data-count]");
+    check("print: every counted number shows its final value", counts.length > 10 && counts.every(function (n) { return n.textContent === w.Shelf.formatNumber(Number(n.dataset.count), Number(n.dataset.dec) || 0); }));
+    var charts = $$(T("chart-svg"));
+    check("print: charts are redrawn no wider than the paper", charts.length > 5 && charts.every(function (s) { return s.viewBox.baseVal.width <= 1040; }), charts.map(function (s) { return s.viewBox.baseVal.width; }).join());
+    var cards = $$(T("card")), stamped = cards.filter(function (c) { return c.querySelector(T("source")); });
+    check("print: source stamps are kept", stamped.length >= 15 && stamped.every(function (c) { return c.querySelector(T("source")).getBoundingClientRect().height > 0; }), stamped.length + " of " + cards.length);
+    w.dispatchEvent(new w.Event("afterprint"));
+    check("after printing: one section again, details closed as before", shown() === "tuning" && folds().filter(function (x) { return !x.open; }).length === closed, shown());
+    var key = new w.KeyboardEvent("keydown", { key: "p", ctrlKey: true, bubbles: true, cancelable: true });
+    d.body.dispatchEvent(key);
+    await until(function () { return printed === 2; }, "Ctrl+P");
+    check("Ctrl+P prints the same way", key.defaultPrevented && printed === 2);
+
+    // The print rules.
+    async function rules(file) {
+      var sheet = new CSSStyleSheet(), found = [];
+      sheet.replaceSync(await (await fetch("../css/" + file)).text());
+      [].forEach.call(sheet.cssRules, function (r) { if (r.media && r.media.mediaText === "print") [].forEach.call(r.cssRules, function (x) { found.push(x); }); });
+      return found;
+    }
+    var mine = await rules("pages.css"), base = await rules("base.css");
+    var rule = function (list, part, test) { return list.some(function (r) { return r.selectorText.indexOf(part) >= 0 && test(r.style); }); };
+    check("print css: each section starts a page", rule(mine, ".apane + .apane", function (s) { return s.breakBefore === "page"; }));
+    check("print css: route and section index are hidden", rule(mine, "#shell-route, .an-index", function (s) { return s.display === "none"; }));
+    check("print css: header, footer and buttons are hidden, sources are not", rule(base, ".hdr", function (s) { return s.display === "none"; }) && base.some(function (r) { return /\.foot\b/.test(r.selectorText) && /\.btn\b/.test(r.selectorText); }) &&
+      !base.concat(mine).some(function (r) { return /\.src\b|\.card-foot|\.tape(?! details)/.test(r.selectorText) && r.style.display === "none"; }));
+    var tokens = await (await fetch("../css/tokens.css")).text(), page = await (await fetch("../analysis.html")).text();
+    check("print: Night tokens are screen only, the page is landscape", /@media screen\{[^\n]*\n:root\[data-theme="dark"\]/.test(tokens.replace(/\r/g, "")) && /<style media="print">@page\{size:A4 landscape/.test(page));
+
+    // Presenter mode, section by section.
+    f.style.width = WIDTHS[0] + "px";
+    await visit("../analysis.html?n=large");
+    var root = d.documentElement, theme = root.dataset.theme;
+    root.dataset.size = "large";
+    for (var j = 0; j < WIDTHS.length; j++) {
+      f.style.width = WIDTHS[j] + "px";
+      for (var s = 0; s < NAMES.length; s++) {
+        $$(T("section-btn"))[s].click();
+        await until(function () { return !/loading/.test(statuses().join()) && !$$('[data-kind="loading"]').length; }, "large " + NAMES[s]);
+        await wait(j ? 60 : 150);
+        $$(T("chart"), $(T("pane-" + NAMES[s]))).forEach(function (c) { if (c.redraw) c.redraw(); });
+        for (var k = 0; k < THEMES.length; k++) {
+          root.dataset.theme = THEMES[k][0];
+          var bad = spills(w, d);
+          check("presenter: " + NAMES[s] + " fits at " + WIDTHS[j] + " " + THEMES[k][1], w.innerWidth === WIDTHS[j] && !bad, bad);
+        }
+      }
+    }
+    root.dataset.theme = theme;
+    f.remove();
+  }
+
   document.querySelector(T("frame")).addEventListener("load", async function () {
     try {
       var w = this.contentWindow, d = w.document;
@@ -354,6 +468,7 @@
       check("metrics are MAE, RMSE, WAPE and bias, never MAPE", !/MAPE/i.test(d.body.textContent) && /MAE/.test(pane("evaluation").textContent) && /RMSE/.test(pane("evaluation").textContent));
       var bad = d.body.textContent.match(/.{0,20}(undefined|NaN|\[object).{0,20}/);
       check("no placeholder text left behind", !bad, bad && bad[0]);
+      await extras();
     } catch (e) {
       check("no exceptions", false, e && e.stack || e);
     }

@@ -381,10 +381,10 @@
 
   var searches = [];
 
-  // The "/" key focuses the newest search box on the page, unless the user is typing or a drawer is open.
+  // The "/" key focuses the newest search box on the page, unless the user is typing or a drawer or dialog is open.
   function slash(e) {
     var at = document.activeElement;
-    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || openDrawer) return;
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || openDrawer || openDialog) return;
     if (at && (/^(input|textarea|select)$/i.test(at.tagName) || at.isContentEditable)) return;
     searches = searches.filter(function (s) { return s.isConnected; });
     if (!searches.length) return;
@@ -606,12 +606,21 @@
 
   var openDrawer = null;
 
+  // Makes everything on the page inert and returns what it changed, so that closing can undo exactly that.
+  function freeze() {
+    return Array.prototype.filter.call(document.body.children, function (n) {
+      if (n.inert || n === toastBox || /^(SCRIPT|STYLE)$/.test(n.tagName)) return false;
+      n.inert = true;
+      return true;
+    });
+  }
+
   // Opens at once. One drawer at a time: the rest of the page is inert while it is open. node.close() closes it.
   // Focus goes back to returnTo, or to what had it. onClose runs after closing.
   function drawer(o) {
     var back = o.returnTo || document.activeElement;
     if (openDrawer) { back = o.returnTo || openDrawer.returnTo; openDrawer.close(true); }
-    var titleId = nextId("drawer"), closed = false, hidden = [];
+    var titleId = nextId("drawer"), closed = false, hidden;
     var node = H("aside", { class: "drawer", role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, tabindex: "-1", "data-test": "drawer" }, [
       H("div", { class: "drawer-h" }, [
         H("div", { style: "flex:1;min-width:0" }, [o.code ? H("span", { class: "micro", text: o.code }) : null, H("h3", { id: titleId, text: o.title })]),
@@ -635,16 +644,55 @@
       if (o.onClose) o.onClose();
     };
 
-    Array.prototype.forEach.call(document.body.children, function (n) {
-      if (n.inert || n === toastBox || /^(SCRIPT|STYLE)$/.test(n.tagName)) return;
-      n.inert = true;
-      hidden.push(n);
-    });
+    hidden = freeze();
     document.body.append(scrim, node);
     void node.offsetWidth; // so that the slide starts from the closed position
     [node, scrim].forEach(function (n) { n.classList.add("on"); });
     document.addEventListener("keydown", onKey);
     openDrawer = node;
+    node.focus();
+    return node;
+  }
+
+  /* ---------- dialog ---------- */
+
+  var openDialog = null, FOCUSABLE = 'button:not([disabled]),a[href],input,select,textarea,[tabindex="0"]';
+
+  // dialog({title, body, test}): a small window in the middle, over everything, an open drawer included. Tab stays
+  // inside it, Esc closes only it, and the focus goes back to what had it. node.close() closes it.
+  function dialog(o) {
+    if (openDialog) openDialog.close();
+    var back = document.activeElement, titleId = nextId("dialog"), hidden;
+    var node = H("div", { class: "dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, tabindex: "-1", "data-test": o.test || "dialog" }, [
+      H("div", { class: "drawer-h" }, [
+        H("h3", { id: titleId, style: "flex:1", text: o.title }),
+        button({ kind: "small", icon: "x", label: "Close", test: "dialog-close", onClick: function () { node.close(); } })
+      ]),
+      H("div", { class: "drawer-b" }, o.body)
+    ]);
+    var scrim = H("div", { class: "scrim on over", "data-test": "dialog-scrim", on: { click: function () { node.close(); } } });
+    // On the window in the capture phase: this runs first, so the Esc never reaches a drawer underneath.
+    function onKey(e) {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); node.close(); return; }
+      if (e.key !== "Tab") return;
+      var stops = Array.prototype.slice.call(node.querySelectorAll(FOCUSABLE)), at = stops.indexOf(document.activeElement);
+      var next = at < 0 ? (e.shiftKey ? stops.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length;
+      e.preventDefault();
+      (stops[next] || node).focus();
+    }
+    node.close = function () {
+      if (openDialog !== node) return;
+      openDialog = null;
+      window.removeEventListener("keydown", onKey, true);
+      hidden.forEach(function (n) { n.inert = false; });
+      node.remove();
+      scrim.remove();
+      if (back && back.isConnected) back.focus();
+    };
+    hidden = freeze();
+    document.body.append(scrim, node);
+    window.addEventListener("keydown", onKey, true);
+    openDialog = node;
     node.focus();
     return node;
   }
@@ -692,6 +740,6 @@
     pattern: pattern, lifecycle: lifecycle, lifecycleGlyph: lifecycleGlyph, group: group, orderStatus: orderStatus, httpChip: httpChip, gain: gain, flag: flag,
     notServed: notServed, barcode: barcode, code: code, button: button, segmented: segmented, slider: slider, stepper: stepper, coverBar: coverBar,
     docket: docket, board: board, filterChips: filterChips,
-    glyphStrip: glyphStrip, pills: pills, classTiles: classTiles, spark: spark, search: search, ledger: ledger, drawer: drawer, toast: toast, state: state
+    glyphStrip: glyphStrip, pills: pills, classTiles: classTiles, spark: spark, search: search, ledger: ledger, drawer: drawer, dialog: dialog, toast: toast, state: state
   };
 })();

@@ -89,6 +89,154 @@
     return f;
   }
 
+  function spills(w, d) {
+    var found = [].filter.call(d.querySelectorAll("main *, footer *, header *"), function (n) {
+      if (n.closest("[hidden], nav") || n.scrollWidth <= n.clientWidth + 1 || !n.clientWidth) return false;
+      var table = n.firstElementChild && n.firstElementChild.getAttribute("data-test") === "ledger";
+      return table || n.getAttribute("data-test") === "card" || /auto|scroll/.test(w.getComputedStyle(n).overflowX);
+    }).map(function (n) { return (n.getAttribute("data-test") || n.tagName) + " " + n.scrollWidth + ">" + n.clientWidth; });
+    if (d.documentElement.scrollWidth > w.innerWidth) found.push("page " + d.documentElement.scrollWidth + ">" + w.innerWidth);
+    return found.join(", ");
+  }
+  var WIDTHS = [1100, 1280, 1440, 1920], THEMES = [["light", "Day"], ["dark", "Night"]];
+
+  function press(w, node, key, init) {
+    var e = new w.KeyboardEvent("keydown", Object.assign({ key: key, bubbles: true, cancelable: true }, init));
+    node.dispatchEvent(e);
+    return e;
+  }
+  async function booted(f) {
+    return until(function () { return /Model /.test(f.contentDocument.querySelector(T("build-stamp")).textContent); });
+  }
+
+  // The "?" and "t" keys, and the footer buttons, on a real page.
+  async function shortcuts() {
+    var f = frame(1100, { src: "../intelligence.html" });
+    await booted(f);
+    await until(function () { return f.contentDocument.querySelector(T("search")); });
+    var w = f.contentWindow, d = f.contentDocument, root = d.documentElement, body = d.body;
+    var q = function (hook) { return d.querySelector(T(hook)); };
+    var saved = null;
+    try { saved = w.localStorage.getItem("shelfwatch-theme"); } catch (e) { /* blocked */ }
+    var was = root.dataset.theme, e = press(w, body, "t");
+    check("t switches the theme and the button with it", root.dataset.theme !== was && e.defaultPrevented && q("theme-toggle").getAttribute("aria-pressed") === String(root.dataset.theme === "dark"));
+    press(w, body, "T", { shiftKey: true });
+    check("T switches it back", root.dataset.theme === was);
+    ["ctrlKey", "metaKey", "altKey", "repeat"].forEach(function (mod) {
+      var init = {}; init[mod] = true;
+      var a = press(w, body, "t", init), b = press(w, body, "?", init);
+      check("t and ? do nothing with " + mod, root.dataset.theme === was && !q("shortcuts") && !a.defaultPrevented && !b.defaultPrevented);
+    });
+    var fields = [q("search"), d.createElement("textarea"), d.createElement("select"), d.createElement("div")];
+    fields[3].contentEditable = "true"; fields[3].tabIndex = 0;
+    fields.slice(1).forEach(function (n) { q("page-content").appendChild(n); });
+    ["input", "textarea", "select", "editable text"].forEach(function (name, i) {
+      fields[i].focus();
+      var a = press(w, fields[i], "t"), b = press(w, fields[i], "?"), c = i ? null : press(w, fields[i], "/");
+      check("t and ? are ignored while typing in an " + name, d.activeElement === fields[i] && root.dataset.theme === was && !q("shortcuts") && !a.defaultPrevented && !b.defaultPrevented && !(c && c.defaultPrevented));
+    });
+    fields.slice(1).forEach(function (n) { n.remove(); });
+    fields[0].blur();
+    var opener = q("shortcuts-open");
+    opener.focus();
+    press(w, opener, "?", { shiftKey: true });
+    check("? opens the shortcuts list", !!q("shortcuts") && d.activeElement === q("shortcuts"));
+    var keys = [].map.call(d.querySelectorAll(T("shortcut") + " kbd"), function (k) { return k.textContent; });
+    check("the list names /, Esc, the arrows, ? and t", keys.join(" ") === "/ Esc \u2190 \u2192 ? t", keys.join(" "));
+    check("/ does not reach the search box behind the list", !press(w, q("shortcuts"), "/").defaultPrevented && d.activeElement === q("shortcuts"));
+    press(w, q("shortcuts"), "?", { shiftKey: true });
+    check("? closes it again and the focus is back", !q("shortcuts") && d.activeElement === opener);
+    opener.click();
+    check("the footer button opens it", !!q("shortcuts"));
+    press(w, d.activeElement, "Escape");
+    check("Esc closes it", !q("shortcuts") && !q("dialog-scrim") && d.activeElement === opener && !q("page-content").closest("[inert]"));
+    check("/ still goes to the search box", press(w, body, "/").defaultPrevented && d.activeElement === q("search"));
+    try { if (saved === null) w.localStorage.removeItem("shelfwatch-theme"); else w.localStorage.setItem("shelfwatch-theme", saved); } catch (x) { /* blocked */ }
+    f.remove();
+  }
+
+  async function presenter() {
+    var f = frame(1440, { src: "../index.html" });
+    await booted(f);
+    var w = f.contentWindow, d = f.contentDocument, root = d.documentElement, btn = d.querySelector(T("presenter-toggle"));
+    function stored() { try { return w.localStorage.getItem("shelfwatch-size"); } catch (e) { return "blocked"; } }
+    check("presenter: a footer button, off at first", !!btn && btn.textContent === "Presenter" && btn.getAttribute("aria-pressed") === "false" && !root.dataset.size);
+    var h1 = d.querySelector("h1"), before = parseFloat(w.getComputedStyle(h1).fontSize) * 1, wide = d.querySelector("main").offsetWidth, tall = btn.getBoundingClientRect().height;
+    btn.click();
+    check("presenter: on sets data-size, aria-pressed and the stored choice", root.dataset.size === "large" && btn.getAttribute("aria-pressed") === "true" && stored() === "large", stored());
+    var grown = btn.getBoundingClientRect().height / tall;
+    check("presenter: text and spacing are 15% larger", w.getComputedStyle(root).zoom === "1.15" && Math.abs(grown - 1.15) < 0.02 && d.querySelector("main").offsetWidth < wide, grown + " " + before);
+    check("presenter: the pixel ratio helper sees it", Math.abs(w.Shelf.zoomOf(d.querySelector("main")) - 1.15) < 0.01, w.Shelf.zoomOf(d.querySelector("main")));
+    w.location.reload();
+    await sleep(100);
+    await until(function () { return f.contentDocument.querySelector(T("presenter-toggle")); });
+    d = f.contentDocument; root = d.documentElement; w = f.contentWindow; btn = d.querySelector(T("presenter-toggle"));
+    check("presenter: remembered after a reload", root.dataset.size === "large" && btn.getAttribute("aria-pressed") === "true");
+    btn.click();
+    check("presenter: off removes it and the stored choice", !root.dataset.size && btn.getAttribute("aria-pressed") === "false" && stored() === null && w.getComputedStyle(root).zoom === "1", stored());
+    var proto = w.Storage.prototype, set = proto.setItem, remove = proto.removeItem, errors = [];
+    w.addEventListener("error", function (e) { errors.push(e.message); });
+    proto.setItem = proto.removeItem = function () { throw new Error("blocked"); };
+    btn.click();
+    var on = root.dataset.size === "large";
+    btn.click();
+    proto.setItem = set; proto.removeItem = remove;
+    check("presenter: still works when storage is blocked", on && !root.dataset.size && !errors.length, errors.join());
+    f.remove();
+
+    var line = "try{if(localStorage.getItem('shelfwatch-size')==='large')document.documentElement.dataset.size='large'}catch(e){}";
+    for (var i = 0; i < PAGES.length; i++) {
+      var src = await text("../" + PAGES[i].file);
+      check("presenter: set before the first paint, in try/catch [" + PAGES[i].file + "]", src.indexOf(line) > 0 && src.indexOf(line) < src.indexOf("<link"));
+    }
+  }
+
+  // A browser without zoom: no button, and no large-size rule outside the gate.
+  async function noZoom() {
+    var doc = '<!DOCTYPE html><html data-size="large"><body class="kit"><div id="shell-top"></div><div id="shell-foot"></div>' +
+      "<scr" + 'ipt>window.SHELFWATCH={apiBase:"mock"};CSS.supports=function(){return false}</scr' + "ipt>" +
+      ["icons", "common", "ui"].map(function (n) { return "<scr" + 'ipt src="../js/' + n + '.js"></scr' + "ipt>"; }).join("") + "</body></html>";
+    var f = frame(1100, { srcdoc: doc });
+    await until(function () { return f.contentDocument.querySelector(T("footer")); });
+    var d = f.contentDocument;
+    check("no zoom support: no Presenter button", !d.querySelector(T("presenter-toggle")));
+    check("no zoom support: the shortcuts button and keys still work", !!d.querySelector(T("shortcuts-open")) && press(f.contentWindow, d.body, "?").defaultPrevented && !!d.querySelector(T("shortcuts")));
+    f.remove();
+
+    var files = ["tokens", "base", "components", "charts", "pages"], gated = 0, loose = [];
+    for (var i = 0; i < files.length; i++) {
+      var sheet = new CSSStyleSheet();
+      sheet.replaceSync(await text("../css/" + files[i] + ".css"));
+      (function walk(rules, zoom, screen) {
+        [].forEach.call(rules, function (r) {
+          if (r.selectorText && r.selectorText.indexOf("data-size") >= 0) { if (zoom && screen) gated++; else loose.push(r.selectorText); }
+          if (r.cssRules) walk(r.cssRules, zoom || (r instanceof CSSSupportsRule && /^\(zoom:\s*1\.15\)$/.test(r.conditionText)), screen || (!!r.media && /^screen/.test(r.media.mediaText)));
+        });
+      })(sheet.cssRules, false, false);
+    }
+    check("no zoom support: every large-size rule is inside @supports (zoom) and screen only", gated >= 10 && !loose.length, gated + " gated; loose: " + loose.join(" / "));
+  }
+
+  async function largeLayout() {
+    for (var i = 0; i < PAGES.length - 1; i++) {   // Analysis has its own checks, section by section
+      var f = frame(WIDTHS[0], { src: "../" + PAGES[i].file });
+      await booted(f);
+      var w = f.contentWindow, d = f.contentDocument, root = d.documentElement, theme = root.dataset.theme;
+      root.dataset.size = "large";
+      for (var j = 0; j < WIDTHS.length; j++) {
+        f.width = WIDTHS[j];
+        await sleep(600);
+        for (var k = 0; k < THEMES.length; k++) {
+          root.dataset.theme = THEMES[k][0];
+          var bad = spills(w, d);
+          check("presenter: no overflow [" + PAGES[i].file + " " + WIDTHS[j] + " " + THEMES[k][1] + "]", w.innerWidth === WIDTHS[j] && !bad, bad);
+        }
+      }
+      root.dataset.theme = theme;
+      f.remove();
+    }
+  }
+
   // The live states: the real shell files with a stubbed ShelfApi, so no server is needed.
   async function live(name, stub, settled) {
     var doc = '<!DOCTYPE html><html><body><div id="shell-top"></div><div id="shell-tape"></div><div id="shell-foot"></div>' +
@@ -158,6 +306,11 @@
       var src = await text(["../js/common.js", "../js/icons.js"][s]);
       check("no innerHTML or eval in " + ["common.js", "icons.js"][s], src.length > 500 && !/innerHTML|outerHTML|insertAdjacentHTML|\beval\(/.test(src));
     }
+
+    await shortcuts();
+    await presenter();
+    await noZoom();
+    await largeLayout();
 
     var v = document.querySelector(T("verdict"));
     v.textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";

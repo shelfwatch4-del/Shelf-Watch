@@ -189,13 +189,14 @@
 .an-index { position: sticky; top: calc(var(--hdr-off, var(--hdr-h)) + var(--s3)); min-width: 0; border: 1px solid var(--ln); background: var(--pn); }
 .an-index .micro { display: block; padding: 12px 14px 8px; border-bottom: 1px solid var(--ln); }
 .an-index ol { list-style: none; margin: 0; padding: 6px 7px; }
-.an-index button { all: unset; box-sizing: border-box; position: relative; display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 6px; width: 100%; padding: 8px; font-weight: 600; font-size: 14.5px; cursor: pointer; }
-.an-index button:hover { background: var(--pn2); }
-.an-index button:focus-visible { outline: 3px solid var(--y); outline-offset: -3px; }
+.an-print { margin: 0 8px 8px; }
+.an-index li button { all: unset; box-sizing: border-box; position: relative; display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 6px; width: 100%; padding: 8px; font-weight: 600; font-size: 14.5px; cursor: pointer; }
+.an-index li button:hover { background: var(--pn2); }
+.an-index li button:focus-visible { outline: 3px solid var(--y); outline-offset: -3px; }
 .an-index .n { font: 700 12px var(--f-mono); color: var(--mu); }
-.an-index button[aria-current="true"] { background: var(--solid); color: var(--on-solid); box-shadow: inset 0 0 0 1px var(--solid-edge); }
-.an-index button[aria-current="true"] .n { color: inherit; }
-.an-index button[aria-current="true"]::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 0; width: 4px; background: var(--y); }
+.an-index li button[aria-current="true"] { background: var(--solid); color: var(--on-solid); box-shadow: inset 0 0 0 1px var(--solid-edge); }
+.an-index li button[aria-current="true"] .n { color: inherit; }
+.an-index li button[aria-current="true"]::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 0; width: 4px; background: var(--y); }
 /* Status: ring = not opened, pulsing ring = loading, dot = loaded, bar = no data, diamond = error. */
 .an-index .st { width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 50%; }
 .an-index [data-status="loading"] .st { animation: breathe 1.3s ease-in-out infinite; }
@@ -241,8 +242,8 @@
   .an-index { position: static; }
   .an-index ol { display: flex; gap: 4px; overflow-x: auto; }
   .an-index li { flex: none; }
-  .an-index button { white-space: nowrap; }
-  .an-index button[aria-current="true"]::before { left: 0; right: 0; top: auto; width: auto; height: 4px; }
+  .an-index li button { white-space: nowrap; }
+  .an-index li button[aria-current="true"]::before { left: 0; right: 0; top: auto; width: auto; height: 4px; }
 }
 @media (max-width: 760px) {
   .an-band-h { grid-template-columns: 1fr; gap: 6px; }
@@ -375,3 +376,50 @@
 .pr-dot { display: inline-block; flex: none; width: 10px; height: 10px; margin-left: 8px; border-radius: 50%; background: var(--y); border: 1.5px solid var(--ink); }
 .pr-dot[hidden] { display: none; }
 .pr-cap { margin: 0 0 var(--s4); white-space: pre-line; }
+
+/* Presenter mode (css/base.css): the same layouts as on a narrower screen, because media queries do not see the zoom. */
+@supports (zoom: 1.15) {
+  @media screen and (max-width: 1480px) {
+    :root[data-size="large"] .pi-ledger .ledger :is(th, td) { padding-left: 6px; padding-right: 6px; }
+    :root[data-size="large"] .pi-ledger .cellbar { grid-template-columns: 30px 3.4em; gap: 5px; }
+    :root[data-size="large"] .pi-ledger .ledger .name { min-width: 130px; }
+    :root[data-size="large"] .iv-stock .ledger :is(th, td) { padding-left: 6px; padding-right: 6px; }
+    :root[data-size="large"] .iv-stock .cover { grid-template-columns: minmax(96px, 1fr) auto; }
+    :root[data-size="large"] .iv-stock .ledger thead th { white-space: normal; overflow-wrap: normal; }
+    :root[data-size="large"] .iv-stock .ledger :is(.name, td[data-key="days_of_cover"]) { width: auto; }
+    :root[data-size="large"] .iv-stock .iv-tools { flex-direction: column; align-items: flex-start; }
+  }
+  /* Home stacks earlier, so that the pick list stays a table. */
+  @media screen and (min-width: 761px) and (max-width: 1480px) {
+    :root[data-size="large"] :is(.hm-ctl, .hm-pick) { grid-column: 1 / -1; position: static; }
+  }
+  @media screen and (min-width: 761px) and (max-width: 1160px) {
+    :root[data-size="large"] { --gutter: 16px; } /* the width goes to the content, the wide ledgers first */
+    :root[data-size="large"] .hm-stats .stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    :root[data-size="large"] .pr-grid:not(.pr-sim) > :is(.pr-4, .pr-8) { grid-column: 1 / -1; }
+    :root[data-size="large"] :is(.pi-ledger, .iv-stock) .ledger :is(th, td) { padding-left: 3px; padding-right: 3px; }
+    :root[data-size="large"] .pi-ledger .cellbar { grid-template-columns: 18px 3.4em; gap: 3px; }
+    :root[data-size="large"] :is(.pi-ledger, .iv-stock) .ledger .name { min-width: 112px; white-space: normal; }
+    :root[data-size="large"] .iv-stock .cover { grid-template-columns: minmax(56px, 1fr) auto; }
+  }
+}
+
+/* Printing Analysis. js/analysis.js adds .an-printing before the page is laid out for paper (landscape, set in
+   analysis.html), so that the charts are redrawn at the paper's width. */
+.an-printing { width: 1040px; }
+.an-printing :is(.an-layout, .cols) { grid-template-columns: minmax(0, 1fr); }
+@media print {
+  body[data-page="analysis"] { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body[data-page="analysis"] * { transition: none !important; animation: none !important; }
+  body[data-page="analysis"] .wrap { max-width: none; padding: 0; }
+  body[data-page="analysis"] :is(#shell-route, .an-index) { display: none !important; }
+  body[data-page="analysis"] .phead { padding: 0 0 12px; }
+  body[data-page="analysis"] .an-layout { display: block; }
+  body[data-page="analysis"] .apane + .apane { break-before: page; margin-top: 0; }
+  body[data-page="analysis"] .tscroll { overflow: visible; max-height: none; }
+  body[data-page="analysis"] .card { break-inside: auto; }
+  body[data-page="analysis"] :is(.card-tape, .chart, .ocard, .stat, tr, .card-foot) { break-inside: avoid; }
+  body[data-page="analysis"] .draw .line { stroke-dashoffset: 0; }
+  body[data-page="analysis"] .draw .grow { transform: none; }
+  body[data-page="analysis"] .draw .fade { opacity: 1; }
+}

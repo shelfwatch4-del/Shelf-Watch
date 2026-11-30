@@ -369,6 +369,45 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     check("ledger: a link inside a row does not open the row", opened.length === before && !document.querySelector(T("drawer")) && go.getAttribute("href") === "#" + id, go.getAttribute("href"));
   }
 
+  async function dialogs() {
+    function make() {
+      return U.dialog({ title: "Test window", test: "dialog", body: [U.button({ text: "One", test: "dlg-one" }), U.button({ text: "Two", test: "dlg-two" })] });
+    }
+    var main = document.querySelector("main"), opener = U.button({ text: "Open it" });
+    stage.appendChild(opener);
+    opener.focus();
+    var d = make();
+    check("dialog: a named modal dialog with the focus", d.getAttribute("role") === "dialog" && d.getAttribute("aria-modal") === "true" && document.getElementById(d.getAttribute("aria-labelledby")).textContent === "Test window" && document.activeElement === d);
+    check("dialog: the page behind is inert", main.inert);
+    var stops = [one(d, "dialog-close"), one(d, "dlg-one"), one(d, "dlg-two")], seen = [];
+    for (var i = 0; i < 4; i++) { var e = key(document.activeElement, "Tab"); seen.push(stops.indexOf(document.activeElement)); }
+    check("dialog: Tab goes round inside it", seen.join() === "0,1,2,0" && e.defaultPrevented, seen.join());
+    key(document.activeElement, "Tab", { shiftKey: true });
+    check("dialog: Shift+Tab goes round backwards", document.activeElement === stops[2]);
+    d.focus(); key(d, "Tab", { shiftKey: true });
+    check("dialog: Shift+Tab from the window itself goes to the last control", document.activeElement === stops[2]);
+    key(document.activeElement, "Escape");
+    check("dialog: Esc closes it, focus back, page usable", !one(document, "dialog") && !one(document, "dialog-scrim") && !main.inert && document.activeElement === opener);
+    make(); one(document, "dialog-scrim").click();
+    check("dialog: the scrim closes it", !one(document, "dialog") && !main.inert && document.activeElement === opener);
+    make(); one(document, "dialog-close").click();
+    check("dialog: the close button closes it", !one(document, "dialog") && !main.inert);
+    make(); var second = make();
+    check("dialog: only one at a time", all(document, "dialog").length === 1);
+    second.close(); second.close();
+    check("dialog: closing twice is harmless", !main.inert && !one(document, "dialog-scrim"));
+
+    var closed = 0, drawer = U.drawer({ title: "Under it", body: U.button({ text: "In the drawer", test: "dlg-under" }), onClose: function () { closed++; } });
+    var over = make();
+    check("dialog over a drawer: the drawer waits behind it", drawer.inert && !over.inert && Number(getComputedStyle(over).zIndex) > Number(getComputedStyle(drawer).zIndex), getComputedStyle(over).zIndex);
+    key(over, "Escape");
+    check("dialog over a drawer: one Esc closes only the dialog", !one(document, "dialog") && closed === 0 && !drawer.inert && main.inert && document.activeElement === drawer);
+    key(drawer, "Escape");
+    check("dialog over a drawer: the next Esc closes the drawer", closed === 1 && !main.inert);
+    await until(function () { return !one(document, "drawer"); });
+    opener.remove();
+  }
+
   function density() {
     function buttons(b) { return all(b, "segmented")[0].children; }
     function compact(b) { return one(b, "cell") && parseFloat(getComputedStyle(one(b, "cell")).paddingTop); }
@@ -547,7 +586,7 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     var src = await (await fetch("../js/ui.js")).text();
     check("ui.js: no innerHTML", src.length > 5000 && !/innerHTML/.test(src));
     check("ui.js: no outerHTML, insertAdjacentHTML, document.write, eval or inline handlers", !/outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bon[a-z]+=/.test(src));
-    var names = "S,barcode,button,callout,card,classTiles,cls,code,drawer,filterChips,flag,gain,glyphStrip,group,guide,httpChip,ledger,lifecycle,lifecycleGlyph,notServed,num,orderStatus,stepper,coverBar,docket,board,pattern,pills,risk,search,segmented,slider,spark,stamp,stat" + "Strip,state,toast,xyz";
+    var names = "S,barcode,button,callout,card,classTiles,cls,code,dialog,drawer,filterChips,flag,gain,glyphStrip,group,guide,httpChip,ledger,lifecycle,lifecycleGlyph,notServed,num,orderStatus,stepper,coverBar,docket,board,pattern,pills,risk,search,segmented,slider,spark,stamp,stat" + "Strip,state,toast,xyz";
     check("ui.js: exactly the planned functions", Object.keys(U).sort().join() === names.split(",").sort().join(), Object.keys(U).sort().join());
     check("the icons the kit asks for exist", Array.prototype.every.call(document.querySelectorAll("use"), function (u) { return document.querySelector(u.getAttribute("href")); }));
     check("no horizontal scroll", document.documentElement.scrollWidth <= window.innerWidth, document.documentElement.scrollWidth + " > " + window.innerWidth);
@@ -559,6 +598,7 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     await controls();
     await ledger();
     density();
+    await dialogs();
     await wide();
     await feedback();
     additions();

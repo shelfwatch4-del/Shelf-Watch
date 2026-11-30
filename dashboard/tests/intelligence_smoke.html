@@ -358,6 +358,56 @@
     check("no rows: empty state, no ledger", !q.$(T("ledger")) && !!q.$(T("state")));
   }
 
+  function spills(w, d) {
+    var found = [].filter.call(d.querySelectorAll("main *, footer *, header *"), function (n) {
+      if (n.closest("[hidden], nav") || n.scrollWidth <= n.clientWidth + 1 || !n.clientWidth) return false;
+      var table = n.firstElementChild && n.firstElementChild.getAttribute("data-test") === "ledger";
+      return table || n.getAttribute("data-test") === "card" || /auto|scroll/.test(w.getComputedStyle(n).overflowX);
+    }).map(function (n) { return (n.getAttribute("data-test") || n.tagName) + " " + n.scrollWidth + ">" + n.clientWidth; });
+    if (d.documentElement.scrollWidth > w.innerWidth) found.push("page " + d.documentElement.scrollWidth + ">" + w.innerWidth);
+    return found.join(", ");
+  }
+  var WIDTHS = [1100, 1280, 1440, 1920], THEMES = [["light", "Day"], ["dark", "Night"]];
+
+  async function presenter(deep) {
+    var d = deep.d, row = deep.rows()[0];
+    row.focus();
+    var slash = deep.key(row, "/");
+    check("/ goes to the search box", slash.defaultPrevented && d.activeElement === deep.$(T("search")));
+    var typed = deep.key(deep.$(T("search")), "?");
+    check("? typed in the search box stays text", !typed.defaultPrevented && !deep.$(T("shortcuts")));
+    row = deep.rows()[0]; row.focus(); deep.key(row, "Enter");
+    await until(function () { return deep.drawer(); }, "profile");
+    deep.key(d.activeElement, "?");
+    check("? opens the shortcuts above an open profile", !!deep.$(T("shortcuts")) && !!deep.$(T("drawer")));
+    deep.key(d.activeElement, "Escape");
+    check("Esc closes the list and leaves the profile open", !deep.$(T("shortcuts")) && !!deep.drawer());
+    await deep.close();
+    check("the next Esc closes the profile, focus back on the row", d.activeElement === row);
+
+    var none = document.createElement("iframe");
+    none.width = 1100; none.src = "../intelligence.html?product=NOT-A-CODE";
+    document.body.appendChild(none);
+    var t = tools(await new Promise(function (r) { none.addEventListener("load", function () { r(none); }); }));
+    await until(function () { return t.rows().length === 30; }, "unknown product page");
+    await wait(300);
+    check("?product= with an unknown code opens nothing and shows the list", !t.$(T("drawer")) && t.rows().length === 30);
+
+    var root = t.d.documentElement, theme = root.dataset.theme;
+    root.dataset.size = "large";
+    for (var j = 0; j < WIDTHS.length; j++) {
+      none.width = WIDTHS[j];
+      await wait(400);
+      for (var k = 0; k < THEMES.length; k++) {
+        root.dataset.theme = THEMES[k][0];
+        var bad = spills(t.w, t.d);
+        check("presenter: ledger and cards fit at " + WIDTHS[j] + " " + THEMES[k][1], t.w.innerWidth === WIDTHS[j] && !bad, bad);
+      }
+    }
+    root.dataset.theme = theme;
+    none.remove();
+  }
+
   (async function () {
     try {
       await layout("f1440", 1440);
@@ -369,6 +419,7 @@
       check("?product= opens that profile, from the mock files", /85123A/.test(deep.drawer().textContent) && deep.$$(T("pair")).length > 0, deep.drawer().textContent.slice(0, 80));
       await deep.close();
       check("closing it focuses that product's row", deep.d.activeElement.dataset.id === "85123A", deep.d.activeElement.tagName);
+      await presenter(deep);
       await behaviour();
       deep.d.documentElement.dataset.theme = "dark"; var dark = deep.w.getComputedStyle(deep.$(".mcell")).color + deep.w.getComputedStyle(deep.d.body).backgroundColor;
       deep.d.documentElement.dataset.theme = "light"; var light = deep.w.getComputedStyle(deep.$(".mcell")).color + deep.w.getComputedStyle(deep.d.body).backgroundColor;

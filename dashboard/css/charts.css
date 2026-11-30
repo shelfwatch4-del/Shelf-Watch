@@ -48,7 +48,7 @@
 .hbars.dim .hbar:not(.hot){opacity:.32}
 .scale-note{display:flex;justify-content:space-between;font:600 11px var(--f-mono);color:var(--mu);border-top:1px solid var(--ln);margin-top:8px;padding-top:6px}
 .div{display:grid;gap:0;container-type:inline-size}
-.div-row{display:grid;grid-template-columns:minmax(180px,1fr) minmax(300px,1.8fr) 5.2em 10em;gap:14px;align-items:center;padding:10px 10px;border-bottom:1px solid var(--ln2);position:relative;transition:background var(--t-fast)}
+.div-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(220px,1.8fr) 5.2em 10em;gap:14px;align-items:center;padding:10px 10px;border-bottom:1px solid var(--ln2);position:relative;transition:background var(--t-fast)}
 .div-row:hover{background:var(--pn2)}
 .div-row.hd{border-bottom:2px solid var(--ink);padding-top:4px;padding-bottom:8px}
 .div-row.served{background:var(--ysoft);box-shadow:inset 4px 0 0 var(--y)}
@@ -61,7 +61,7 @@
 .dtrack b.worse{right:50%;background:repeating-linear-gradient(-45deg,var(--hi) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1.5px var(--hi)}
 .dtrack em{position:absolute;top:50%;transform:translateY(-50%);font:700 11.5px var(--f-mono);font-style:normal;white-space:nowrap}
 /* By the width of the chart, not of the screen: it can sit in half a page. */
-@container (max-width:660px){
+@container (max-width:680px){
   .div-row{grid-template-columns:1fr 5em}
   .div-row .dtrack{grid-column:1/-1;grid-row:2}
   .div-row .g{grid-column:1/-1}

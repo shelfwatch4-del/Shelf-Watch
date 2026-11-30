@@ -295,6 +295,17 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .drawer-h{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-bottom:2px solid var(--ink);background:var(--pn2)}
 .drawer-h h3{font-size:26px}
 .drawer-b{padding:18px;overflow:auto;flex:1;display:grid;gap:18px;align-content:start}
+/* The dialog: a small window in the middle, above the drawer. Its head and body are the drawer's. */
+.scrim.over{z-index:90}
+.dialog{position:fixed;inset:0;margin:auto;z-index:91;width:min(480px,calc(100% - 32px));height:fit-content;max-height:calc(100% - 32px);display:flex;flex-direction:column;
+  background:var(--pn);border:2px solid var(--ink);box-shadow:6px 6px 0 var(--shadow)}
+.dialog:focus{outline:none}
+.dialog:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.keys{display:grid;gap:12px;margin:0}
+.keys>div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center}
+.keys dt{display:flex;gap:4px}
+.keys dd{margin:0}
+.keys kbd{min-width:28px;padding:3px 7px;border:1px solid var(--ink);border-bottom-width:3px;background:var(--pn2);font:700 13px var(--f-mono);text-align:center}
 .kv{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--ln);border:1px solid var(--ln)}
 .kv div{background:var(--pn);padding:10px 12px}
 .kv b{display:block;font:800 26px/1.1 var(--f-display)}

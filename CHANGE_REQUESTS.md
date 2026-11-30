@@ -166,6 +166,7 @@ The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does no
 - **Task R11 (2026-11-27), no raise used:** before R11 439,092 raw / 137,088 gzip; after, 447,272 raw / 138,915 gzip (same file set and method). Caps unchanged.
 - **Task R11 follow-up (2026-11-27), no raise used:** what-if caption line, Day focus ring and part carton: before 447,272 raw / 138,915 gzip; after 449,955 raw / 139,664 gzip.
 - **Task R11c (2026-11-27), no raise used:** carton proportion: before 449,955 raw / 139,664 gzip; after 449,982 raw / 139,671 gzip.
+- **Task R12 (2026-11-27), no raise used:** presenter extras: before R12 449,982 raw / 139,671 gzip; after 465,700 raw / 143,849 gzip (same file set, LF endings, level 9, per file). Caps unchanged.
 
 ### Open Points
 - The product files were **already above 150 KB** before R0.

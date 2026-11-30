@@ -592,7 +592,7 @@
       var a = before[id], b = after[id];
       if (!a || a.sig === b.sig || Shelf.motion.reducedMotion()) return;
       var node = rowOf(ui.ordersHost, "order-row", id);
-      var dx = Math.round(a.x - b.x), dy = Math.round(a.y - b.y);
+      var z = Shelf.zoomOf(ui.ordersHost), dx = Math.round((a.x - b.x) / z), dy = Math.round((a.y - b.y) / z);
       if (!dx && !dy) return;
       node.dataset.slid = dx + "," + dy;
       node.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 360, easing: "cubic-bezier(.2,.8,.2,1)" });

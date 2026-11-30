@@ -316,7 +316,7 @@
       var r = tip.getBoundingClientRect(), vw = document.documentElement.clientWidth;
       if (!r.width) return;   // not shown (the pointer left, or the bin lost focus)
       var dx = r.left < PAD ? PAD - r.left : r.right > vw - PAD ? vw - PAD - r.right : 0;
-      if (dx) tip.style.setProperty("--dx", Math.round(dx) + "px");
+      if (dx) tip.style.setProperty("--dx", Math.round(dx / Shelf.zoomOf(bin)) + "px");
       var head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdr-h")) || 0;
       if (r.top < head + PAD) tip.classList.add("below");
     });

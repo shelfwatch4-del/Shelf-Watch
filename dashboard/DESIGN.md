@@ -136,6 +136,12 @@ Pages declare an empty icon (`<link rel="icon" href="data:,">`), so the browser 
 
 ---
 
+**Footer buttons** (Task R12): "Presenter" and "Keyboard shortcuts", under the four columns.
+- **Presenter mode** makes everything 15% larger for a projector: `data-size="large"` on `<html>`, remembered in localStorage (`shelfwatch-size`) and applied by the inline `<head>` script before the first paint. It is CSS `zoom: 1.15`, so type, spacing, borders, icons and chart text grow together.
+- Every large-size rule sits inside `@supports (zoom:1.15)` and `@media screen`. A browser without zoom gets the normal size and no button; print never uses it.
+- Media queries do not see the zoom, so `base.css` and `pages.css` repeat the narrow layouts at wider screens (header and nav, Home, Predict, the two wide ledgers).
+- Maths that mixes pointer or `getBoundingClientRect` values with CSS lengths divides by `Shelf.zoomOf(node)`.
+
 ## 6. Components (kit section in brackets)
 
 ### 6.1 Card [04]
@@ -194,7 +200,8 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 - **Cover bar**: weeks of cover on a fixed scale of 0 to 8 weeks with the lead time as a mark. Below the lead time it is hatched red and says "below"; the caller passes the API's answer, the component compares nothing. In the stock ledger it takes the spare width: at least 120 px of track above 1240 px, at least 96 px from 761 to 1240 px, the full card on a phone.
 - **Order docket and board**: a docket is one order as a card (code, status, name, quantity, number, note, updated, buttons). The board sets dockets in columns; a column may be folded under its title and count. At 760 px and below the columns stack.
 
-### 6.7 Drawer, toast, states [05, 08]
+### 6.7 Drawer, dialog, toast, states [05, 08]
+- **Dialog** (`Shelf.ui.dialog`): 480 px at most, in the middle, 2 px ink edge and a hard shadow, above the drawer. The page and any drawer are inert behind it, Tab stays inside, Esc (only the dialog), the scrim and Close shut it, and focus goes back. Used for the keyboard shortcuts.
 - **Drawer**: right side, 460 px, 2 px ink left edge plus a hard shadow, scrim behind. It has focus on open, closes with Esc and the scrim, and returns focus to the row. Used for product profiles and order details.
 - **Toast** ("docket"): bottom right, ink background, a status-coloured left edge, a yellow hard shadow, `role="status"`, gone after 3.2 s. Used after every write. Where the page already announces the same words in its own status line, the toast is quiet (`aria-hidden`), so it is read once.
 - **States** (`Shelf.ui.state`, used by every page): loading (three "shelf board" skeleton bars that breathe), empty (empty carton icon, "Nothing on this shelf", one action), error (unplugged icon, the plain-language message from `api.js`, Retry). Every async card uses them.
@@ -275,7 +282,7 @@ Each pictogram answers one question in one glance. All are built from data with 
 | Toast | slides up with a small overshoot | writes |
 | Cross-highlight | hovering or pressing a legend chip or matrix cell dims everything else to 32% | importance, matrix, Home legend |
 
-**Keyboard**: `/` focuses search, Esc closes the drawer, arrows move the chart scanner, Enter or Space opens a row, and Tab order follows the visual order.
+**Keyboard**: `/` focuses search, `?` opens or closes the shortcuts dialog, `t` switches Day and Night shift, Esc closes the dialog or the drawer, arrows move the chart scanner and the forecast mode tabs, Enter or Space opens a row, and Tab order follows the visual order. `?` and `t` do nothing while focus is in an input, textarea, select or editable text, or with Ctrl, Alt or Cmd held.
 
 **Focus ring**: a 3 px yellow outline in both themes. Day shift adds a 2 px **ink line inside it**:
 
@@ -401,6 +408,7 @@ Night shift is the **same palette translated, never inverted**. Wherever Day shi
 - The hard shadow becomes a steel slab (`#3A4F63`) so pressables stay visible. Yellow buttons keep a dark border and dark text in both themes.
 - **Print is always Day shift**: the Night tokens sit inside `@media screen`, so a page printed from Night shift uses the Day values.
 - **Test**: put a Day and a Night screenshot of the same page side by side. Every element must be recognisably the same object; only lightness changes.
+- **Printing Analysis** (Task R12): "Print all sections" (or Ctrl+P / Cmd+P) loads every section, then prints. Each section starts a new page on A4 landscape and long ones run on; header, section index, route, footer and buttons are left out; source stamps and the "Simulated stock" strip stay; charts print in the view that is showing. Printing from the browser menu before that notes which sections are not loaded.
 
 ## 12. Accessibility checklist
 
@@ -444,7 +452,7 @@ dashboard/
 - Every DOM string from the API goes through `textContent` (the kit's `H()`/`S()` helpers do this). No `innerHTML` with data.
 - **Opting in**: the kit rules in `components.css` and `charts.css` apply only on a page with `<body class="kit">`. The gate uses `:where()`, which adds no specificity, so a rule for the same class in `pages.css` wins over the kit. All five pages have opted in.
 - `data-test="…"` hooks on everything a smoke test touches, so tests do not depend on class names.
-- **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. 1 KB = 1,000 bytes; files are counted with LF line endings and gzip is the sum of the files compressed one by one at level 9. At the end of Task R11c: 449,982 raw and 139,671 gzip. If the cap is reached, raise it through a change request; do not cut features.
+- **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. 1 KB = 1,000 bytes; files are counted with LF line endings and gzip is the sum of the files compressed one by one at level 9. At the end of Task R12: 465,700 raw and 143,849 gzip. If the cap is reached, raise it through a change request; do not cut features.
 
 ---
 

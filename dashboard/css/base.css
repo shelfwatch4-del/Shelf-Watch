@@ -47,8 +47,8 @@ main:focus{outline:none} /* only focused by the skip link */
 .nav a::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--y);z-index:-1;transition:width var(--t-mid) var(--ease)}
 .nav a:focus-visible{outline-offset:-3px}
 /* Inside a clipping or joined box both lines are drawn inwards. */
-:root:not([data-theme="dark"]) :is(.nav a,.an-index button,.hm-group>summary,.seg button,.stepper button):focus-visible{box-shadow:none!important;outline-offset:-3px}
-:root:not([data-theme="dark"]) :is(.nav a,.an-index button,.hm-group>summary,.seg button,.stepper button,.drawer):focus-visible::after{content:"";position:absolute;inset:3px;border:2px solid var(--ink);pointer-events:none}
+:root:not([data-theme="dark"]) :is(.nav a,.an-index li button,.hm-group>summary,.seg button,.stepper button):focus-visible{box-shadow:none!important;outline-offset:-3px}
+:root:not([data-theme="dark"]) :is(.nav a,.an-index li button,.hm-group>summary,.seg button,.stepper button,.drawer,.dialog):focus-visible::after{content:"";position:absolute;inset:3px;border:2px solid var(--ink);pointer-events:none}
 .nav a:hover::before{width:100%}
 .nav a:hover{color:var(--on-y)}
 .nav a[aria-current="page"]{background:var(--solid);color:var(--on-solid);border-color:var(--solid-edge)}
@@ -101,6 +101,8 @@ main:focus{outline:none} /* only focused by the skip link */
 .foot a{display:inline-block;min-height:24px}
 .foot .perf{height:12px;background:radial-gradient(circle at 6px -2px,var(--bg) 5px,transparent 5.5px) 0 0/16px 12px repeat-x}
 .foot .stampline{font:600 11.5px/1.7 var(--f-mono);color:var(--mu)}
+.foot-tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
+.foot-tools [aria-pressed="true"]{background:var(--y);color:var(--on-y)}
 
 /* Responsive, reduced motion, print */
 @media (max-width:1240px){
@@ -134,11 +136,30 @@ main:focus{outline:none} /* only focused by the skip link */
   .hdr .wrap{gap:8px 6px}
   .hdr-tools{gap:6px}
 }
+/* Presenter mode (the footer button): type and spacing 15% larger. Only a browser with zoom gets it; print never does.
+   Media queries do not see the zoom, so what must wrap earlier is repeated here at the width times 1.15. */
+@supports (zoom:1.15){
+  @media screen{
+    :root[data-size="large"]{zoom:1.15}
+    :root[data-size="large"] .tscroll.wide{max-height:70vh} /* vh grows with the zoom too */
+  }
+  @media screen and (max-width:1425px){
+    :root[data-size="large"] .hdr .wrap{gap:14px}
+    :root[data-size="large"] .nav{gap:4px}
+    :root[data-size="large"] .nav a{gap:6px;padding:7px 8px 7px 12px;font-size:13px}
+    :root[data-size="large"] .nav .ic{width:16px;height:16px}
+  }
+  @media screen and (max-width:1360px){
+    :root[data-size="large"] .hdr .wrap{flex-wrap:wrap;gap:8px 12px;padding-top:8px;padding-bottom:8px}
+    :root[data-size="large"] .nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+    :root[data-size="large"] .nav a{flex:none}
+  }
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
 @media print{
-  .hdr,.skip,.an-index,.tape details,.foot,.toasts,.drawer,.scrim,.btn{display:none!important}
+  .hdr,.skip,.an-index,.tape details,.foot,.toasts,.drawer,.dialog,.scrim,.btn{display:none!important}
   body{background:#fff;color:#000}
   .board{grid-template-columns:1fr}
   .card{break-inside:avoid}

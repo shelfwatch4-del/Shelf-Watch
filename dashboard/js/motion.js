@@ -82,6 +82,22 @@
     })();
   }
 
+  // finish(root): everything inside root takes its final state now, without waiting to be seen. For printing.
+  function finish(root) {
+    each(root.querySelectorAll("*"), function (n) {
+      var jobs = waiting.get(n);
+      if (!jobs) return;
+      waiting.delete(n);
+      observer.unobserve(n);
+      jobs.forEach(function (fn) { fn(n); });
+    });
+    each(root.querySelectorAll(REVEAL), function (block) { block.classList.add("in"); });
+    each(root.querySelectorAll("[data-count]"), function (n) {
+      runs.set(n, {}); // stops a running count-up
+      n.textContent = window.Shelf.formatNumber(parseFloat(n.dataset.count), Number(n.dataset.dec) || 0);
+    });
+  }
+
   /* ---------- pointer: tilt and magnetic ---------- */
 
   function half(value) { return Math.max(-0.5, Math.min(0.5, value)); }
@@ -165,7 +181,7 @@
   window.Shelf = Object.assign(window.Shelf || {}, {
     motion: {
       reducedMotion: reducedMotion, finePointer: finePointer, reveal: reveal, countUp: countUp, tilt: tilt,
-      magnetic: magnetic, headerScroll: headerScroll, sectionSpy: sectionSpy, once: once
+      magnetic: magnetic, headerScroll: headerScroll, sectionSpy: sectionSpy, once: once, finish: finish
     }
   });
 })();

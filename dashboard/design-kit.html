@@ -417,6 +417,20 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .drawer-h{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-bottom:2px solid var(--ink);background:var(--pn2)}
 .drawer-h h3{font-size:26px}
 .drawer-b{padding:18px;overflow:auto;flex:1;display:grid;gap:18px;align-content:start}
+/* Dialog: a small window in the middle, above the drawer. Keyboard shortcuts use it. */
+.scrim.over{z-index:90}
+.dialog{position:fixed;inset:0;margin:auto;z-index:91;width:min(480px,calc(100% - 32px));height:fit-content;max-height:calc(100% - 32px);display:flex;flex-direction:column;
+  background:var(--pn);border:2px solid var(--ink);box-shadow:6px 6px 0 var(--shadow)}
+.dialog[hidden],.scrim[hidden]{display:none}
+.keys{display:grid;gap:12px;margin:0}
+.keys>div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center}
+.keys dt{display:flex;gap:4px}
+.keys dd{margin:0}
+.keys kbd{min-width:28px;padding:3px 7px;border:1px solid var(--ink);border-bottom-width:3px;background:var(--pn2);font:700 13px var(--f-mono);text-align:center}
+/* Footer buttons, and presenter mode: everything 15% larger, only where zoom works and never in print. */
+.foot-tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
+.foot-tools [aria-pressed="true"]{background:var(--y);color:var(--on-y)}
+@supports (zoom:1.15){@media screen{:root[data-size="large"]{zoom:1.15}}}
 .kv{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--ln);border:1px solid var(--ln)}
 .kv div{background:var(--pn);padding:10px 12px}
 .kv b{display:block;font:800 26px/1.1 var(--f-display)}
@@ -726,7 +740,7 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
   .stat,.mcell{transform:none!important}
 }
 @media print{
-  .hdr,.index,.tape details,.foot,.toasts,.drawer,.scrim,.btn{display:none!important}
+  .hdr,.index,.tape details,.foot,.toasts,.drawer,.dialog,.scrim,.btn{display:none!important}
   body{background:#fff;color:#000}
   .board{grid-template-columns:1fr}
   .card,.sec{break-inside:avoid}
@@ -1198,10 +1212,23 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
     <div><h4>Pages</h4><ul><li><a href="#">Home</a></li><li><a href="#">Predict</a></li><li><a href="#">Product intelligence</a></li><li><a href="#">Inventory manager</a></li><li><a href="#">Analysis</a></li></ul></div>
     <div><h4>Model and data</h4><ul><li><a href="#">API documentation</a></li><li class="muted">Kaggle links appear once published</li></ul></div>
     <div><h4>System</h4><ul><li><span class="led live"><i></i><span>API healthy</span></span></li><li class="muted mono" style="font-size:12px">GET /api/health · 38 ms</li><li><span class="led"><i></i><span>API up, database not connected</span></span></li><li><span class="led down"><i></i><span>API not reachable</span></span></li></ul></div>
+    <div class="foot-tools"><button class="btn btn-sm" type="button" id="kit-size" aria-pressed="false">Presenter</button><button class="btn btn-sm" type="button" id="kit-keys">Keyboard shortcuts</button></div>
   </div>
 </footer>
 
 <div class="scrim" id="scrim"></div>
+<div class="scrim on over" id="keys-scrim" hidden></div>
+<div class="dialog" id="keys" role="dialog" aria-modal="true" aria-labelledby="keys-title" tabindex="-1" hidden>
+  <div class="drawer-h"><h3 id="keys-title" style="flex:1">Keyboard shortcuts</h3><button class="btn btn-sm" type="button" id="keys-close" aria-label="Close">Close</button></div>
+  <div class="drawer-b"><dl class="keys">
+    <div><dt><kbd>/</kbd></dt><dd>Go to the search box (pages that have one)</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Close this window or the open panel</dd></div>
+    <div><dt><kbd>&larr;</kbd><kbd>&rarr;</kbd></dt><dd>Move along a focused chart, or between the forecast modes</dd></div>
+    <div><dt><kbd>?</kbd></dt><dd>Open or close this list</dd></div>
+    <div><dt><kbd>t</kbd></dt><dd>Switch between Day shift and Night shift</dd></div>
+  </dl><p class="hint">Shortcuts are off while you type in a field.</p></div>
+</div>
+
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-title" tabindex="-1">
   <div class="drawer-h"><div style="flex:1"><span class="micro" id="dr-code"></span><h3 id="dr-title"></h3></div><button class="btn btn-sm" id="dr-close" aria-label="Close profile"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="drawer-b" id="dr-body"></div>
@@ -1359,6 +1386,15 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('#drawer'
   if(e.key==='/'&&!/input|textarea|select/i.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
 
 var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
+
+/* ---------- dialog and presenter mode (the product also traps Tab and makes the page inert: js/ui.js) ---------- */
+(function(){var box=$('#keys'),veil=$('#keys-scrim'),back=null;
+  function show(on){if(on)back=document.activeElement;box.hidden=veil.hidden=!on;if(on)box.focus();else if(back)back.focus()}
+  $('#kit-keys').addEventListener('click',function(){show(true)});$('#keys-close').addEventListener('click',function(){show(false)});veil.addEventListener('click',function(){show(false)});
+  document.addEventListener('keydown',function(e){if(/input|textarea|select/i.test(document.activeElement.tagName))return;
+    if(e.key==='?')show(box.hidden);else if(e.key==='Escape'&&!box.hidden)show(false)});
+  $('#kit-size').addEventListener('click',function(){var on=document.documentElement.dataset.size!=='large';if(on)document.documentElement.dataset.size='large';else delete document.documentElement.dataset.size;this.setAttribute('aria-pressed',String(on))});
+})();
 
 /* ---------- chart 1: history + forecast + band + scanner ---------- */
 (function(){var host=$('#ch-hist'),W=820,Hh=300,m={l:52,r:140,t:22,b:36};

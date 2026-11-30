@@ -9,6 +9,7 @@
 (function(){var t;try{t=localStorage.getItem('shelfwatch-theme')}catch(e){}
 if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
 document.documentElement.dataset.theme=t})();
+try{if(localStorage.getItem('shelfwatch-size')==='large')document.documentElement.dataset.size='large'}catch(e){}
 </script>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,6 +20,7 @@ document.documentElement.dataset.theme=t})();
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/charts.css">
 <link rel="stylesheet" href="css/pages.css">
+<style media="print">@page{size:A4 landscape;margin:10mm}</style>
 </head>
 <body class="kit" data-page="analysis">
 <a class="skip" href="#main" data-test="skip-link">Skip to content</a>

@@ -452,6 +452,35 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     stage.replaceChildren();
   }
 
+  // Presenter mode zooms the page: the pointer still picks the point under it.
+  async function zoomed() {
+    var raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = function (fn) { return setTimeout(fn, 16); };
+    var points = [], i;
+    for (i = 1; i <= 12; i++) points.push({ label: "w" + i, value: 100 + i });
+    var host = C.forecast({ points: points, next: { label: "next", value: 120, lo: 100, hi: 140 }, unit: "units", aria: "zoom test" });
+    host = one(host, "chart"), host.style.width = "600px";
+    stage.replaceChildren(host);
+    host.redraw();
+    async function read() {
+      var out = [], shares = [0.2, 0.4, 0.55, 0.7];
+      for (var s = 0; s < shares.length; s++) {
+        var r = host.getBoundingClientRect();
+        host.dispatchEvent(new PointerEvent("pointermove", { clientX: r.left + r.width * shares[s], clientY: r.top + 20, bubbles: true }));
+        await sleep(60);
+        out.push(text(one(host, "readout")));
+      }
+      return out.join(" | ");
+    }
+    var plain = await read(), one1 = window.Shelf.zoomOf(host);
+    document.documentElement.dataset.size = "large";
+    var big = await read(), ratio = window.Shelf.zoomOf(host);
+    delete document.documentElement.dataset.size;
+    window.requestAnimationFrame = raf;
+    check("zoom: the helper says 1 normally and 1.15 in presenter mode", one1 === 1 && Math.abs(ratio - 1.15) < 0.01, one1 + " " + ratio);
+    check("zoom: the scanner picks the same points in presenter mode", plain === big && new Set(plain.split(" | ")).size === 4, plain + " :: " + big);
+  }
+
   async function source() {
     var files = ["js/charts.js", "js/pictograms.js", "css/charts.css"], src = {};
     for (var i = 0; i < files.length; i++) src[files[i]] = (await (await fetch("../" + files[i])).text()).split("/* v1 */")[0];
@@ -474,6 +503,7 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     basics(); colours(); charts(); pictograms();
     await motion();
     await phone();
+    await zoomed();
     await source();
     stage.replaceChildren();
     var v = document.querySelector(T("verdict"));

@@ -147,6 +147,81 @@
     paintThemeButton(button);
   }
 
+  /* ---------- presenter mode and keyboard shortcuts ---------- */
+
+  var SIZE_KEY = "shelfwatch-size", help = null;
+  var SHORTCUTS = [
+    [["/"], "Go to the search box (pages that have one)"],
+    [["Esc"], "Close this window or the open panel"],
+    [["\u2190", "\u2192"], "Move along a focused chart, or between the forecast modes"],
+    [["?"], "Open or close this list"],
+    [["t"], "Switch between Day shift and Night shift"]
+  ];
+
+  // The large size is CSS zoom (css/base.css). A browser without it keeps the normal size and gets no button.
+  function canZoom() { return !!(window.CSS && window.CSS.supports && window.CSS.supports("zoom", "1.15")); }
+
+  function toggleSize(button) {
+    var root = document.documentElement, large = root.dataset.size !== "large";
+    if (large) root.dataset.size = "large"; else delete root.dataset.size;
+    try {
+      if (large) window.localStorage.setItem(SIZE_KEY, "large"); else window.localStorage.removeItem(SIZE_KEY);
+    } catch (e) { /* storage blocked: the choice lasts for this page */ }
+    button.setAttribute("aria-pressed", large ? "true" : "false");
+  }
+
+  // Screen pixels per CSS pixel inside node: 1, or the presenter zoom. For maths that mixes pointer or
+  // getBoundingClientRect values with offsetWidth, scrollLeft or style lengths.
+  function zoomOf(node) {
+    var css = node.offsetWidth, screen = node.getBoundingClientRect().width;
+    return document.documentElement.dataset.size === "large" && css && screen ? screen / css : 1;
+  }
+
+  function showShortcuts() {
+    var U = window.Shelf.ui;
+    if (!U) return;
+    if (help && help.isConnected) { help.close(); return; }
+    help = U.dialog({
+      title: "Keyboard shortcuts", test: "shortcuts",
+      body: [
+        el("dl", { class: "keys" }, SHORTCUTS.map(function (row) {
+          return el("div", { "data-test": "shortcut" }, [el("dt", {}, row[0].map(function (k) { return el("kbd", { text: k }); })), el("dd", { text: row[1] })]);
+        })),
+        el("p", { class: "hint", text: "Shortcuts are off while you type in a field." })
+      ]
+    });
+  }
+
+  // "/" belongs to the search box (js/ui.js) and Esc to whatever is open.
+  function onShortcut(e) {
+    if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    var at = document.activeElement;
+    if (at && (/^(input|textarea|select)$/i.test(at.tagName) || at.isContentEditable)) return;
+    if (e.key === "?") { e.preventDefault(); showShortcuts(); }
+    else if (e.key === "t" || e.key === "T") {
+      var button = document.querySelector('[data-test="theme-toggle"]');
+      if (button) { e.preventDefault(); toggleTheme(button); }
+    }
+  }
+
+  function footerTools() {
+    var tools = [];
+    if (canZoom()) {
+      var size = el("button", {
+        type: "button", class: "btn btn-sm", "data-test": "presenter-toggle", title: "Larger text and spacing, for a projector",
+        "aria-pressed": document.documentElement.dataset.size === "large" ? "true" : "false", text: "Presenter"
+      });
+      size.addEventListener("click", function () { toggleSize(size); });
+      tools.push(size);
+    }
+    if (window.Shelf.ui) {
+      var keys = el("button", { type: "button", class: "btn btn-sm", "data-test": "shortcuts-open", "aria-keyshortcuts": "?", text: "Keyboard shortcuts" });
+      keys.addEventListener("click", showShortcuts);
+      tools.push(keys);
+    }
+    return el("div", { class: "foot-tools" }, tools);
+  }
+
   function svgNode(tag, attrs, children) {
     var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
     Object.keys(attrs).forEach(function (key) { node.setAttribute(key, attrs[key]); });
@@ -226,7 +301,7 @@
     var nav = document.querySelector(".nav"), tab = nav && nav.querySelector('[aria-current="page"]');
     if (!tab || nav.scrollWidth <= nav.clientWidth) return;
     var shift = tab.getBoundingClientRect().left - nav.getBoundingClientRect().left;
-    nav.scrollLeft += shift - (nav.clientWidth - tab.offsetWidth) / 2;
+    nav.scrollLeft += shift / zoomOf(nav) - (nav.clientWidth - tab.offsetWidth) / 2;
   }
 
   function buildDisclaimer() {
@@ -327,7 +402,8 @@
         column("System", el("ul", {}, [
           healthLines(), stamp,
           el("li", {}, el("a", { href: "design-kit.html", "data-test": "design-kit-link", text: "Design kit" }))
-        ]))
+        ])),
+        footerTools()
       ])
     ]);
   }
@@ -342,6 +418,7 @@
     if (tape) tape.replaceChildren(buildDisclaimer());
     if (route) route.replaceChildren(buildRoute(file));
     if (foot) foot.replaceChildren(buildFooter());
+    if (top || foot) document.addEventListener("keydown", onShortcut);
     if (top || tape || route || foot) wireMotion(); // a page without the shell wires its own motion
   }
 
@@ -353,7 +430,8 @@
     formatDate: formatDate,
     niceTicks: niceTicks,
     roundMax: roundMax,
-    isPublishedUrl: isPublishedUrl
+    isPublishedUrl: isPublishedUrl,
+    zoomOf: zoomOf
   });
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

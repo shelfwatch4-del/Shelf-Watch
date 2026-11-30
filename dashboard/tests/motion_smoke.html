@@ -266,9 +266,20 @@ window.matchMedia = function (q) { return { matches: /reduced-motion/.test(q) ? 
     await counting();
     for (var i = 0; i < PAGES.length; i++) await wiring(PAGES[i]);
 
+    // finish: for printing, a block that has not been seen takes its final state at once.
+    media.reduce = false;
+    var unseen = add("reveal"), number = counter(1234, undefined, unseen), seen = 0;
+    unseen.style.marginTop = "5000px";
+    M.reveal(stage);
+    M.once(number, function () { seen++; });
+    M.finish(stage);
+    await sleep(100);
+    check("finish: waiting jobs run once, the block is revealed and the number is final", seen === 1 && isIn(unseen) && number.textContent === "1,234", seen + " " + number.textContent);
+    clean();
+
     var src = await (await fetch("../js/motion.js")).text();
     check("no innerHTML or eval in motion.js", src.length > 500 && !/innerHTML|outerHTML|insertAdjacentHTML|\beval\(/.test(src));
-    check("the motion layer has exactly the nine functions", Object.keys(M).sort().join() === "countUp,finePointer,headerScroll,magnetic,once,reducedMotion,reveal,sectionSpy,tilt", Object.keys(M).sort().join());
+    check("the motion layer has exactly the ten functions", Object.keys(M).sort().join() === "countUp,finePointer,finish,headerScroll,magnetic,once,reducedMotion,reveal,sectionSpy,tilt", Object.keys(M).sort().join());
 
     var v = document.querySelector(T("verdict"));
     v.textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
