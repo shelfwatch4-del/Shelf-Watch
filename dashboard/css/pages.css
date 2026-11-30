@@ -228,8 +228,9 @@
 .an-field { display: grid; gap: 4px; justify-items: start; min-width: 0; }
 .an-field label { font-weight: 600; font-size: 14px; }
 .an-field .select { max-width: 100%; }
-.an-key { display: inline-block; width: 14px; height: 14px; border-radius: 50%; }
-.an-key.served { background: var(--y); border: 2px solid var(--on-y); }
+/* Same size as the chart dots; ".legend i" in charts.css would otherwise win and squash them. */
+.legend .an-key { width: 14px; height: 14px; border-radius: 50%; }
+.legend .an-key.served { width: 16px; height: 16px; background: var(--y); border: 2px solid var(--on-y); }
 .an-key.base { background: var(--bar); }
 .an-metrics tr[data-mark="served"] td { background: var(--ysoft); }
 .an-metrics tr[data-mark="served"] td:first-child { box-shadow: inset 4px 0 0 var(--y); }
