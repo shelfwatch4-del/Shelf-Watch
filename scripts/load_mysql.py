@@ -21,7 +21,7 @@ import pandas as pd
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.orm import Session
 
-from api.db import create_db_engine, init_db
+from api.db import create_target_engine, describe_target, init_db
 from api.models import (
     Ablation,
     BasketPair,
@@ -557,7 +557,7 @@ def load_mysql(
     raw_path_str: str = "data/raw/Online Retail.parquet",
 ) -> Dict[str, int]:
     """Execute complete idempotent loading pipeline for MySQL reference tables."""
-    eng = engine_instance or create_db_engine()
+    eng = engine_instance or create_target_engine()
     data_dir = Path(data_dir_path)
     mock_dir = Path(mock_dir_path)
     raw_path = Path(raw_path_str)
@@ -612,14 +612,14 @@ def print_row_count_table(counts: Dict[str, int]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Load project data into MySQL or test SQLite.")
-    parser.add_argument("--url", type=str, default=None, help="Database connection URL override.")
+    parser.add_argument("--url", type=str, default=None, help="Database URL (default: DATABASE_URL).")
     parser.add_argument("--data-dir", type=str, default="data/processed", help="Processed data directory.")
     parser.add_argument("--mock-dir", type=str, default="data/mock", help="Mock data directory fallback.")
     parser.add_argument("--raw-path", type=str, default="data/raw/Online Retail.parquet", help="Raw dataset file.")
 
     args = parser.parse_args()
-    eng = create_db_engine(args.url)
-    print(f"Loading data into {eng.url.drivername} database...")
+    eng = create_target_engine(args.url)
+    print(f"Loading data. Target: {describe_target(eng)}")
     counts = load_mysql(
         engine_instance=eng,
         data_dir_path=args.data_dir,

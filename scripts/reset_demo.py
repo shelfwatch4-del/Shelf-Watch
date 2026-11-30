@@ -17,10 +17,12 @@ if str(ROOT_DIR) not in sys.path:
 
 from sqlalchemy import Engine, inspect, text
 
-from api.db import create_db_engine, init_db, seed_demo_data
+from api.db import create_target_engine, describe_target, init_db, seed_demo_data
 
+# Child tables first: plan_lines and purchase_orders reference replenishment_plans.
 SYSTEM_TABLES = [
     "purchase_orders",
+    "plan_lines",
     "replenishment_plans",
     "inventory_levels",
     "prediction_log",
@@ -33,7 +35,7 @@ def reset_demo(engine_instance: Optional[Engine] = None) -> Dict[str, int]:
     Clear all application system tables and reseed demo records.
     Returns row counts for each system table.
     """
-    engine = engine_instance or create_db_engine()
+    engine = engine_instance or create_target_engine()
     init_db(engine)
 
     is_mysql = engine.dialect.name == "mysql"
@@ -72,11 +74,11 @@ def print_system_table_counts(counts: Dict[str, int]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Reset Shelfwatch system tables to demo state.")
-    parser.add_argument("--url", type=str, default=None, help="Database connection URL override.")
+    parser.add_argument("--url", type=str, default=None, help="Database URL (default: DATABASE_URL).")
 
     args = parser.parse_args()
-    engine = create_db_engine(args.url)
-    print(f"Resetting system tables on {engine.url.drivername} database...")
+    engine = create_target_engine(args.url)
+    print(f"Resetting system tables. Target: {describe_target(engine)}")
     counts = reset_demo(engine)
     print_system_table_counts(counts)
     print("System tables successfully reset to seeded demo state.")

@@ -9,6 +9,7 @@ from sqlalchemy.pool import StaticPool
 from api.models import (
     ApiLog,
     InventoryLevel,
+    PlanLine,
     PurchaseOrder,
     ReplenishmentPlan,
 )
@@ -131,6 +132,9 @@ def test_reset_demo_clears_and_reseeds(sqlite_engine):
     session.add(extra_plan)
     session.commit()
 
+    session.add(PlanLine(plan_id=extra_plan.id, product_id="85123A", quantity=5))
+    session.commit()
+
     extra_log = ApiLog(request_id="test-clear", method="GET", path="/api/health", status=200, duration_ms=10.0)
     session.add(extra_log)
     session.commit()
@@ -142,6 +146,7 @@ def test_reset_demo_clears_and_reseeds(sqlite_engine):
     assert counts["inventory_levels"] == 5
     assert counts["purchase_orders"] == 4
     assert counts["replenishment_plans"] == 0
+    assert counts["plan_lines"] == 0
     assert counts["prediction_log"] == 0
     assert counts["api_logs"] == 0
 

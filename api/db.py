@@ -68,6 +68,35 @@ def create_db_engine(url: Optional[str] = None) -> Engine:
         return create_engine(resolved_url, pool_pre_ping=True, echo=False)
 
 
+def resolve_target_url(url: Optional[str] = None) -> str:
+    """URL for scripts that rewrite data: --url, else DATABASE_URL.
+
+    TEST_DATABASE_URL is ignored and there is no in-memory fallback, so a script cannot
+    report success after writing to a throwaway database.
+    """
+    target = url or os.getenv("DATABASE_URL")
+    if not target:
+        raise SystemExit("DATABASE_URL is not set. Set it in .env or pass --url.")
+    return target
+
+
+def create_target_engine(url: Optional[str] = None) -> Engine:
+    """Engine for resolve_target_url(); a failure never echoes the URL."""
+    target = resolve_target_url(url)
+    try:
+        return create_db_engine(target)
+    except Exception as exc:  # the message can contain the URL; print only the type
+        raise SystemExit(
+            f"Cannot create the database engine ({type(exc).__name__}). Check the URL."
+        ) from None
+
+
+def describe_target(engine_instance: Engine) -> str:
+    """Driver and database name only: no user, password or host."""
+    url = engine_instance.url
+    return f"driver={url.drivername}, database={url.database}"
+
+
 # Module-level engine and SessionLocal
 engine = create_db_engine()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -82,6 +111,44 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def split_sql_statements(content: str) -> List[str]:
+    """Split a MySQL script into single statements, without their trailing semicolons.
+
+    "--" comments (followed by whitespace or the end of a line, as MySQL requires) are
+    removed. A ";" or "--" inside '...', "..." or `...` is ordinary text. "#" comments,
+    "/* */" comments and DELIMITER are not handled; sql/schema.sql uses none of them.
+    """
+    statements: List[str] = []
+    current: List[str] = []
+    quote = ""
+    i = 0
+    while i < len(content):
+        char = content[i]
+        if quote:
+            current.append(char)
+            if char == "\\" and quote != "`":
+                current.append(content[i + 1 : i + 2])
+                i += 1
+            elif char == quote:
+                # A doubled quote closes and reopens at once, so it needs no special case.
+                quote = ""
+        elif char in "'\"`":
+            quote = char
+            current.append(char)
+        elif content.startswith("--", i) and (i + 2 == len(content) or content[i + 2].isspace()):
+            end = content.find("\n", i)
+            i = len(content) if end == -1 else end
+            continue  # the newline itself is kept
+        elif char == ";":
+            statements.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+        i += 1
+    statements.append("".join(current))
+    return [s.strip() for s in statements if s.strip()]
+
+
 def init_db(
     engine_instance: Optional[Engine] = None,
     schema_path: str = "sql/schema.sql",
@@ -91,17 +158,9 @@ def init_db(
     inspector = inspect(target_engine)
     existing_tables = set(inspector.get_table_names())
 
-    # Check key required system and reference tables
-    required_tables = {
-        "products",
-        "weekly_demand",
-        "inventory_levels",
-        "purchase_orders",
-        "api_logs",
-        "replenishment_plans",
-        "prediction_log",
-    }
-    if required_tables.issubset(existing_tables):
+    # Nothing to do only when every model table exists. Both paths below create just the
+    # missing ones (CREATE TABLE IF NOT EXISTS, and create_all's existence check).
+    if set(Base.metadata.tables).issubset(existing_tables):
         return
 
     # If dialect is MySQL, parse and execute sql/schema.sql
@@ -112,28 +171,12 @@ def init_db(
                 content = f.read()
 
             with target_engine.connect() as conn:
-                # Remove single-line comments and execute individual statements
-                statements = []
-                current_stmt: List[str] = []
-                for line in content.splitlines():
-                    stripped = line.strip()
-                    if stripped.startswith("--") or not stripped:
-                        continue
-                    current_stmt.append(line)
-                    if stripped.endswith(";"):
-                        full_stmt = "\n".join(current_stmt).strip()
-                        current_stmt = []
-                        if full_stmt:
-                            statements.append(full_stmt)
-
-                for stmt in statements:
-                    clean_stmt = stmt.rstrip(";").strip()
+                for stmt in split_sql_statements(content):
                     # Skip CREATE DATABASE / USE shelfwatch if already connected
-                    upper = clean_stmt.upper()
+                    upper = stmt.upper()
                     if upper.startswith("CREATE DATABASE") or upper.startswith("USE "):
                         continue
-                    if clean_stmt:
-                        conn.execute(text(clean_stmt))
+                    conn.execute(text(stmt))
                 conn.commit()
             return
 
