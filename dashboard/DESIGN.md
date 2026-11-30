@@ -141,6 +141,7 @@ Pages declare an empty icon (`<link rel="icon" href="data:,">`), so the browser 
 - Every large-size rule sits inside `@supports (zoom:1.15)` and `@media screen`. A browser without zoom gets the normal size and no button; print never uses it.
 - Media queries do not see the zoom, so `base.css` and `pages.css` repeat the narrow layouts at wider screens (header and nav, Home, Predict, the two wide ledgers).
 - Maths that mixes pointer or `getBoundingClientRect` values with CSS lengths divides by `Shelf.zoomOf(node)`.
+- **Single-key shortcuts switch** (Task R12b, WCAG 2.1.4): in the shortcuts dialog, a button with `role="switch"`, the label "Single-key shortcuts" and the word On or Off; on is yellow. On by default; "off" is remembered in localStorage (`shelfwatch-shortcuts`, in try/catch). Off: `/`, `?` and `t` do nothing, and their hints go (the `/` badge in search boxes, by `data-keys="off"` on `<html>`, and `aria-keyshortcuts`). The footer button still opens the dialog, and its key list stays. Esc, Tab, the arrow keys and Ctrl or Cmd shortcuts do not change.
 
 ## 6. Components (kit section in brackets)
 
@@ -154,7 +155,7 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 ### 6.3 Controls [02]
 - **Buttons**: primary (yellow, ink border), secondary (panel), small, ghost. Pressables have the hard shadow: they lift 1 px on hover and sink to 0 when pressed. Primary buttons are **magnetic** (move up to 4 px toward the pointer). Disabled buttons drop the shadow and get a `title` with the reason.
 - **Segmented control**: for exclusive choices (Validation / Test, view modes, ablation run), using `aria-pressed`.
-- **Inputs**: 2 px ink border; focus shows the ring of section 9, and in Night shift also a yellow 3 px offset shadow. Search has an icon and a `/` shortcut hint. Errors sit under the field with an alert icon and `aria-invalid` + `aria-describedby`.
+- **Inputs**: 2 px ink border; focus shows the ring of section 9, and in Night shift also a yellow 3 px offset shadow. Search has an icon and a `/` shortcut hint (hidden while single-key shortcuts are off). Errors sit under the field with an alert icon and `aria-invalid` + `aria-describedby`.
 - **Sliders**: icon, label, a value **readout** in a stencil box, a thick track filled up to the value (`--p`), a yellow tab thumb, and real tick labels underneath.
 - **Filter chips**: glyph + word + count, toggled with `aria-pressed`. Pressed chips are ink with the count in yellow.
 - **Stepper**: − and + beside a number field. Whole units, one at a time, never below the minimum; from a decimal the first press goes to the next whole number. Typing is checked by the page, as for any field.
@@ -282,7 +283,7 @@ Each pictogram answers one question in one glance. All are built from data with 
 | Toast | slides up with a small overshoot | writes |
 | Cross-highlight | hovering or pressing a legend chip or matrix cell dims everything else to 32% | importance, matrix, Home legend |
 
-**Keyboard**: `/` focuses search, `?` opens or closes the shortcuts dialog, `t` switches Day and Night shift, Esc closes the dialog or the drawer, arrows move the chart scanner and the forecast mode tabs, Enter or Space opens a row, and Tab order follows the visual order. `?` and `t` do nothing while focus is in an input, textarea, select or editable text, or with Ctrl, Alt or Cmd held.
+**Keyboard**: `/` focuses search, `?` opens or closes the shortcuts dialog, `t` switches Day and Night shift, Esc closes the dialog or the drawer, arrows move the chart scanner and the forecast mode tabs, Enter or Space opens a row, and Tab order follows the visual order. `?` and `t` do nothing while focus is in an input, textarea, select or editable text, or with Ctrl, Alt or Cmd held. `/`, `?` and `t` can be turned off with the switch in the dialog (section 5).
 
 **Focus ring**: a 3 px yellow outline in both themes. Day shift adds a 2 px **ink line inside it**:
 
@@ -415,6 +416,7 @@ Night shift is the **same palette translated, never inverted**. Wherever Day shi
 - [ ] Body text AA (4.5:1), large text and UI parts 3:1, in **both** themes. Record measured ratios for changed tokens.
 - [ ] Nothing by colour alone (shape, word or pattern always present).
 - [ ] Keyboard: every control is reachable, focus is visible, there are no traps, the drawer returns focus, sort buttons use `aria-sort`, segmented controls and chips use `aria-pressed`.
+- [ ] Single-character shortcuts can be turned off (WCAG 2.1.4): the switch in the shortcuts dialog. A new one must obey it (`Shelf.shortcutsOn()`).
 - [ ] `aria-current="page"` in the nav, `aria-current="step"` in the route map.
 - [ ] `aria-live="polite"` on headline counts, table counts and status messages, and `role="status"` on toasts.
 - [ ] Charts and pictograms: `role="img"` plus an `aria-label` sentence; charts get a "Show as table" alternative.
@@ -451,8 +453,9 @@ dashboard/
 ```
 - Every DOM string from the API goes through `textContent` (the kit's `H()`/`S()` helpers do this). No `innerHTML` with data.
 - **Opting in**: the kit rules in `components.css` and `charts.css` apply only on a page with `<body class="kit">`. The gate uses `:where()`, which adds no specificity, so a rule for the same class in `pages.css` wins over the kit. All five pages have opted in.
+- **Server errors** (`messageFor` in `js/api.js`): status 500 or more, and no answer, read "The server is not reachable". The exception is a 503 with a non-empty `detail` string, which is shown as sent, through `textContent` (CR-012).
 - `data-test="…"` hooks on everything a smoke test touches, so tests do not depend on class names.
-- **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. 1 KB = 1,000 bytes; files are counted with LF line endings and gzip is the sum of the files compressed one by one at level 9. At the end of Task R12: 465,700 raw and 143,849 gzip. If the cap is reached, raise it through a change request; do not cut features.
+- **Budget** (CR-005): a hard cap of **500 KB uncompressed and 150 KB gzip** (raised once in Task R5; any further growth needs a new decision), counting only the HTML, CSS, JS and config that the product ships. `design-kit.html`, `tests/` and `prototype/` are excluded, and so are fonts and `mock/`. Report both sizes every time. 1 KB = 1,000 bytes; files are counted with LF line endings and gzip is the sum of the files compressed one by one at level 9. At the end of Task R12b: 468,064 raw and 144,496 gzip. If the cap is reached, raise it through a change request; do not cut features.
 
 ---
 

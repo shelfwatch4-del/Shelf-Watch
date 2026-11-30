@@ -384,7 +384,7 @@
   // The "/" key focuses the newest search box on the page, unless the user is typing or a drawer or dialog is open.
   function slash(e) {
     var at = document.activeElement;
-    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || openDrawer || openDialog) return;
+    if (e.key !== "/" || !window.Shelf.shortcutsOn() || e.ctrlKey || e.metaKey || e.altKey || openDrawer || openDialog) return;
     if (at && (/^(input|textarea|select)$/i.test(at.tagName) || at.isContentEditable)) return;
     searches = searches.filter(function (s) { return s.isConnected; });
     if (!searches.length) return;
@@ -393,7 +393,7 @@
   }
 
   function search(o) {
-    var input = H("input", { class: "input", type: "search", placeholder: o.placeholder, "aria-keyshortcuts": "/", "data-test": "search" });
+    var input = H("input", { class: "input", type: "search", placeholder: o.placeholder, "aria-keyshortcuts": window.Shelf.shortcutsOn() ? "/" : null, "data-test": "search" });
     if (o.onInput) input.addEventListener("input", function () { o.onInput(input.value); });
     if (!searches.length) document.addEventListener("keydown", slash); // the same function is only ever added once
     searches.push(input);

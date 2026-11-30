@@ -295,7 +295,7 @@ The SRS and `PROJECT_CONTEXT.md` text is not changed.
 ## CR-012: HTTP 503 from `POST /api/predict/custom` when a quantile model is missing
 
 - **Date:** 2026-11-30
-- **Status:** Proposed. The API already behaves this way and `/docs` declares the 503.
+- **Status:** Proposed. The API already behaves this way and `/docs` declares the 503; frontend done (Task R12b).
 - **Affected Spec:** `CONTRACTS.md` and `CONTRACTS_ADDENDUM.md` ("Error shape everywhere", including the copies in `docs/`) and `docs/SRS.md` Section 7.1 (`POST /api/predict/custom` row).
 
 ### Problem
@@ -314,10 +314,10 @@ The documents do not list 503: the SRS lists only 422 for this endpoint, and the
 1. `CONTRACTS.md` and `CONTRACTS_ADDENDUM.md`: add to the error list "503 a required model file is missing (`POST /api/predict/custom`)".
 2. `docs/SRS.md` Section 7.1: change the Errors cell of `POST /api/predict/custom` from "422" to "422, 503".
 
-### Frontend part (a later dashboard task)
-`messageFor` in `dashboard/js/api.js` replaces the server's `detail` with "The server is not reachable" for any status of 500 or more. For this 503 that is wrong: the server answered, Retry does not help, and the user does not see which file is missing or how to create it. The Predict page shows it in an error card titled "The data could not be loaded".
+### Frontend part (done in Task R12b)
+`messageFor` in `dashboard/js/api.js` replaced the server's `detail` with "The server is not reachable" for any status of 500 or more. For this 503 that was wrong: the server had answered, and the user did not see which file was missing or how to create it.
 
-**Proposed fix:** for status 503, show the server's `detail`, and keep the current message when there is no `detail`. Not part of this change; nothing in `dashboard/` is edited.
+**Done:** for status 503 with a non-empty `detail` string, the dashboard shows that text, as text and never as markup. Without one, and for every other status of 500 or more, the message is unchanged. The Predict page still shows it in an error card titled "The data could not be loaded", with a Retry button.
 
 ### Until Agreed
-`CONTRACTS.md`, `CONTRACTS_ADDENDUM.md` and the SRS are not changed. The dashboard keeps showing "The server is not reachable" for this error.
+`CONTRACTS.md`, `CONTRACTS_ADDENDUM.md` and the SRS are not changed.

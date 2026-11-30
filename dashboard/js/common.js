@@ -149,7 +149,8 @@
 
   /* ---------- presenter mode and keyboard shortcuts ---------- */
 
-  var SIZE_KEY = "shelfwatch-size", help = null;
+  var SIZE_KEY = "shelfwatch-size", KEYS_KEY = "shelfwatch-shortcuts", help = null, keysOn = true;
+  try { keysOn = window.localStorage.getItem(KEYS_KEY) !== "off"; } catch (e) { /* storage blocked */ }
   var SHORTCUTS = [
     [["/"], "Go to the search box (pages that have one)"],
     [["Esc"], "Close this window or the open panel"],
@@ -177,6 +178,40 @@
     return document.documentElement.dataset.size === "large" && css && screen ? screen / css : 1;
   }
 
+  // The single-key shortcuts /, ? and t can be turned off (WCAG 2.1.4).
+  function shortcutsOn() { return keysOn; }
+
+  // Their hints go with them: the "/" badge (css/components.css, by data-keys) and aria-keyshortcuts.
+  function paintKeyHints() {
+    if (keysOn) delete document.documentElement.dataset.keys; else document.documentElement.dataset.keys = "off";
+    [["search", "/"], ["shortcuts-open", "?"]].forEach(function (hint) {
+      document.querySelectorAll('[data-test="' + hint[0] + '"]').forEach(function (n) {
+        if (keysOn) n.setAttribute("aria-keyshortcuts", hint[1]); else n.removeAttribute("aria-keyshortcuts");
+      });
+    });
+  }
+
+  // A button, not a checkbox, so that "?" still closes the list while the switch has the focus.
+  function shortcutSwitch() {
+    var word = el("b", { "aria-hidden": "true" });
+    var button = el("button", { type: "button", class: "btn btn-sm switch", role: "switch", "data-test": "shortcuts-switch" },
+      [el("span", { text: "Single-key shortcuts" }), word]);
+    function paint() {
+      button.setAttribute("aria-checked", keysOn ? "true" : "false");
+      word.textContent = keysOn ? "On" : "Off";
+    }
+    button.addEventListener("click", function () {
+      keysOn = !keysOn;
+      try {
+        if (keysOn) window.localStorage.removeItem(KEYS_KEY); else window.localStorage.setItem(KEYS_KEY, "off");
+      } catch (e) { /* storage blocked: the choice lasts for this page */ }
+      paint();
+      paintKeyHints();
+    });
+    paint();
+    return button;
+  }
+
   function showShortcuts() {
     var U = window.Shelf.ui;
     if (!U) return;
@@ -187,14 +222,15 @@
         el("dl", { class: "keys" }, SHORTCUTS.map(function (row) {
           return el("div", { "data-test": "shortcut" }, [el("dt", {}, row[0].map(function (k) { return el("kbd", { text: k }); })), el("dd", { text: row[1] })]);
         })),
-        el("p", { class: "hint", text: "Shortcuts are off while you type in a field." })
+        shortcutSwitch(),
+        el("p", { class: "hint", text: "The switch covers /, ? and t. Shortcuts are also off while you type in a field." })
       ]
     });
   }
 
   // "/" belongs to the search box (js/ui.js) and Esc to whatever is open.
   function onShortcut(e) {
-    if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!keysOn || e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     var at = document.activeElement;
     if (at && (/^(input|textarea|select)$/i.test(at.tagName) || at.isContentEditable)) return;
     if (e.key === "?") { e.preventDefault(); showShortcuts(); }
@@ -215,7 +251,7 @@
       tools.push(size);
     }
     if (window.Shelf.ui) {
-      var keys = el("button", { type: "button", class: "btn btn-sm", "data-test": "shortcuts-open", "aria-keyshortcuts": "?", text: "Keyboard shortcuts" });
+      var keys = el("button", { type: "button", class: "btn btn-sm", "data-test": "shortcuts-open", "aria-keyshortcuts": keysOn ? "?" : null, text: "Keyboard shortcuts" });
       keys.addEventListener("click", showShortcuts);
       tools.push(keys);
     }
@@ -409,6 +445,7 @@
   }
 
   function init() {
+    paintKeyHints();
     var file = currentFile();
     var top = document.getElementById("shell-top");
     var tape = document.getElementById("shell-tape");
@@ -425,6 +462,7 @@
   // Added to window.Shelf, not replacing it: js/icons.js and js/motion.js may be there already.
   window.Shelf = Object.assign(window.Shelf || {}, {
     el: el,
+    shortcutsOn: shortcutsOn,
     replace: replace,
     formatNumber: formatNumber,
     formatDate: formatDate,

@@ -111,6 +111,7 @@
 
   // The "?" and "t" keys, and the footer buttons, on a real page.
   async function shortcuts() {
+    try { localStorage.removeItem("shelfwatch-shortcuts"); } catch (e) { /* storage blocked */ }
     var f = frame(1100, { src: "../intelligence.html" });
     await booted(f);
     await until(function () { return f.contentDocument.querySelector(T("search")); });
@@ -151,8 +152,70 @@
     press(w, d.activeElement, "Escape");
     check("Esc closes it", !q("shortcuts") && !q("dialog-scrim") && d.activeElement === opener && !q("page-content").closest("[inert]"));
     check("/ still goes to the search box", press(w, body, "/").defaultPrevented && d.activeElement === q("search"));
+    await keySwitch(f);
     try { if (saved === null) w.localStorage.removeItem("shelfwatch-theme"); else w.localStorage.setItem("shelfwatch-theme", saved); } catch (x) { /* blocked */ }
     f.remove();
+  }
+
+  // The "Single-key shortcuts" switch (WCAG 2.1.4), in the same frame.
+  async function keySwitch(f) {
+    var w, d, root;
+    var q = function (hook) { return d.querySelector(T(hook)); };
+    function bind() { w = f.contentWindow; d = f.contentDocument; root = d.documentElement; }
+    function stored() { try { return w.localStorage.getItem("shelfwatch-shortcuts"); } catch (e) { return "blocked"; } }
+    function openList() { q("shortcuts-open").focus(); q("shortcuts-open").click(); return q("shortcuts-switch"); }
+    function badge() { return w.getComputedStyle(q("search").parentNode.querySelector("kbd")).display; }
+    function hinted() { return q("search").getAttribute("aria-keyshortcuts") + " " + q("shortcuts-open").getAttribute("aria-keyshortcuts"); }
+    // True when /, ? and t all leave the page alone.
+    function dead() {
+      var theme = root.dataset.theme;
+      q("search").blur();
+      q("shortcuts-open").blur();
+      var used = ["/", "?", "t", "T"].filter(function (k) { return press(w, d.body, k).defaultPrevented; });
+      return !used.length && root.dataset.theme === theme && !q("shortcuts") && d.activeElement !== q("search");
+    }
+    bind();
+    q("search").blur();
+    var sw = openList();
+    check("shortcut switch: labelled and on by default", !!sw && sw.getAttribute("role") === "switch" && sw.getAttribute("aria-checked") === "true" && sw.textContent === "Single-key shortcutsOn" && sw.querySelector("[aria-hidden]").textContent === "On" && stored() === null, sw && sw.textContent);
+    check("shortcut hints show while on", badge() !== "none" && hinted() === "/ ?", badge() + " " + hinted());
+    sw.focus(); sw.click();
+    check("shortcut switch: off is shown and stored", sw.getAttribute("aria-checked") === "false" && /Off$/.test(sw.textContent) && stored() === "off", stored());
+    check("shortcuts off: the / badge and aria-keyshortcuts go", badge() === "none" && hinted() === "null null", badge() + " " + hinted());
+    check("shortcuts off: ? does not close the list either", !press(w, sw, "?").defaultPrevented && !!q("shortcuts"));
+    press(w, sw, "Tab");
+    var wrapped = d.activeElement === q("dialog-close");
+    press(w, d.activeElement, "Tab", { shiftKey: true });
+    check("shortcuts off: Tab stays inside the list", wrapped && d.activeElement === sw);
+    press(w, sw, "Escape");
+    check("shortcuts off: Esc still closes the list", !q("shortcuts") && d.activeElement === q("shortcuts-open"));
+    check("shortcuts off: /, ? and t do nothing", dead());
+    w.location.reload();
+    await sleep(100);
+    await until(function () { return f.contentDocument.querySelector(T("search")) && f.contentDocument.querySelector(T("shortcuts-open")); });
+    await booted(f);
+    bind();
+    check("shortcuts off: remembered after a reload, hints included", dead() && badge() === "none" && hinted() === "null null", badge() + " " + hinted());
+    sw = openList();
+    check("shortcuts off: the footer button still opens the list", !!sw && sw.getAttribute("aria-checked") === "false");
+    sw.click();
+    check("shortcut switch: on again removes the stored choice and restores the hints", sw.getAttribute("aria-checked") === "true" && stored() === null && badge() !== "none" && hinted() === "/ ?", stored() + " " + hinted());
+    press(w, sw, "?", { shiftKey: true });
+    check("shortcuts on again: ? closes the list from the switch", !q("shortcuts"));
+    q("shortcuts-open").blur();
+    var theme = root.dataset.theme, t = press(w, d.body, "t"), changed = root.dataset.theme !== theme;
+    press(w, d.body, "t");
+    check("shortcuts on again: t and / work", t.defaultPrevented && changed && press(w, d.body, "/").defaultPrevented && d.activeElement === q("search"));
+    var proto = w.Storage.prototype, set = proto.setItem, remove = proto.removeItem, errors = [];
+    w.addEventListener("error", function (e) { errors.push(e.message); });
+    proto.setItem = proto.removeItem = function () { throw new Error("blocked"); };
+    q("search").blur();
+    openList().click(); press(w, d.activeElement, "Escape");
+    var off = dead();
+    openList().click(); press(w, d.activeElement, "Escape");
+    proto.setItem = set; proto.removeItem = remove;
+    q("shortcuts-open").blur();
+    check("shortcut switch: still works when storage is blocked", off && press(w, d.body, "?").defaultPrevented && !!q("shortcuts") && !errors.length, errors.join());
   }
 
   async function presenter() {

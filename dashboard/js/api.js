@@ -27,6 +27,7 @@
     if (status === 422) return "Those values are out of range";
     if (status === 429) return "Too many requests, wait a moment";
     if (status === 404) return detail || "Not found";
+    if (status === 503 && detail) return detail; // the server answered and says what is missing (CR-012)
     if (status >= 500 || status === 0) return "The server is not reachable";
     return detail || "The server did not accept that request";
   }

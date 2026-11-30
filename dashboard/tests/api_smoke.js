@@ -237,6 +237,42 @@
       finally { cfg.apiKey = kept; }
     });
 
+    // The mock cannot answer 503, so a second copy of the real js/api.js runs in a hidden frame in server mode,
+    // with fetch replaced by one that gives the status and body under test.
+    var frame = document.createElement("iframe");
+    frame.hidden = true;
+    frame.srcdoc = "<scr" + 'ipt>window.SHELFWATCH={apiBase:"",apiKey:""};' +
+      "window.fetch=function(){return Promise.resolve(new Response(window.reply.body,{status:window.reply.status}))};</scr" + "ipt>" +
+      "<scr" + 'ipt src="../js/api.js"></scr' + "ipt>";
+    await new Promise(function (r) { frame.onload = r; document.body.appendChild(frame); });
+    function answered(status, body) {
+      frame.contentWindow.reply = { status: status, body: body };
+      return frame.contentWindow.ShelfApi.predictCustom({ recent_units: [] });
+    }
+    var DOWN = "The server is not reachable";
+    var WHY = "Quantile model file missing: models/q10.joblib. Run 'python -m src.quantiles' to create it.";
+
+    await check("503 with a detail shows the server's text", async function () {
+      return fails(await answered(503, JSON.stringify({ detail: WHY })), 503, WHY);
+    });
+    await check("503 without a usable detail keeps the usual message", async function () {
+      var bodies = [JSON.stringify({ detail: "" }), JSON.stringify({}), JSON.stringify({ detail: [{ msg: "x" }] }), "<html>Service Unavailable</html>", ""];
+      for (var i = 0; i < bodies.length; i++) {
+        var problem = fails(await answered(503, bodies[i]), 503, DOWN);
+        if (problem) return "body " + i + ": " + problem;
+      }
+      return "";
+    });
+    await check("other 5xx with a detail keep the usual message", async function () {
+      var codes = [500, 502, 504];
+      for (var i = 0; i < codes.length; i++) {
+        var problem = fails(await answered(codes[i], JSON.stringify({ detail: WHY })), codes[i], DOWN);
+        if (problem) return problem;
+      }
+      return "";
+    });
+    frame.remove();
+
     return allPassed;
   };
 })();

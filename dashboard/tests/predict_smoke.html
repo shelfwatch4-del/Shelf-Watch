@@ -229,6 +229,12 @@
       var caution = $(".callout.caution", cc);
       check("the notes about unused feature groups are a caution callout, text as sent", !!caution && caution.textContent.indexOf(apiC.notes) >= 0, caution && caution.textContent.slice(0, 80));
       check("custom mode shows no risk badge or stamp", !$(".risk", cc) && !$(".stamp", cc));
+      var realCustom = w.ShelfApi.predictCustom, why = "Quantile model file missing: <i>models/q10.joblib</i>.";
+      w.ShelfApi.predictCustom = function () { return Promise.resolve({ ok: false, data: null, error: why, status: 503 }); };
+      cbtn.click(); await wait(150);
+      w.ShelfApi.predictCustom = realCustom;
+      var down = $(T("state"));
+      check("custom 503: the error card shows the server's text literally, not as markup", !!down && down.textContent.indexOf(why) >= 0 && !$("i", down), down && down.textContent);
       $(T("add-week")).click(); await wait(50); var nine = weeks().length; var removeB = $(T("remove-week"));
       removeB.click(); await wait(50);
       check("Add week / Remove week change the field count within 8 to 12", nine === 9 && weeks().length === 8 && removeB.disabled);
