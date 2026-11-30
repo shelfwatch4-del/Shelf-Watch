@@ -94,7 +94,6 @@
 .iso{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end}
 .iso>svg{width:30px;height:30px}
 .iso .box-rest{fill:var(--pn);stroke:var(--mu);stroke-width:1.4;stroke-linejoin:round}
-.iso .box-cut{stroke:var(--ink);stroke-width:2}
 .iso .box{fill:var(--y);stroke:var(--on-y);stroke-width:1.6;stroke-linejoin:round}
 .iso .box-l,.belt .box-l{fill:none;stroke:var(--on-y);stroke-width:1.2}
 .iso .pop{animation:drop .5s var(--ease-pop) both;animation-delay:calc(var(--i) * 55ms)}

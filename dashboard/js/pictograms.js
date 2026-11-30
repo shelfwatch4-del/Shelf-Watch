@@ -14,12 +14,20 @@
   function carton(share, i) {
     // A part carton is filled in proportion, held between 10% and 90% so both parts show; the number beside it is exact.
     var part = share < 1, w = part ? 3 + 24 * Math.max(0.1, Math.min(0.9, share)) : 30, edges = "M3 9l12 6 12-6M15 15v13M9 6l12 6";
-    // The inner <svg> clips at its own edge, so a part carton needs no clip path.
+    // The fill's own outline closes it, so the cut ends on the carton's outline. Its stroke (1.6) lies on the larger side of w.
+    var c = part ? w + (share > 0.5 ? -0.8 : 0.8) : w;
+    // The inner <svg> clips the lid and corner lines at the cut, so a part carton needs no clip path.
     return S("svg", { viewBox: "0 0 30 30", "class": still() ? "" : "pop", style: "--i:" + Math.min(i, 10), "data-test": part ? "carton-part" : "carton" }, [
       part ? S("path", { d: CARTON + edges, "class": "box-rest" }) : null,
-      S("svg", { width: w, height: 30 }, [S("path", { "class": "box", d: CARTON }), S("path", { "class": "box-l", d: edges })]),
-      part ? S("path", { d: "M" + (share > 0.5 ? w - 1 : w + 1) + " 2v26", "class": "box-cut" }) : null
+      S("path", { "class": "box", d: part ? cutCarton(c) : CARTON }),
+      S("svg", { width: c, height: 30 }, S("path", { "class": "box-l", d: edges }))
     ]);
+  }
+
+  // The carton outline left of x = c. Its top and bottom edges rise and fall 1 in 2 from the middle.
+  function cutCarton(c) {
+    var off = Math.abs(c - 15) / 2, past = c > 15;
+    return "M3 9" + (past ? "L15 3" : "") + "L" + c + " " + (3 + off) + "L" + c + " " + (28 - off) + (past ? "L15 28" : "") + "L3 22Z";
   }
 
   // One carton is 100 units from 300 units up, else 10.

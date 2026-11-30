@@ -320,10 +320,27 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     function boxes(u) { var c = P.cartons(u); return all(c, "carton").length + "+" + all(c, "carton-part").length; }
     check("cartons(902): 9 full and 1 partial", boxes(902) === "9+1" && /902 units: 9 cartons of 100 and part of one/.test(G.cartons.getAttribute("aria-label")), boxes(902) + " " + G.cartons.getAttribute("aria-label"));
     check("cartons: 100 from 300 units up, else 10", boxes(300) === "3+0" && boxes(299) === "29+1" && boxes(10) === "1+0" && boxes(0) === "0+0" && boxes(null) === "0+0", [300, 299, 10, 0, null].map(boxes).join());
-    // The box spans 3 to 27: 905 is held at 10%, 925, 950 and 975 are in proportion, 996 is held at 90%.
-    var widths = [905, 925, 950, 975, 996].map(function (u) { var p = one(P.cartons(u), "carton-part"); return parseFloat(p.querySelector("svg").getAttribute("width")).toFixed(1); });
-    check("cartons: a part carton is filled in proportion, held between 10% and 90%", widths.join() === "5.4,9.0,15.0,21.0,24.6", widths.join());
-    check("cartons: an empty outlined box and an edge show beside the filled part", !!one(G.cartons, "carton-part").querySelector(".box-cut") && getComputedStyle(one(G.cartons, "carton-part").querySelector(".box-rest")).stroke !== "none");
+    // The box spans 3 to 27: 905 is held at 10%, 925, 950 and 975 are in proportion, 996 is held at 90%. The fill's edge
+    // sits half a stroke (0.8) to the larger side of that width, so the smaller part shows at its true size.
+    var widths = [905, 925, 950, 975, 996].map(function (u) { return parseFloat(one(P.cartons(u), "carton-part").querySelector("svg").getAttribute("width")).toFixed(1); });
+    check("cartons: a part carton is filled in proportion, held between 10% and 90%", widths.join() === "6.2,9.8,15.8,20.2,23.8", widths.join());
+    // Geometry of the fill, read from the drawn path: [x, y] of every corner.
+    var bad = [];
+    [905, 925, 950, 975, 996].forEach(function (u, i) {
+      var host = staged(P.cartons(u)), part = one(host, "carton-part"), fill = part.querySelector("path.box"), full = one(host, "carton").querySelector("path.box");
+      var c = Number(widths[i]), pts = fill.getAttribute("d").match(/[ML][\d.]+ [\d.]+/g).map(function (s) { return s.slice(1).split(" ").map(Number); });
+      var top = function (x) { return 3 + Math.abs(x - 15) / 2; }, foot = function (x) { return 28 - Math.abs(x - 15) / 2; };
+      var near = function (a, b) { return Math.abs(a - b) < 0.01; };
+      if (part.querySelector(".box-cut") || part.querySelectorAll("path.box").length !== 1 || !/Z$/.test(fill.getAttribute("d"))) bad.push(u + ": a separate or open edge");
+      if (!pts.every(function (p) { return p[0] >= 3 && p[0] <= c + 0.01 && p[1] >= top(p[0]) - 0.01 && p[1] <= foot(p[0]) + 0.01; })) bad.push(u + ": a corner outside the outline");
+      var cut = pts.filter(function (p) { return near(p[0], c); }).map(function (p) { return p[1]; }).sort(function (a, b) { return a - b; });
+      if (cut.length !== 2 || !near(cut[0], top(c)) || !near(cut[1], foot(c))) bad.push(u + ": the cut does not end on the outline " + cut.join("/"));
+      var box = fill.getBBox();
+      if (!near(box.x + box.width, c) || box.y < 3 - 0.01 || box.y + box.height > 28 + 0.01) bad.push(u + ": bounds");
+      if (!themes(function () { var a = css(fill), b = css(full); return a.stroke === b.stroke && a.strokeWidth === b.strokeWidth && a.fill === b.fill && a.stroke !== "none" && parseFloat(a.strokeWidth) === 1.6; })) bad.push(u + ": the edge is not drawn like the outline");
+    });
+    check("cartons: the cut is the fill's own edge, inside the outline, drawn like it in both themes", !bad.length, bad.join("; "));
+    check("cartons: an empty outlined box shows beside the filled part", getComputedStyle(one(G.cartons, "carton-part").querySelector(".box-rest")).stroke !== "none");
     check("cartons: many cartons end in words", all(P.cartons(9000), "carton").length === 40 && /\+ 50 more/.test(text(P.cartons(9000))));
 
     var c18 = P.chanceGrid(0.18);

@@ -547,7 +547,6 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .iso{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end}
 .iso>svg{width:30px;height:30px}
 .iso .box-rest{fill:var(--pn);stroke:var(--mu);stroke-width:1.4;stroke-linejoin:round}
-.iso .box-cut{stroke:var(--ink);stroke-width:2}
 .iso .box{fill:var(--y);stroke:#16212B;stroke-width:1.6;stroke-linejoin:round}
 .iso .box-l,.belt .box-l{fill:none;stroke:#16212B;stroke-width:1.2}
 .iso .pop{animation:drop .5s var(--ease-pop) both;animation-delay:calc(var(--i) * 55ms)}
@@ -1495,9 +1494,11 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
 (function(){var units=902,per=100,n=Math.floor(units/per),part=(units%per)/per,box=$('#iso');
   function carton(frac,i){var s=S('svg',{viewBox:'0 0 30 30',class:'pop',style:'--i:'+i});var cid='c'+(++uid),w=frac<1?3+24*Math.max(.1,Math.min(.9,frac)):30;
     if(frac<1)s.append(S('path',{d:'M3 9l12-6 12 6v13l-12 6-12-6zM3 9l12 6 12-6M15 15v13M9 6l12 6',class:'box-rest'}));
-    var d=S('defs');var cp=S('clipPath',{id:cid});cp.append(S('rect',{x:0,y:0,width:w,height:30}));d.append(cp);s.append(d);
-    var g=S('g',{'clip-path':'url(#'+cid+')'});g.append(S('path',{class:'box',d:'M3 9l12-6 12 6v13l-12 6-12-6z'}));g.append(S('path',{class:'box-l',d:'M3 9l12 6 12-6M15 15v13M9 6l12 6'}));s.append(g);
-    if(frac<1)s.append(S('path',{d:'M'+(frac>.5?w-1:w+1)+' 2v26',class:'box-cut'}));return s}
+    var d=S('defs');var cp=S('clipPath',{id:cid});cp.append(S('rect',{x:0,y:0,width:frac<1?w+(frac>.5?-.8:.8):w,height:30}));d.append(cp);s.append(d);
+    /* A part carton's fill is the outline cut at x=c, so its edge ends on the outline; the 1.6 stroke lies on the larger side of w. */
+    var c=frac<1?w+(frac>.5?-.8:.8):w,o=Math.abs(c-15)/2,p=c>15;
+    s.append(S('path',{class:'box',d:frac<1?'M3 9'+(p?'L15 3':'')+'L'+c+' '+(3+o)+'L'+c+' '+(28-o)+(p?'L15 28':'')+'L3 22Z':'M3 9l12-6 12 6v13l-12 6-12-6z'}));
+    var g=S('g',{'clip-path':'url(#'+cid+')'});g.append(S('path',{class:'box-l',d:'M3 9l12 6 12-6M15 15v13M9 6l12 6'}));s.append(g);return s}
   for(var i=0;i<n;i++)box.append(carton(1,i));if(part>0.01)box.append(carton(part,n));
   var ch=$('#chance');for(var k=0;k<20;k++)ch.append(H('i',{class:k<4?'on':''}))})();
 
