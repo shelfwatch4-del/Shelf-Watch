@@ -17,6 +17,12 @@ from src.results import (
 @pytest.fixture(scope="module")
 def result_files() -> dict[str, pd.DataFrame]:
     """Ensure all M12 result files are generated and return their DataFrames."""
+    missing = [p for p in (Path("models/q10.joblib"), Path("models/q90.joblib")) if not p.exists()]
+    if missing:
+        pytest.skip(
+            "needs " + " and ".join(p.as_posix() for p in missing)
+            + " (restore from Git, or build with: python -m src.quantiles)"
+        )
     return generate_all_m12_results()
 
 

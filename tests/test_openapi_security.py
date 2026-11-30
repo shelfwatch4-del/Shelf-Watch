@@ -142,3 +142,6 @@ def test_body_endpoints_without_key_rejected_only_when_protected(client, spec):
     assert r.status_code == 401
     r = client.post("/api/risk", json={})
     assert r.status_code == 200
+
+def test_predict_custom_declares_503(spec):
+    assert "503" in spec["paths"]["/api/predict/custom"]["post"]["responses"]

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -11,9 +13,14 @@ import joblib
 import numpy as np
 import pandas as pd
 import pytest
+from fastapi.testclient import TestClient
 
 from src.features import build_features, build_future_features
-from src.predict import predict_custom, select_and_save_best_model
+from src.predict import (
+    QuantileModelMissingError,
+    predict_custom,
+    select_and_save_best_model,
+)
 from src.train import (
     DEFAULT_TEST_START,
     MODELS_DIR,
@@ -124,7 +131,10 @@ model = joblib.load("models/best_model.joblib")
 preds = np.clip(np.asarray(model.predict(test_df[features]), dtype=np.float64), 0.0, None)
 np.save("data/mock/subprocess_preds.npy", preds)
 """
-    run_res = subprocess.run([sys.executable, "-c", sub_code], capture_output=True, text=True, check=True)
+    run_res = subprocess.run(
+        [sys.executable, "-c", sub_code],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=True,
+    )
     assert run_res.returncode == 0, f"Subprocess failed: {run_res.stderr}"
 
     fresh_preds_path = Path("data/mock/subprocess_preds.npy")
@@ -271,3 +281,81 @@ def test_predict_custom_ordering_and_notes(model_artifacts: dict[str, object]) -
     # Notes must state that groups g3 and g4 were unavailable
     assert "g3" in res["notes"], "Notes must mention unavailable group g3"
     assert "g4" in res["notes"], "Notes must mention unavailable group g4"
+
+
+# ---------------------------------------------------------------------------
+# Quantile models: never fall back to the point forecast
+# ---------------------------------------------------------------------------
+
+# Outputs recorded with the committed models before the fallback was removed.
+RECORDED_OUTPUTS = [
+    ({"recent_units": [10, 12, 9, 11, 13, 10, 12, 11]}, (49.0707, 0.0, 235.3135)),
+    (
+        {"recent_units": [30, 42, 38, 51, 47, 40, 55, 60], "target_week": "2011-12-05"},
+        (73.6925, 0.0, 354.8677),
+    ),
+]
+SHORT_PAYLOAD = RECORDED_OUTPUTS[0][0]
+
+
+def _models_without(tmp_path: Path, *absent: str) -> Path:
+    """Copy the files predict_custom reads into tmp_path/models, leaving some out."""
+    target = tmp_path / "models"
+    target.mkdir()
+    for name in ("best_model.joblib", "feature_list.json", "interval_coverage.json",
+                 "q10.joblib", "q90.joblib"):
+        if name not in absent:
+            shutil.copy(MODELS_DIR / name, target / name)
+    return target
+
+
+@pytest.mark.parametrize("payload, expected", RECORDED_OUTPUTS)
+def test_predict_custom_output_unchanged_with_quantile_models(payload, expected) -> None:
+    res = predict_custom(payload)
+    got = (res["forecast_weekly"], res["forecast_p10"], res["forecast_p90"])
+    assert got == pytest.approx(expected, abs=1e-3)
+
+
+@pytest.mark.parametrize("absent", [("q10.joblib",), ("q90.joblib",), ("q10.joblib", "q90.joblib")])
+def test_predict_custom_missing_quantile_model_raises(tmp_path: Path, absent) -> None:
+    models = _models_without(tmp_path, *absent)
+    with pytest.raises(QuantileModelMissingError) as err:
+        predict_custom(SHORT_PAYLOAD, models_dir=models)
+    message = str(err.value)
+    for name in ("q10.joblib", "q90.joblib"):
+        assert (f"models/{name}" in message) == (name in absent)
+    assert "python -m src.quantiles" in message
+
+
+def test_predict_custom_bad_payload_still_value_error_without_models(tmp_path: Path) -> None:
+    models = _models_without(tmp_path, "q10.joblib", "q90.joblib")
+    with pytest.raises(ValueError, match="at least 8 values"):
+        predict_custom({"recent_units": [1.0] * 7}, models_dir=models)
+
+
+@pytest.mark.parametrize("absent", [("q10.joblib",), ("q90.joblib",), ("q10.joblib", "q90.joblib")])
+def test_endpoint_returns_503_when_quantile_model_missing(tmp_path: Path, monkeypatch, absent) -> None:
+    import api.main as main
+
+    models = _models_without(tmp_path, *absent)
+    monkeypatch.setattr(main, "predict_custom", partial(predict_custom, models_dir=models))
+    with TestClient(main.app) as client:
+        r = client.post("/api/predict/custom", json=SHORT_PAYLOAD)
+    assert r.status_code == 503, r.text
+    body = r.json()
+    assert set(body) == {"detail"}
+    for name in absent:
+        assert name in body["detail"]
+    assert "python -m src.quantiles" in body["detail"]
+
+
+@pytest.mark.parametrize("payload, expected", RECORDED_OUTPUTS)
+def test_endpoint_output_unchanged_with_quantile_models(payload, expected) -> None:
+    from api.main import app
+
+    with TestClient(app) as client:
+        r = client.post("/api/predict/custom", json=payload)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    got = (body["forecast_weekly"], body["forecast_p10"], body["forecast_p90"])
+    assert got == pytest.approx(expected, abs=1e-3)

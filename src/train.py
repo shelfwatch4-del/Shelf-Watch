@@ -459,6 +459,10 @@ def select_and_save_best_model(
     }
 
 
+class QuantileModelMissingError(FileNotFoundError):
+    """A quantile model file is missing, so no prediction interval can be given."""
+
+
 def predict_custom(
     payload: dict[str, Any],
     model: Any | None = None,
@@ -502,6 +506,13 @@ def predict_custom(
             'features_used': list[str],
             'notes': str,
         }
+
+    Raises
+    ------
+    ValueError
+        If the payload is invalid.
+    QuantileModelMissingError
+        If a quantile model is not passed in and its file does not exist.
     """
     if not isinstance(payload, dict):
         raise ValueError(f"Payload must be a dictionary, got {type(payload).__name__}.")
@@ -577,14 +588,23 @@ def predict_custom(
     point_clipped = max(0.0, raw_point)
 
     # 4. Resolve quantile models & residual calibration
-    p10_val = point_clipped
-    p90_val = point_clipped
     q10_path = m_dir / "q10.joblib"
     q90_path = m_dir / "q90.joblib"
 
-    if q10_model is None and q10_path.exists():
+    missing = [
+        path
+        for path, loaded in ((q10_path, q10_model), (q90_path, q90_model))
+        if loaded is None and not path.is_file()
+    ]
+    if missing:
+        names = " and ".join(path.as_posix() for path in missing)
+        raise QuantileModelMissingError(
+            f"Quantile model file missing: {names}. Run 'python -m src.quantiles' to create it."
+        )
+
+    if q10_model is None:
         q10_model = joblib.load(q10_path)
-    if q90_model is None and q90_path.exists():
+    if q90_model is None:
         q90_model = joblib.load(q90_path)
 
     c_offset = 0.0
@@ -597,21 +617,20 @@ def predict_custom(
         except Exception:
             c_offset = 0.0
 
-    if q10_model is not None and q90_model is not None:
-        raw_p10 = float(np.asarray(q10_model.predict(X_feat)).ravel()[0])
-        raw_p90 = float(np.asarray(q90_model.predict(X_feat)).ravel()[0])
+    raw_p10 = float(np.asarray(q10_model.predict(X_feat)).ravel()[0])
+    raw_p90 = float(np.asarray(q90_model.predict(X_feat)).ravel()[0])
 
-        p10_cal = raw_p10 - c_offset
-        p90_cal = raw_p90 + c_offset
+    p10_cal = raw_p10 - c_offset
+    p90_cal = raw_p90 + c_offset
 
-        from src.quantiles import sort_and_clip_intervals
+    from src.quantiles import sort_and_clip_intervals
 
-        p10_arr, pt_arr, p90_arr = sort_and_clip_intervals(
-            np.array([p10_cal]), np.array([point_clipped]), np.array([p90_cal])
-        )
-        p10_val = float(p10_arr[0])
-        point_clipped = float(pt_arr[0])
-        p90_val = float(p90_arr[0])
+    p10_arr, pt_arr, p90_arr = sort_and_clip_intervals(
+        np.array([p10_cal]), np.array([point_clipped]), np.array([p90_cal])
+    )
+    p10_val = float(p10_arr[0])
+    point_clipped = float(pt_arr[0])
+    p90_val = float(p90_arr[0])
 
     notes = (
         "Feature groups g3 (prior year history) and g4 (transaction-derived signals) "

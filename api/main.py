@@ -46,6 +46,7 @@ from api.models import Base, ApiLog, InventoryLevel, PredictionLog, PurchaseOrde
 from api.schemas import (
     AblationEntry,
     DisclaimerResponse,
+    ErrorDetail,
     ForecastHistoryItem,
     ForecastResponse,
     HealthDatabaseResponse,
@@ -75,7 +76,7 @@ from api.schemas import (
     SimulateResponse,
     TestPredictionItem,
 )
-from src.predict import predict_custom
+from src.predict import QuantileModelMissingError, predict_custom
 from src.risk_engine import DEFAULTS, compute_risk, sensitivity_table, summarize
 
 # -----------------------------------------------------------------------------
@@ -812,6 +813,7 @@ def predict_product(
     "/predict/custom",
     response_model=PredictCustomResponse,
     summary="Generate demand forecast and intervals for user-entered history",
+    responses={503: {"model": ErrorDetail, "description": "A quantile model file is missing"}},
 )
 def predict_custom_endpoint(
     payload: PredictCustomRequest,
@@ -831,6 +833,8 @@ def predict_custom_endpoint(
         res = predict_custom(payload.model_dump())
     except ValueError as val_err:
         raise HTTPException(status_code=422, detail=str(val_err))
+    except QuantileModelMissingError as missing_err:
+        raise HTTPException(status_code=503, detail=str(missing_err))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
 

@@ -22,6 +22,8 @@ models/*.joblib
 !data/mock/*.parquet
 !models/
 !models/best_model.joblib
+!models/q10.joblib
+!models/q90.joblib
 !reports/figures/
 !reports/figures/*
 

@@ -24,3 +24,10 @@ models/*.joblib
 !models/best_model.joblib
 !reports/figures/
 !reports/figures/*
+
+# Screenshots (large, not needed by agents)
+docs/screens/
+
+# Quantile models used by /api/predict/custom
+!models/q10.joblib
+!models/q90.joblib
