@@ -230,6 +230,20 @@
       if (!rec.ok) return "receive failed: " + rec.error;
       return after && after.on_hand === (before ? before.on_hand : 0) + 100 ? "" : "stock did not increase by 100";
     });
+    await check("receiving with no stock record starts from the simulated stock", async function () {
+      async function row() { return (await A.getRisk({})).data.items.find(function (i) { return i.product_id === pid; }); }
+      if ((await A.getInventory()).data.some(function (r) { return r.product_id === pid; })) return pid + " already has a record";
+      var before = await row();
+      var made = await A.createOrder({ product_id: pid, quantity: 300 });
+      await A.patchOrder(made.data.id, { status: "Approved" });
+      var rec = await A.patchOrder(made.data.id, { status: "Received" });
+      if (!rec.ok) return "receive failed: " + rec.error;
+      var saved = (await A.getInventory()).data.find(function (r) { return r.product_id === pid; });
+      var after = await row(), rank = { LOW: 1, MEDIUM: 2, HIGH: 3 }, want = Math.round(before.on_hand) + 300;
+      if (before.on_hand_source !== "simulated") return "stock was not simulated before the receive";
+      if (!saved || saved.on_hand !== want) return "expected " + want + " on hand, got " + (saved && saved.on_hand);
+      return rank[after.risk_level] <= rank[before.risk_level] ? "" : "risk went from " + before.risk_level + " to " + after.risk_level;
+    });
     await check("missing API key on a write gives 401", async function () {
       var cfg = window.SHELFWATCH, kept = cfg.apiKey;
       cfg.apiKey = "";

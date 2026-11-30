@@ -6,7 +6,8 @@ CONTRACTS: C7 (/api/orders).
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Union
+import math
+from typing import Any, Dict, List, Mapping, Optional, Union
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -155,6 +156,7 @@ def update_order(
     status: Optional[str] = None,
     quantity: Optional[int] = None,
     supplier_note: Optional[str] = None,
+    simulated_on_hand: Optional[Mapping[str, float]] = None,
 ) -> PurchaseOrder:
     """
     Update purchase order status, quantity, or supplier note.
@@ -167,7 +169,8 @@ def update_order(
       - Approved -> Cancelled
       Any other transition raises Conflict (409).
     - Quantity can be changed only while in 'Pending' status (raises Conflict otherwise).
-    - Transitioning to 'Received' increments on_hand in inventory_levels.
+    - Transitioning to 'Received' increments on_hand in inventory_levels. With no record,
+      one is created from the current simulated stock plus the quantity (SRS 7.3).
 
     Args:
         db: Active SQLAlchemy database session.
@@ -176,6 +179,9 @@ def update_order(
         status: Target status string.
         quantity: New quantity (positive integer).
         supplier_note: Updated supplier note.
+        simulated_on_hand: product_id -> current simulated stock, used only when receiving
+            for a product with no stock record. A product not listed has no forecast,
+            so no simulated stock, and starts at 0.
 
     Returns:
         Updated PurchaseOrder record.
@@ -240,9 +246,11 @@ def update_order(
             if stock is not None:
                 stock.on_hand += order.quantity
             else:
+                simulated = (simulated_on_hand or {}).get(order.product_id, 0.0)
                 stock = InventoryLevel(
                     product_id=order.product_id,
-                    on_hand=order.quantity,
+                    # Rounded half up, as the dashboard shows it (on_hand is a whole number).
+                    on_hand=math.floor(simulated + 0.5) + order.quantity,
                     lead_time_weeks=1,
                     service_level=0.950,
                 )

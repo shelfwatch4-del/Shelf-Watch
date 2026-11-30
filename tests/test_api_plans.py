@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import os
 
 import pytest
@@ -39,6 +40,14 @@ def clean_plans(client):
     _wipe_plans()
     yield
     _wipe_plans()
+
+
+RISK_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3}
+
+
+def _risk_item(client, pid: str) -> dict:
+    items = client.post("/api/risk", json={}).json()["items"]
+    return next(i for i in items if i["product_id"] == pid)
 
 
 def _generate(client) -> dict:
@@ -152,9 +161,13 @@ def test_receive_updates_stock_and_source_becomes_user(client):
     s = SessionLocal()
     try:
         before = s.query(InventoryLevel).filter_by(product_id=pid).first()
-        before_qty = before.on_hand if before else 0
+        before_qty = before.on_hand if before else None
     finally:
         s.close()
+    item_before = _risk_item(client, pid)
+    if before_qty is None:  # SRS 7.3: the record starts from the simulated stock
+        assert item_before["on_hand_source"] == "simulated"
+        before_qty = math.floor(item_before["on_hand"] + 0.5)
 
     # Pending -> Approved -> Received
     assert client.patch(f"/api/orders/{order['id']}", json={"status": "Approved"}, headers=HEADERS).status_code == 200
@@ -168,6 +181,60 @@ def test_receive_updates_stock_and_source_becomes_user(client):
     finally:
         s.close()
 
-    item = next(i for i in client.post("/api/risk", json={}).json()["items"] if i["product_id"] == pid)
+    item = _risk_item(client, pid)
     assert item["on_hand_source"] == "user"
     assert item["on_hand"] == before_qty + qty
+    assert RISK_RANK[item["risk_level"]] <= RISK_RANK[item_before["risk_level"]]
+
+
+def _delete_record(pid: str) -> None:
+    s = SessionLocal()
+    try:
+        s.query(InventoryLevel).filter_by(product_id=pid).delete()
+        s.commit()
+    finally:
+        s.close()
+    _invalidate_risk_cache()
+
+
+def test_receive_without_record_adds_to_the_listed_simulated_stock(client):
+    pid, qty = "85123A", 300
+    s = SessionLocal()
+    try:
+        r = s.query(InventoryLevel).filter_by(product_id=pid).first()
+        saved = (r.on_hand, r.lead_time_weeks, r.service_level) if r else None
+    finally:
+        s.close()
+    _delete_record(pid)
+    order_id = None
+    try:
+        before = _risk_item(client, pid)
+        assert before["on_hand_source"] == "simulated"
+
+        order_id = client.post(
+            "/api/orders", json={"product_id": pid, "quantity": qty}, headers=HEADERS
+        ).json()["id"]
+        for status in ("Approved", "Received"):
+            r = client.patch(f"/api/orders/{order_id}", json={"status": status}, headers=HEADERS)
+            assert r.status_code == 200, r.text
+
+        after = _risk_item(client, pid)
+        print(
+            f"\n{pid}: simulated {before['on_hand']} + {qty} = {after['on_hand']}, "
+            f"risk {before['risk_level']} -> {after['risk_level']}"
+        )
+        assert after["on_hand"] == math.floor(before["on_hand"] + 0.5) + qty
+        assert RISK_RANK[after["risk_level"]] <= RISK_RANK[before["risk_level"]]
+    finally:  # leave the shared test database as it was
+        _delete_record(pid)
+        s = SessionLocal()
+        try:
+            s.query(PurchaseOrder).filter_by(id=order_id).delete()
+            if saved:
+                s.add(InventoryLevel(
+                    product_id=pid, on_hand=saved[0], lead_time_weeks=saved[1], service_level=saved[2]
+                ))
+            s.commit()
+        finally:
+            s.close()
+        _invalidate_risk_cache()

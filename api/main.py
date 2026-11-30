@@ -1419,8 +1419,19 @@ def patch_purchase_order(
     """
     from api.crud_orders import ConflictError, ValidationError as OrderValidationError
 
+    simulated_on_hand: Optional[Dict[str, float]] = None
+    if payload.status == "Received":
+        # The inventory list's simulated figure: whole forecast table (the noise depends on
+        # it) with default settings and no stock overrides.
+        forecast_df, _, _ = _load_risk_inputs(db)
+        simulated = compute_risk(
+            forecast_df=forecast_df,
+            params={"initial_stock_weeks": RiskRequest().initial_stock_weeks},
+        )
+        simulated_on_hand = dict(zip(simulated["product_id"], simulated["on_hand"].astype(float)))
+
     try:
-        order = update_order(db, order_id, payload)
+        order = update_order(db, order_id, payload, simulated_on_hand=simulated_on_hand)
     except NotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except ConflictError as exc:

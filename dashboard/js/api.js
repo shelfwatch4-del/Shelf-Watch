@@ -393,7 +393,11 @@
         if (body.status === "Received") {
           var inv = st4.inventory.find(function (r) { return r.product_id === o.product_id; });
           if (inv) { inv.on_hand += o.quantity; inv.updated_at = now(); }
-          else st4.inventory.push({ product_id: o.product_id, on_hand: o.quantity, lead_time_weeks: 1, service_level: 0.95, updated_at: now() });
+          else { // no record yet: start from the simulated stock the inventory list shows (SRS 7.3)
+            var fr = (await fixture("next-week-forecast", signal)).filter(function (r) { return r.product_id === o.product_id; });
+            var sim = fr.length ? mockRisk(fr, riskParams({}), {}, {})[0].on_hand : 0;
+            st4.inventory.push({ product_id: o.product_id, on_hand: Math.round(sim) + o.quantity, lead_time_weeks: 1, service_level: 0.95, updated_at: now() });
+          }
         }
       }
       o.updated_at = now();

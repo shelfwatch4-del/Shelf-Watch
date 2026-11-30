@@ -1,6 +1,8 @@
 """tests/test_crud_orders.py - Unit tests for purchase order CRUD service (Task B8)."""
 
+import math
 from typing import Generator
+import pandas as pd
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -19,6 +21,7 @@ from api.crud_orders import (
 )
 from api.db import init_db
 from api.models import InventoryLevel, Product, PurchaseOrder
+from src.risk_engine import compute_risk
 
 
 @pytest.fixture
@@ -135,10 +138,50 @@ def test_allowed_status_transitions(test_session: Session):
     # 4. Receiving when no prior inventory record exists initializes stock
     order4 = create_order(test_session, product_id="22423", quantity=35)
     update_order(test_session, order4.id, status="Approved")
-    update_order(test_session, order4.id, status="Received")
+    update_order(test_session, order4.id, status="Received", simulated_on_hand={"22423": 120.6})
     stock2 = test_session.query(InventoryLevel).filter_by(product_id="22423").first()
     assert stock2 is not None
-    assert stock2.on_hand == 35
+    assert stock2.on_hand == 121 + 35  # SRS 7.3: simulated stock (rounded), then the quantity
+
+
+def _forecast() -> pd.DataFrame:
+    """One-product forecast whose simulated stock sits well above the reorder point."""
+    return pd.DataFrame([{
+        "product_id": "85123A", "forecast_weekly": 100.0, "forecast_p10": 60.0, "forecast_p90": 140.0,
+        "sigma_error": 20.0, "avg_weekly_units_train": 100.0, "last_avg_price": 2.0,
+    }])
+
+
+def _receive(session: Session, quantity: int, simulated_on_hand: dict) -> InventoryLevel:
+    order = create_order(session, product_id="85123A", quantity=quantity)
+    update_order(session, order.id, status="Approved")
+    update_order(session, order.id, status="Received", simulated_on_hand=simulated_on_hand)
+    return session.query(InventoryLevel).filter_by(product_id="85123A").one()
+
+
+def test_receive_without_record_starts_from_simulated_stock(test_session: Session):
+    simulated = float(compute_risk(_forecast()).iloc[0]["on_hand"])
+    stock = _receive(test_session, 50, {"85123A": simulated})
+    assert stock.on_hand == math.floor(simulated + 0.5) + 50
+    assert (stock.lead_time_weeks, float(stock.service_level)) == (1, 0.95)
+
+
+def test_receive_with_record_ignores_simulated_stock(test_session: Session):
+    test_session.add(
+        InventoryLevel(product_id="85123A", on_hand=10, lead_time_weeks=2, service_level=0.900)
+    )
+    test_session.commit()
+    stock = _receive(test_session, 50, {"85123A": 999.0})
+    assert stock.on_hand == 60
+    assert (stock.lead_time_weeks, float(stock.service_level)) == (2, 0.9)
+
+
+def test_receive_without_record_does_not_worsen_risk(test_session: Session):
+    before = compute_risk(_forecast()).iloc[0]
+    stock = _receive(test_session, 1, {"85123A": float(before["on_hand"])})
+    after = compute_risk(_forecast(), stock_overrides={"85123A": {"on_hand": stock.on_hand}}).iloc[0]
+    rank = {"LOW": 1, "MEDIUM": 2, "HIGH": 3}
+    assert rank[after["risk_level"]] <= rank[before["risk_level"]]
 
 
 def test_forbidden_status_transitions(test_session: Session):
