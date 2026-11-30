@@ -295,12 +295,12 @@
       var said = function () { return $(T("headline"), cardOf("evaluation", "Scoreboard")).textContent; };
       check("evaluation (validation): headline names the leader and its 2.08 pt lead", /has the lowest validation WAPE of \d+ models, 2\.08 pts ahead of the best baseline\.$/.test(said()) && /differ by 2\.08 pts WAPE; the served model is better/.test($(T("chart"), cardOf("evaluation", "Scoreboard")).getAttribute("aria-label")), said());
       check("evaluation: legend and tags for the two shaded rows", /served model/.test($(T("legend"), ev).textContent) && /best baseline/.test($(T("legend"), ev).textContent) && /served model/.test($(T("row") + '[data-mark="served"]', ev).textContent) && /best baseline/.test($(T("row") + '[data-mark="baseline"]', ev).textContent));
-      // A legend marker is a circle as wide as its chart dot, outline included.
+      // A legend marker is as wide as its chart mark, outline included: a circle for the served model, a square for the baseline.
       var keySizes = [["served", "best"], ["base", "mark"]].map(function (k) {
         var key = $(".an-key." + k[0], ev).getBoundingClientRect(), dot = $(T("dot") + "." + k[1], ev);
-        return [key.width, key.height, 2 * dot.getAttribute("r") + (parseFloat(w.getComputedStyle(dot).stroke === "none" ? 0 : w.getComputedStyle(dot).strokeWidth) || 0)];
+        return [key.width, key.height, Number(dot.getAttribute("width") || 2 * dot.getAttribute("r")) + (parseFloat(w.getComputedStyle(dot).stroke === "none" ? 0 : w.getComputedStyle(dot).strokeWidth) || 0)];
       });
-      check("evaluation: legend markers are round and match the chart dots", keySizes.every(function (s) { return Math.abs(s[0] - s[1]) < 0.5 && Math.abs(s[0] - s[2]) < 0.5; }), JSON.stringify(keySizes));
+      check("evaluation: legend markers match the chart marks", keySizes.every(function (s) { return Math.abs(s[0] - s[1]) < 0.5 && Math.abs(s[0] - s[2]) < 0.5; }), JSON.stringify(keySizes));
       check("evaluation: bias shown in units, small-sample tag, ABC line", /bias \+96\.8 units/.test(ev.textContent) && !!$(T("small-sample"), ev) && /first 80% of revenue, B = the next 15%, C = the last 5%/.test(ev.textContent));
       var segCard = cardOf("evaluation", "Error by"), scales = $$(T("scale"), segCard).map(function (s) { return s.textContent; });
       var fills = $$(T("bar"), ev).map(function (f) { return parseFloat(f.style.getPropertyValue("--w")); });

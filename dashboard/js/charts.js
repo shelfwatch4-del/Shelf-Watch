@@ -124,6 +124,8 @@
     var last = null, queued = false;
     host.tag = host.appendChild(H("div", { class: "ptag", "aria-hidden": "true", "data-test": "readout" }));
     host.tabIndex = 0;
+    // A picture's own children are not read out, so the arrow keys say the readout in a live region outside it.
+    var live = document.querySelector('[data-test="scan-live"]') || document.body.appendChild(H("div", { class: "sr", "aria-live": "polite", "data-test": "scan-live" }));
     function hide() { last = null; host.classList.remove("scanning"); }
     host.addEventListener("pointermove", function (e) {
       last = e.clientX;
@@ -141,6 +143,7 @@
       if (!step) return;
       e.preventDefault();
       host.scan.show(at === null ? (step > 0 ? 0 : host.scan.count - 1) : Math.max(0, Math.min(host.scan.count - 1, at + step)));
+      live.textContent = host.tag.textContent;
     });
   }
 
@@ -247,7 +250,8 @@
           var key = i === s || i === b, cy = mid(i);
           lane(svg, narrow, l, cy, r.label, key ? "ax strong" : "ax");
           line(svg, l, cy, x(r.value), cy, key ? "leader" : "stem");
-          put(svg, "circle", { cx: x(r.value), cy: cy, r: key ? 7 : 4.5, "class": "fade " + (i === s ? "best" : i === b ? "mark" : "other"), "data-test": "dot" });
+          if (i === b) rect(svg, x(r.value) - 6, cy - 6, 12, 12, "fade mark", { "data-test": "dot" }); // the baseline is a square
+          else put(svg, "circle", { cx: x(r.value), cy: cy, r: key ? 7 : 4.5, "class": "fade " + (i === s ? "best" : "other"), "data-test": "dot" });
           text(svg, x(r.value) + (key ? 12 : 9), cy + 4, unitText(r.value, d, o.unit), key ? "ax strong" : "ax");
           ends.push(x(r.value) + 60);
         });

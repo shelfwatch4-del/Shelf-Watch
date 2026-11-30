@@ -255,7 +255,7 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     check("lollipop: 0.5 exactly is not a tie, whatever the rounding", !tie(48.1, 48.6) && 2.3 - 1.8 < 0.5 && !tie(1.8, 2.3));
     check("lollipop: no bracket without both models", !one(staged(C.lollipop({ rows: [{ label: "s", value: 1, role: "served" }, { label: "o", value: 1.1 }], aria: "one of the two" })), "tie"));
     check("lollipop: the tie and the cut axis are said in words", /Axis starts at 30%, not zero\. Tied: 0\.4 pts apart/.test(text(one(G.lollipop, "chart-note"))), text(one(G.lollipop, "chart-note")));
-    check("lollipop: sorted, best first", all(G.lollipop, "dot").map(function (d) { return num(d, "cx"); }).every(function (x, i, l) { return !i || x >= l[i - 1]; }));
+    check("lollipop: sorted, best first", all(G.lollipop, "dot").map(function (d) { var b = d.getBBox(); return b.x + b.width / 2; }).every(function (x, i, l) { return !i || x >= l[i - 1]; }));
     check("lollipop: no rows and one row draw", !!one(staged(C.lollipop({ rows: [], aria: "empty scoreboard" })), "chart-svg") && all(staged(C.lollipop({ rows: [{ label: "a", value: 5 }], aria: "single model" })), "dot").length === 1);
 
     var bars = all(G.waterfall, "wf-bar"), x = bars.map(function (b) { return [num(b, "x"), num(b, "x") + num(b, "width")]; });

@@ -68,6 +68,7 @@
 .field>span{font-weight:600;font-size:14px}
 .input,.select{font:inherit;font-size:15px;padding:9px 12px;border:2px solid var(--ink);border-radius:var(--r);background:var(--pn);color:var(--ink);min-width:0;width:100%;transition:box-shadow var(--t-fast)}
 .input:focus,.select:focus{box-shadow:3px 3px 0 var(--y)}
+.input::placeholder{color:var(--mu);opacity:1}
 .search{position:relative}
 .search .ic{position:absolute;left:11px;top:50%;margin-top:-9px;color:var(--mu)}
 .search .input{padding-left:38px}
@@ -212,7 +213,7 @@
 .callout.caution::before{content:"";position:absolute;inset:0 auto 0 0;width:14px;background:repeating-linear-gradient(-45deg,var(--y) 0 6px,#141414 6px 12px)}
 .callout.caution .badge{background:transparent;color:var(--me-t);border:2px solid var(--me)}
 .callout p{margin:0;font-weight:600;font-size:15.5px;line-height:1.45}
-.callout details summary{cursor:pointer;font-size:13.5px;color:var(--mu);font-weight:600;margin-top:4px;width:max-content}
+.callout details summary{min-height:24px;cursor:pointer;font-size:13.5px;color:var(--mu);font-weight:600;margin-top:4px;width:max-content}
 .callout details[open] summary{margin-bottom:6px}
 .callout details div{font-size:14px;color:var(--mu)}
 
@@ -254,6 +255,7 @@
 .ledger td{border-bottom:1px solid var(--ln2);background:var(--pn);transition:background var(--t-fast)}
 .ledger tbody tr:nth-child(5n) td{border-bottom-color:var(--ln)}
 .ledger tbody tr[tabindex]{cursor:pointer}
+.ledger tbody tr{scroll-margin-top:64px} /* clear of the sticky table header */
 .ledger td:first-child{position:relative}
 .ledger td:first-child::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--y);transform:scaleY(0);transform-origin:top;transition:transform var(--t-mid) var(--ease)}
 .ledger tbody tr:hover td,.ledger tbody tr:focus-within td{background:var(--pn2)}
@@ -281,7 +283,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .cellbar{display:grid;grid-template-columns:44px 3.6em;gap:8px;align-items:center;justify-content:end}
 .cellbar i{height:7px;background:var(--bin);position:relative;display:block}
 .cellbar i b{position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--bar);transition:width var(--t-slow) var(--ease)}
-.cellbar.hot i b{background:var(--y);box-shadow:inset 0 0 0 1px #16212B}
+.cellbar.hot i b{background:repeating-linear-gradient(-45deg,var(--y) 0 3px,#16212B 3px 4px);box-shadow:inset 0 0 0 1px #16212B}
 .go{display:inline-flex;align-items:center;gap:4px;min-height:24px;font-weight:700;font-size:13px;text-decoration:none;border-bottom:2px solid var(--y);padding-bottom:1px}
 .go:hover svg{transform:translateX(3px)}
 .go svg{width:14px;height:14px;transition:transform var(--t-fast) var(--ease)}
@@ -330,7 +332,7 @@ th[aria-sort="ascending"] .sortbtn svg{transform:scaleY(-1)}
 .state.err{border-color:var(--hi)}
 .state.err svg.big{color:var(--hi)}
 .skel{display:grid;gap:10px;width:100%}
-.skel i{display:block;height:12px;background:var(--bin);animation:breathe 1.3s ease-in-out infinite}
+.skel i{display:block;height:12px;background:var(--bin);animation:breathe 1.3s ease-in-out 3}
 .skel i:nth-child(2){width:82%;animation-delay:.1s} .skel i:nth-child(3){width:64%;animation-delay:.2s}
 
 /* Icon sizes the kit writes inline */

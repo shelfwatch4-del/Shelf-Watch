@@ -56,6 +56,7 @@
     var defs = svgEl("defs");
     Object.keys(ICONS).forEach(function (name) {
       var symbol = svgEl("symbol", { id: "i-" + name, viewBox: ICONS[name][1] || "0 0 24 24" });
+      if (ICONS[name][1] === "0 0 12 12") symbol.setAttribute("overflow", "visible"); // the risk shapes may be edged
       ICONS[name][0].forEach(function (shape) {
         symbol.appendChild(typeof shape === "string" ? svgEl("path", { d: shape }) : svgEl(shape[0], shape[1]));
       });

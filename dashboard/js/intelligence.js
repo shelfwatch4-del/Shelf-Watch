@@ -178,7 +178,7 @@
       loc: "I1-02", title: "How they sell", source: SOURCE,
       body: [el("p", { class: "headline", "data-test": "strips-headline", text: said.length ? "Most common: " + said.join("; ") + "." : "No demand pattern or lifecycle stage is recorded." }),
         parts.map(function (p) {
-          return el("div", { "data-test": "strip-group" }, [el("h4", { class: "pi-sub", "data-test": "strip-title", text: p.d.label }),
+          return el("div", { "data-test": "strip-group" }, [el("h4", { class: "pi-sub", "aria-level": 3, "data-test": "strip-title", text: p.d.label }),
             U.glyphStrip({ label: p.d.label, total: total, items: p.values.map(function (v) { return { node: DRAW[p.d.key](v.value), count: v.count }; }) })]);
         }),
         el("p", { class: "hint pi-note", "data-test": "strip-note", text: "Counts are over all " + fmt(total) + " products, before any filter. A full bar is all " + fmt(total) + "." }), filter]
@@ -212,7 +212,7 @@
     });
     ui.pills = U.pills({ label: "Active filters", onRemove: removeFilter });
     return el("div", { class: "pi-filter", role: "group", "aria-labelledby": "pi-filter-title", "data-test": "filter" }, [
-      el("h4", { class: "pi-sub", id: "pi-filter-title", text: "Filter" }), ui.search, el("div", { class: "pi-chips" }, groups),
+      el("h4", { class: "pi-sub", "aria-level": 3, id: "pi-filter-title", text: "Filter" }), ui.search, el("div", { class: "pi-chips" }, groups),
       el("div", { class: "pi-active" }, [ui.pills, U.button({ kind: "small", icon: "x", text: "Clear filters", test: "clear", onClick: clearAll })])
     ]);
   }

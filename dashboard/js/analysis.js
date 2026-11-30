@@ -42,7 +42,7 @@
 
   // A kit card. No source from the API means no stamp.
   function kcard(loc, title, data, key, body) {
-    return U.card({ loc: loc, title: title, body: body, source: sourceOf(data, key) || false });
+    return U.card({ loc: loc, title: title, level: 3, body: body, source: sourceOf(data, key) || false });
   }
 
   function empty(text) { return U.state({ kind: "empty", text: text }); }
@@ -265,10 +265,10 @@
     var groups = GROUP_ORDER.filter(function (g) { return imp.some(function (i) { return groupOf(i) === g; }); });
     var bars = C.hbars({
       unit: "%", aria: "Share of importance for " + imp.length + " features. Largest: " + featText(imp[0].feature) + ", " + pct(imp[0].gain_importance, 1) + ".",
-      legend: groups.map(function (g) { return { key: g, label: LB.groupShort(g) || g, count: imp.filter(function (i) { return groupOf(i) === g; }).length }; }),
+      legend: groups.map(function (g) { return { key: g, glyph: el("i", { class: "an-chip-sw", style: "--c:" + groupColour(g), "aria-hidden": "true" }), label: LB.groupShort(g) || g, count: imp.filter(function (i) { return groupOf(i) === g; }).length }; }),
       rows: imp.map(function (i) {
         var g = groupOf(i), label = LB.feature(i.feature);
-        return { label: el("span", { title: featText(i.feature) + " | " + groupText(g) + " (" + g + ")", text: label || i.feature }), sub: label ? i.feature : null, value: per(i.gain_importance), text: pct(i.gain_importance, 1), group: g, key: g, notServed: outside.indexOf(i.feature) >= 0 };
+        return { label: el("span", { title: featText(i.feature) + " | " + groupText(g) + " (" + g + ")", text: label || i.feature }), sub: (LB.groupShort(g) || g) + (label ? " · " + i.feature : ""), value: per(i.gain_importance), text: pct(i.gain_importance, 1), group: g, key: g, notServed: outside.indexOf(i.feature) >= 0 };
       })
     });
     // Method text written from src/explain.py (generate_feature_importance_csv -> compute_feature_importance), the script that stores these rows.

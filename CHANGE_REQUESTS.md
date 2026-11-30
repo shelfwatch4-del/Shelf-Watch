@@ -12,6 +12,7 @@
 | CR-008 | What-if compares with the default settings | Proposed (team decided the dashboard change) | Done | `baseline` object in `/api/simulate`; SRS and contract text |
 | CR-009 | Product intelligence also reads `GET /api/forecast/{id}` | Proposed (team decided the dashboard change) | Done | SRS page table |
 | CR-010 | Design rules clarified in the final audit | Proposed | Done | Team to confirm |
+| CR-013 | Accessibility and motion, shared fixes (Task F8, round 1) | Proposed | Done | Kit port of changes 2 to 4; size cap; page-specific items (round 2) |
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
@@ -321,3 +322,22 @@ The documents do not list 503: the SRS lists only 422 for this endpoint, and the
 
 ### Until Agreed
 `CONTRACTS.md`, `CONTRACTS_ADDENDUM.md` and the SRS are not changed.
+
+---
+
+## CR-013: Accessibility and motion, shared fixes
+
+- **Date:** 2026-11-30
+- **Status:** Proposed (Task F8, round 1). The dashboard and `dashboard/DESIGN.md` already say this.
+- **Affected Spec:** `dashboard/DESIGN.md` Sections 2, 4, 5, 6, 7, 8, 9, 12 and 13. No contract, API or SRS change.
+
+### Changes
+1. The conveyor has a Stop button beside Replay (added to the kit). The loading skeleton, the loading dot and the Live lamp stop by themselves within 5 s.
+2. Each data lamp state has its own shape, and phones show the word "Mock" or "Live".
+3. Day shift edges the marks that were yellow or orange only; risk fills on the shelf and the gauge have an edge in the `-t` colour. No token changed.
+4. Nothing by colour alone: striped "hot" bars, a square best-baseline mark, the group name and swatch on the importance chart.
+5. Narrow header: the lamp and theme button come before the nav in the page; the tighter header starts at 420 px, not 380 px.
+6. Size (same method as CR-005): before 468,579 raw / 144,738 gzip, after 472,076 raw / 145,821 gzip. Inside the caps.
+
+### Open Points
+- `design-kit.html` shows only the Stop button; changes 2 to 4 are not ported to the kit yet.

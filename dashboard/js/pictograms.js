@@ -205,9 +205,9 @@
     return lines.slice(0, 4);
   }
 
-  // conveyor([{title, value}]), four stations. The parcel rides twice, then stops; Replay starts it again.
+  // conveyor([{title, value}]), four stations. The parcel rides twice, then stops; Stop ends it early, Replay starts it again.
   function conveyor(stations) {
-    var n = stations.length || 1, mover, host = H("div", { class: "belt" });
+    var n = stations.length || 1, mover, stopped = false, host = H("div", { class: "belt" });
     C.frame(host, {
       aria: "How an output is made: " + stations.map(function (s) { return s.title + ": " + s.value; }).join(", "), height: 224, draw: function (svg, w, h) {
         var b = C.band(n, 0, w), box = Math.min(150, b.step - 8), fit = Math.max(6, Math.floor((box - 14) / 7));
@@ -223,17 +223,20 @@
         for (var k = 12; k < w - 4; k += 24) put(svg, "circle", { cx: k, cy: 165, r: 5.5, "class": "roller" });
         var x0 = b.at(0);
         host.style.setProperty("--step", b.step + "px");
-        mover = put(svg, "g", { "class": still() ? "" : "mover", "data-test": "parcel" }, [S("rect", { x: x0 - 16, y: 124, width: 32, height: 26, "class": "parcel" }), S("path", { d: "M" + (x0 - 16) + " 131h32M" + x0 + " 124v7", "class": "box-l" })]);
+        mover = put(svg, "g", { "class": still() || stopped ? "" : "mover", "data-test": "parcel" }, [S("rect", { x: x0 - 16, y: 124, width: 32, height: 26, "class": "parcel" }), S("path", { d: "M" + (x0 - 16) + " 131h32M" + x0 + " 124v7", "class": "box-l" })]);
       }
     });
-    return H("div", {}, [host, U.button({
-      kind: "small", icon: "refresh", text: "Replay", test: "replay", onClick: function () {
-        mover.classList.remove("mover");
-        if (still()) return;
-        void mover.getBoundingClientRect();
-        mover.classList.add("mover");
-      }
-    })]);
+    function ride(go) {
+      stopped = !go;
+      mover.classList.remove("mover");
+      if (!go || still()) return;
+      void mover.getBoundingClientRect();
+      mover.classList.add("mover");
+    }
+    return H("div", {}, [host, H("div", { class: "btn-row" }, [
+      U.button({ kind: "small", icon: "refresh", text: "Replay", test: "replay", onClick: function () { ride(true); } }),
+      U.button({ kind: "small", icon: "x", text: "Stop", test: "stop", onClick: function () { ride(false); } })
+    ])]);
   }
 
   // shelfBin(code): the bin button. node.paint({risk, fill, need, reorder, title, tip, mine}): shares of the bin in percent.

@@ -37,14 +37,15 @@
     return H("span", { class: "src", "data-test": "source" }, [icon("db"), H("span", {}, ["Source · " + (source || "MySQL"), list ? [" · ", H("b", { text: list })] : null])]);
   }
 
-  // card({loc, title, actions, body, source, sourceTables, foot}); foot is for secondary actions beside the stamp.
+  // card({loc, title, level, actions, body, source, sourceTables, foot}); foot is for secondary actions beside the stamp.
+  // level: the heading level, 2 unless the card sits under an h2.
   // source: false for a card that shows no data (it then has no stamp).
   function card(o) {
     var id = nextId("card");
     return H("section", { class: "card", "aria-labelledby": id, "data-test": "card" }, [
       H("div", { class: "card-tape" }, [
         o.loc ? H("span", { class: "loc", text: o.loc }) : null,
-        H("h3", { id: id, text: o.title }),
+        H("h3", { id: id, "aria-level": o.level || 2, text: o.title }),
         o.actions ? H("div", { class: "act" }, o.actions) : null
       ]),
       H("div", { class: "card-body" }, o.body),
@@ -374,8 +375,9 @@
       var count = H("span", { class: "n", "data-test": "column-count", text: num(c.items.length) });
       var list = H("div", { class: "bcol-list" }, c.items.length ? c.items : H("p", { class: "hint", text: c.empty || "None" }));
       var attrs = { class: c.fold ? "bcol fold" : "bcol", "data-test": "column", dataset: { column: c.key } };
-      if (!c.fold) return H("section", attrs, [H("h4", {}, [c.title, count]), list]);
-      return H("details", Object.assign(attrs, { open: !!c.open }), [H("summary", { "data-test": "column-toggle" }, [icon("chev"), H("h4", {}, [c.title, count])]), list]);
+      var title = H("h4", { "aria-level": 3 }, [c.title, count]);
+      if (!c.fold) return H("section", attrs, [title, list]);
+      return H("details", Object.assign(attrs, { open: !!c.open }), [H("summary", { "data-test": "column-toggle" }, [icon("chev"), title]), list]);
     }));
   }
 
@@ -623,7 +625,7 @@
     var titleId = nextId("drawer"), closed = false, hidden;
     var node = H("aside", { class: "drawer", role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, tabindex: "-1", "data-test": "drawer" }, [
       H("div", { class: "drawer-h" }, [
-        H("div", { style: "flex:1;min-width:0" }, [o.code ? H("span", { class: "micro", text: o.code }) : null, H("h3", { id: titleId, text: o.title })]),
+        H("div", { style: "flex:1;min-width:0" }, [o.code ? H("span", { class: "micro", text: o.code }) : null, H("h3", { id: titleId, "aria-level": 2, text: o.title })]),
         button({ kind: "small", icon: "x", label: o.closeLabel || "Close", test: "drawer-close", onClick: function () { node.close(); } })
       ]),
       H("div", { class: "drawer-b" }, o.body)
@@ -665,7 +667,7 @@
     var back = document.activeElement, titleId = nextId("dialog"), hidden;
     var node = H("div", { class: "dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, tabindex: "-1", "data-test": o.test || "dialog" }, [
       H("div", { class: "drawer-h" }, [
-        H("h3", { id: titleId, style: "flex:1", text: o.title }),
+        H("h3", { id: titleId, "aria-level": 2, style: "flex:1", text: o.title }),
         button({ kind: "small", icon: "x", label: "Close", test: "dialog-close", onClick: function () { node.close(); } })
       ]),
       H("div", { class: "drawer-b" }, o.body)
@@ -724,15 +726,22 @@
   function state(o) {
     var kind = has(STATES, o.kind) ? o.kind : "loading", s = STATES[kind];
     var act = typeof o.action === "function" ? { onClick: o.action } : o.action, isError = kind === "error";
-    return H("div", { class: isError ? "state err" : "state", role: s.role, "data-test": "state", dataset: { kind: kind } }, [
+    // Retry usually replaces its own state, so the focus first moves to the box that holds it.
+    function retry() {
+      var home = node.parentNode;
+      if (home) { home.tabIndex = -1; home.focus(); }
+      act.onClick();
+    }
+    var node = H("div", { class: isError ? "state err" : "state", role: s.role, "data-test": "state", dataset: { kind: kind } }, [
       s.icon ? icon(s.icon, "big") : H("div", { class: "skel", "aria-hidden": "true" }, [H("i"), H("i"), H("i")]),
       H("b", { text: o.title || s.title }),
       o.text ? H("p", { text: o.text }) : null,
       act ? button({
         kind: isError ? "primary small" : "small", icon: isError ? "refresh" : null, text: act.text || (isError ? "Retry" : "Clear"),
-        onClick: act.onClick, href: act.href, test: isError ? "retry" : "state-action"
+        onClick: isError && act.onClick ? retry : act.onClick, href: act.href, test: isError ? "retry" : "state-action"
       }) : null
     ]);
+    return node;
   }
 
   Shelf.ui = {

@@ -1181,7 +1181,7 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
               <div class="card-body"><div class="funnel" id="funnel"></div></div>
             </div>
             <div class="card reveal">
-              <div class="card-tape"><span class="loc">A7-07</span><h3>How to get an output</h3><div class="act"><button class="btn btn-sm" id="replay" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Replay</button></div></div>
+              <div class="card-tape"><span class="loc">A7-07</span><h3>How to get an output</h3><div class="act"><button class="btn btn-sm" id="replay" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Replay</button><button class="btn btn-sm" id="stop" type="button"><svg class="ic"><use href="#i-x"/></svg>Stop</button></div></div>
               <div class="card-body"><div class="belt" id="belt"></div></div>
             </div>
           </div>
@@ -1568,7 +1568,8 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
   svg.append(S('rect',{x:6,y:150,width:W-12,height:9,class:'track'}));for(var k=16;k<W-6;k+=24)svg.append(S('circle',{cx:k,cy:165,r:5.5,class:'roller'}));
   var mv=S('g',{class:RM.matches?'':'mover'});mv.append(S('rect',{x:xs[0]-16,y:124,width:32,height:26,class:'parcel'}));mv.append(S('path',{d:'M'+(xs[0]-16)+' 131h32M'+xs[0]+' 124v7',stroke:'#16212B','stroke-width':1.5,fill:'none'}));svg.append(mv);
   $('#belt').append(svg);
-  $('#replay').addEventListener('click',function(){if(RM.matches)return;mv.classList.remove('mover');void mv.getBoundingClientRect();mv.classList.add('mover')})})();
+  $('#replay').addEventListener('click',function(){if(RM.matches)return;mv.classList.remove('mover');void mv.getBoundingClientRect();mv.classList.add('mover')});
+  $('#stop').addEventListener('click',function(){mv.classList.remove('mover')})})();
 
 /* ---------- toast ---------- */
 $('#toast-btn').addEventListener('click',function(){var t=H('div',{class:'toast',role:'status'},[icon('check'),'Order 5 created for 85099B, 1,200 units.']);$('#toasts').append(t);setTimeout(function(){t.classList.add('out');setTimeout(function(){t.remove()},260)},3200)});

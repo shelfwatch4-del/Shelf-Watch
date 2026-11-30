@@ -40,7 +40,7 @@
 .hm-marks { display: flex; flex-wrap: wrap; gap: 6px var(--s5); font-size: 13px; color: var(--mu); margin: var(--s4) 0 0; }
 .hm-marks span { display: inline-flex; align-items: center; gap: 6px; }
 .hm-marks s { display: inline-block; width: 22px; height: 0; text-decoration: none; }
-.hm-marks .k-rp { border-top: 6px solid var(--y); }
+.hm-marks .k-rp { border-top: 6px solid var(--y); outline: 1px solid var(--ink); }
 .hm-marks .k-lt { border-top: 2px dashed var(--hi); }
 .hm-wall { --row: 204px; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); grid-auto-rows: var(--row); gap: 0 12px; padding: 0 var(--s4); border: 1px solid var(--ln);
   background: var(--pn) repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--row) - 12px), var(--pl) calc(var(--row) - 12px), var(--pl) var(--row)); }
@@ -199,7 +199,7 @@
 .an-index li button[aria-current="true"]::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 0; width: 4px; background: var(--y); }
 /* Status: ring = not opened, pulsing ring = loading, dot = loaded, bar = no data, diamond = error. */
 .an-index .st { width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 50%; }
-.an-index [data-status="loading"] .st { animation: breathe 1.3s ease-in-out infinite; }
+.an-index [data-status="loading"] .st { animation: breathe 1.3s ease-in-out 3; }
 .an-index [data-status="loaded"] .st { border-color: var(--lo); background: var(--lo); }
 .an-index [data-status="empty"] .st { height: 3px; border-radius: 0; border-color: var(--me); background: var(--me); }
 .an-index [data-status="error"] .st { border-radius: 0; transform: rotate(45deg); border-color: var(--hi); background: var(--hi); }
@@ -231,7 +231,8 @@
 /* Same size as the chart dots; ".legend i" in charts.css would otherwise win and squash them. */
 .legend .an-key { width: 14px; height: 14px; border-radius: 50%; }
 .legend .an-key.served { width: 16px; height: 16px; background: var(--y); border: 2px solid var(--on-y); }
-.an-key.base { background: var(--bar); }
+.legend .an-key.base { width: 12px; height: 12px; border-radius: 0; background: var(--bar); }
+.an-chip-sw { width: 11px; height: 11px; background: var(--c); }
 .an-metrics tr[data-mark="served"] td { background: var(--ysoft); }
 .an-metrics tr[data-mark="served"] td:first-child { box-shadow: inset 4px 0 0 var(--y); }
 .an-low { display: block; font: 700 10px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--lo-t); }
@@ -274,6 +275,7 @@
 .an-mini b.down { right: 50%; background: repeating-linear-gradient(-45deg, var(--bar) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--bar); }
 .an-iv { position: relative; height: 22px; margin-top: var(--s4); background: var(--bin); border: 1px solid var(--ln); }
 .an-iv .range { position: absolute; top: 0; bottom: 0; background: var(--ysoft); border: 2px solid var(--y); }
+:root:not([data-theme="dark"]) .an-iv .range { outline: 1px solid var(--ink); }
 .an-iv .pin { position: absolute; top: -6px; width: 12px; height: 32px; margin-left: -6px; background: var(--y); border: 2px solid var(--on-y); }
 /* Step details stack label over value, so a word is only broken when it cannot fit on a line of its own. */
 .an-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s4); overflow-wrap: break-word; }
@@ -300,6 +302,7 @@
 .an-logbar { align-items: center; }
 .an-auto .led { padding: 0; border: 0; background: none; }
 .an-auto .led[hidden] { display: none; }
+.an-auto .led.live i { animation-iteration-count: infinite; } /* its button stops it */
 
 /* Predict (DESIGN.md section 10). Only predict.html has these classes, and it has body.kit. */
 .pr-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s5); align-items: start; margin-bottom: var(--s5); }

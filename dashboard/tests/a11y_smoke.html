@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Accessibility and motion smoke test | Shelfwatch</title>
+<style>body{font:14px system-ui}.pass{color:#13704A}.fail{color:#B42318;font-weight:700}iframe{height:900px;border:1px solid #ccc;display:block;margin:8px 0}</style>
+</head>
+<body>
+<h1 data-test="verdict">Running...</h1>
+<ol data-test="results"></ol>
+<div data-test="frames"></div>
+<script>
+(function () {
+  "use strict";
+  // DESIGN.md sections 9 and 12, shared behaviour, on all five pages in mock mode.
+  // The app is selected through data-test hooks; classes are used only to build samples for a CSS rule.
+  function T(name) { return '[data-test="' + name + '"]'; }
+  var bad = 0, n = 0, list = document.querySelector(T("results")), frames = document.querySelector(T("frames"));
+  function check(name, ok, detail) {
+    n++; if (!ok) bad++;
+    var li = document.createElement("li");
+    li.className = ok ? "pass" : "fail";
+    li.dataset.test = "result"; li.dataset.result = ok ? "pass" : "fail";
+    li.textContent = (ok ? "PASS " : "FAIL ") + name + (ok || detail === undefined ? "" : " (" + detail + ")");
+    list.appendChild(li);
+  }
+  function none(name, found) { var u = found.filter(function (x, i) { return found.indexOf(x) === i; }); check(name, !u.length, u.length + ": " + u.slice(0, 8).join("; ")); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function until(fn, ms) {
+    for (var t = 0; t < (ms || 6000); t += 50) { try { if (fn()) return true; } catch (e) { /* not ready */ } await sleep(50); }
+    return false;
+  }
+  function all(root, s) { return [].slice.call(root.querySelectorAll(s)); }
+  async function open(src, width, ready) {
+    var f = document.createElement("iframe");
+    f.width = width; f.src = "../" + src; frames.appendChild(f);
+    var ok = await until(function () { return f.contentDocument.querySelector(T("footer")) && ready(f.contentDocument); }, 8000);
+    if (!ok) check("loads " + src + " at " + width, false);
+    return f;
+  }
+  function shown(w, node) {
+    return node.getClientRects().length > 0 && w.getComputedStyle(node).visibility !== "hidden" && !node.closest("[inert]");
+  }
+  function name(node) {
+    var hook = node.closest("[data-test]");
+    return node.tagName.toLowerCase() + (hook ? "@" + hook.getAttribute("data-test") : "") + " \"" + (node.getAttribute("aria-label") || node.textContent || "").trim().slice(0, 28) + "\"";
+  }
+
+  /* ---------- colour ---------- */
+  function colour(text) {
+    var m = /^rgba?\(([^)]+)\)/.exec(text), p;
+    if (m) { p = m[1].split(/[\s,\/]+/).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+    m = /^color\(srgb ([^)]+)\)/.exec(text);
+    if (m) { p = m[1].split(/[\s\/]+/).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1]; }
+    return null;
+  }
+  function over(top, under) { var a = top[3]; return [0, 1, 2].map(function (i) { return top[i] * a + under[i] * (1 - a); }).concat(1); }
+  function lum(c) { var v = c.slice(0, 3).map(function (x) { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
+  function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function token(w, t) {
+    var probe = w.document.body.appendChild(w.document.createElement("i"));
+    probe.style.color = "var(" + t + ")";
+    var c = colour(w.getComputedStyle(probe).color);
+    probe.remove();
+    return c;
+  }
+
+  // The colours that can be behind the text of node: its backgrounds, outermost first, plus any repeating stripes.
+  function backdrops(w, node) {
+    var chain = [], at = node, base = token(w, "--bg");
+    for (; at && at.nodeType === 1 && at !== w.document.body; at = at.parentElement) chain.unshift(at);
+    var found = [base];
+    chain.forEach(function (el) {
+      if (el.namespaceURI !== "http://www.w3.org/1999/xhtml") return;
+      var s = w.getComputedStyle(el), bg = colour(s.backgroundColor);
+      if (bg && bg[3]) found = found.map(function (u) { return over(bg, u); });
+      // Diagonal hatches run behind text. The shelf boards of the wall (a level gradient) lie under the labels, not behind them.
+      if (/repeating-linear-gradient\(-45deg/.test(s.backgroundImage) && !/no-repeat/.test(s.backgroundRepeat)) {
+        (s.backgroundImage.match(/(rgba?|color)\([^)]*\)/g) || []).map(colour).forEach(function (c) { if (c && c[3]) found.push(over(c, found[0])); });
+      }
+    });
+    return found;
+  }
+
+  // Every visible piece of text: its ratio against what is behind it, and the ratio AA asks for.
+  function contrast(w) {
+    var d = w.document, walker = d.createTreeWalker(d.body, 4), t, seen = new Set(), low = null, fails = [];
+    while ((t = walker.nextNode())) {
+      var el = t.parentElement;
+      if (!t.nodeValue.trim() || !el || seen.has(el)) continue;
+      seen.add(el);
+      if (el.closest("script, style, option, title, [disabled], [inert], [data-test=skip-link]") || !shown(w, el)) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1 || r.right <= 0 || r.bottom + w.scrollY <= 0) continue; // screen-reader-only text
+      var s = w.getComputedStyle(el), svg = el.namespaceURI === "http://www.w3.org/2000/svg", fg = colour(svg ? s.fill : s.color);
+      if (!fg || !fg[3] || el.closest(".sr, .sr-only")) continue; // outlined numbers are decoration
+      var alpha = 1;
+      for (var a = el; a; a = a.parentElement) alpha *= Number(w.getComputedStyle(a).opacity);
+      if (!alpha) continue;
+      fg = fg.slice(0, 3).concat(fg[3] * alpha);
+      var worst = Math.min.apply(null, backdrops(w, el).map(function (bg) { return ratio(over(fg, bg), bg); }));
+      var size = parseFloat(s.fontSize), large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700), need = large ? 3 : 4.5;
+      if (!large && (!low || worst < low.ratio)) low = { ratio: worst, text: name(el) };
+      if (worst < need - 0.005) fails.push(worst.toFixed(2) + " " + name(el));
+    }
+    return { low: low, fails: fails };
+  }
+
+  /* ---------- checks run on a view ---------- */
+  var FOCUSABLE = "a[href],button,input,select,textarea,summary,[tabindex='0']";
+
+  function targets(w, tag) {
+    var small = all(w.document, FOCUSABLE).filter(function (node) {
+      if (!shown(w, node)) return false;
+      // WCAG 2.2 exception: a link inside a line of text.
+      if (node.tagName === "A" && w.getComputedStyle(node).display === "inline" && node.parentElement.textContent.trim() !== node.textContent.trim()) return false;
+      var r = node.getBoundingClientRect();
+      return r.width < 23.9 || r.height < 23.9;
+    }).map(function (node) { var r = node.getBoundingClientRect(); return name(node) + " " + Math.round(r.width) + "x" + Math.round(r.height); });
+    none("targets are at least 24x24 " + tag, small);
+  }
+
+  function headings(w, tag) {
+    var levels = all(w.document, "h1,h2,h3,h4,h5,h6,[role=heading]").filter(function (h) { return h.getClientRects().length > 0; }) // the page behind a drawer still counts
+      .map(function (h) { return { level: Number(h.getAttribute("aria-level")) || Number(h.tagName.slice(1)), node: h }; });
+    var skips = levels.filter(function (h, i) { return h.level > (i ? levels[i - 1].level : 0) + 1; }).map(function (h) { return "h" + h.level + " " + name(h.node); });
+    if (levels.filter(function (h) { return h.level === 1; }).length !== 1) skips.push("not exactly one h1");
+    none("headings start at one h1 and skip no level " + tag, skips);
+  }
+
+  var PICTOGRAM = /^(Stock on hand|Stock lasts|Over-forecast|How an output)/;
+  function pictures(w, tag) {
+    var nodes = all(w.document, T("chart") + "," + T("pict") + "," + T("cover") + "," + T("spark") + "," + T("interval")).filter(function (x) { return shown(w, x); });
+    var unnamed = nodes.filter(function (x) {
+      var img = x.matches("[role=img]") ? x : x.querySelector("[role=img]") || x.querySelector("[role=group][aria-label]");
+      return !img || (img.getAttribute("aria-label") || "").trim().length < 8;
+    }).map(name);
+    none("charts and pictograms have a role and a sentence " + tag, unnamed);
+    var bare = all(w.document, T("chart")).filter(function (x) { return shown(w, x) && !PICTOGRAM.test(x.getAttribute("aria-label")) && !x.closest(T("chart-block")); }).map(name);
+    none("every section 7 chart has Show as table " + tag, bare);
+  }
+
+  var lows = {};
+  async function colours(w, page) {
+    var d = w.document, root = d.documentElement, was = root.dataset.theme;
+    var calm = d.head.appendChild(d.createElement("style"));
+    calm.textContent = "*{transition:none!important;animation:none!important}";
+    if (w.Shelf.motion) w.Shelf.motion.finish(d.body);
+    [["light", "Day"], ["dark", "Night"]].forEach(function (theme) {
+      root.dataset.theme = theme[0];
+      var r = contrast(w), key = page + " " + theme[1];
+      none("text contrast is AA [" + key + "]", r.fails);
+      if (r.low && (!lows[key] || r.low.ratio < lows[key].ratio)) lows[key] = r.low;
+    });
+    root.dataset.theme = was;
+    calm.remove();
+  }
+
+  async function audit(f, page, view, width) {
+    var w = f.contentWindow, tag = "[" + view + " " + width + "]";
+    await sleep(100);
+    targets(w, tag);
+    if (width === 1100) return;
+    if (width === 1440) { headings(w, tag); pictures(w, tag); }
+    await colours(w, page);
+  }
+
+  var SECTIONS = ["lineage", "features", "tuning", "evaluation", "backtest", "explain", "output", "log"];
+  async function section(f, i) {
+    var d = f.contentDocument, btn = all(d, T("section-btn"))[i], pane = d.querySelector(T("pane-" + SECTIONS[i]));
+    btn.click();
+    var calm = 0;
+    await until(function () {
+      calm = /idle|loading/.test(btn.dataset.status) || pane.querySelector("[data-kind=loading]") ? 0 : calm + 1;
+      return calm > 3;
+    });
+    return pane;
+  }
+
+  // Every view of the five pages at one width.
+  async function walk(width) {
+    var f = await open("index.html", width, function (d) { return d.querySelector(T("pick-row")) && d.querySelector(T("bin")); });
+    await sleep(width === 1440 ? 400 : 100);
+    await audit(f, "Home", "home", width);
+    f.remove();
+
+    f = await open("predict.html?product=85099B", width, function (d) { return d.querySelector(T("chart")) && d.querySelector(T("changed-count") + "," + T("no-change")); });
+    await audit(f, "Predict", "predict", width);
+    var d = f.contentDocument;
+    d.querySelector(T("segmented") + " [data-value=custom]").click();
+    all(d, T("c-week")).forEach(function (input, i) { input.value = String(100 + i * 7); });
+    d.querySelector(T("predict-custom")).click();
+    await until(function () { return d.querySelector(T("callout")); });
+    await audit(f, "Predict", "predict custom", width);
+    f.remove();
+
+    f = await open("intelligence.html", width, function (x) { return x.querySelector(T("row")); });
+    await audit(f, "Product intelligence", "intelligence", width);
+    f.contentDocument.querySelector(T("row")).click();
+    await until(function () { return f.contentDocument.querySelector(T("spark")); });
+    await audit(f, "Product intelligence", "intelligence drawer", width);
+    f.remove();
+
+    f = await open("inventory.html", width, function (x) { return x.querySelector(T("stock-row")); });
+    await audit(f, "Inventory manager", "inventory", width);
+    f.contentDocument.querySelector(T("act-edit")).click();
+    await audit(f, "Inventory manager", "inventory editor", width);
+    f.remove();
+
+    f = await open("analysis.html", width, function (x) { return x.querySelector(T("section-btn")); });
+    for (var i = 0; i < SECTIONS.length; i++) {
+      await section(f, i);
+      await audit(f, "Analysis", "analysis " + SECTIONS[i], width);
+    }
+    f.remove();
+  }
+
+  /* ---------- S1: the header's Tab order is its visual order ---------- */
+  function disorder(w) {
+    var stops = all(w.document.querySelector(T("header")), "a[href],button").filter(function (x) { return shown(w, x); });
+    return stops.slice(1).filter(function (b, i) {
+      var a = stops[i].getBoundingClientRect(), r = b.getBoundingClientRect(), sameRow = r.top < a.bottom - 1 && a.top < r.bottom - 1;
+      return sameRow ? r.left < a.left : r.top < a.top;
+    }).map(name);
+  }
+  async function headerOrder() {
+    var f = await open("intelligence.html", 1440, function (d) { return d.querySelector(T("nav-link")); });
+    var w = f.contentWindow, d = f.contentDocument, theme = d.querySelector(T("theme-toggle"));
+    theme.focus();
+    var widths = [1440, 390, 1100, 1440];
+    for (var i = 0; i < widths.length; i++) {
+      f.width = widths[i];
+      await until(function () { return w.innerWidth === widths[i] && !disorder(w).length; }, 800);
+      none("S1 header Tab order follows the screen [" + widths[i] + (i === 3 ? " again" : "") + "]", disorder(w));
+    }
+    check("S1 focus stays on the same button across widths", d.activeElement === theme, d.activeElement && name(d.activeElement));
+    // The lamp word must still fit beside the brand, with the longer of the two theme words.
+    var was = d.documentElement.dataset.theme;
+    for (var k = 0; k < 4; k++) {
+      var width = k < 2 ? 390 : 360;
+      f.width = width;
+      await until(function () { return w.innerWidth === width && !disorder(w).length; }, 800);
+      if (d.documentElement.dataset.theme !== (k % 2 ? "dark" : "light")) theme.click();
+      await sleep(100);
+      var brand = d.querySelector(T("header") + " a").getBoundingClientRect(), tools = theme.getBoundingClientRect();
+      check("S2 brand, lamp and theme button share one row [" + width + " " + theme.textContent + "]", tools.top < brand.bottom && brand.top < tools.bottom && d.documentElement.scrollWidth <= width, Math.round(brand.bottom) + " / " + Math.round(tools.top));
+    }
+    if (d.documentElement.dataset.theme !== was) theme.click();
+    f.width = 1200;
+    d.documentElement.dataset.size = "large";
+    await until(function () { return !disorder(w).length; }, 800);
+    none("S1 header Tab order follows the screen [1200 presenter]", disorder(w));
+    f.remove();
+  }
+
+  /* ---------- S2 to S16, one at a time ---------- */
+  function seconds(w, node) {
+    var s = w.getComputedStyle(node);
+    if (s.animationName === "none") return 0;
+    return s.animationIterationCount === "infinite" ? Infinity : parseFloat(s.animationDuration) * Number(s.animationIterationCount) + parseFloat(s.animationDelay);
+  }
+  function make(d, html) {
+    var host = d.querySelector(T("page-content")) || d.getElementById("page-content");
+    var box = host.appendChild(d.createElement("div"));
+    var parts = html.split(">").map(function (cls) { return cls.split("."); });
+    var at = box;
+    parts.forEach(function (p) { at = at.appendChild(d.createElement(p[0])); at.className = p.slice(1).join(" "); });
+    return at;
+  }
+  function stands(w, c) { return !!c && c[3] > 0 && ratio(c, token(w, "--pn")) >= 3; }
+
+  async function shared() {
+    var f = await open("intelligence.html", 390, function (d) { return d.querySelector(T("row")); });
+    var w = f.contentWindow, d = f.contentDocument, U = w.Shelf.ui;
+    var led = d.querySelector(T("led")), word = led.lastElementChild.getBoundingClientRect();
+    check("S2 the data lamp shows a word on a phone", word.width > 10 && led.innerText.trim().length >= 4, led.innerText + " " + word.width);
+    var shapes = ["led", "led.live", "led.down"].map(function (c) {
+      var s = w.getComputedStyle(make(d, "span." + c + ">i"));
+      return [s.borderRadius, s.transform, s.clipPath].join("|");
+    });
+    check("S2 each lamp state has its own shape", new Set(shapes).size === 3, shapes.join(" / "));
+    var live = seconds(w, make(d, "span.led.live>i"));
+    check("S3 the live lamp stops within 5 s", live > 0 && live <= 5, live);
+    var host = make(d, "div");
+    host.appendChild(U.state({ kind: "loading" }));
+    var skel = all(host, "i").map(function (i) { return seconds(w, i); });
+    check("S4 loading bars stop within 5 s", skel.length === 3 && skel.every(function (s) { return s > 0 && s <= 5; }), skel.join(", "));
+
+    var retryHost = make(d, "div");
+    retryHost.appendChild(U.state({ kind: "error", text: "x", action: function () { retryHost.replaceChildren(U.state({ kind: "loading" })); } }));
+    var retry = retryHost.querySelector(T("retry"));
+    retry.focus(); retry.click();
+    await sleep(100);
+    check("S6 focus is not lost after Retry", d.activeElement === retryHost, d.activeElement.tagName);
+
+    var field = d.querySelector(T("search"));
+    var css = {};
+    for (var i = 0; i < 2; i++) { var file = ["base", "components"][i]; css[file] = await (await fetch("../css/" + file + ".css")).text(); }
+    var reduced = (css.base.match(/@media \(prefers-reduced-motion:reduce\)\{[\s\S]*?\n\}/) || [""])[0];
+    check("S5 reduced motion zeroes delays", /animation-delay:0s!important/.test(reduced) && /transition-delay:0s!important/.test(reduced));
+    check("S8 placeholder text uses the muted token", !!field && /::placeholder\{[^}]*color:var\(--mu\)[^}]*opacity:1/.test(css.components));
+    var margin = parseFloat(w.getComputedStyle(d.querySelector(T("row"))).scrollMarginTop);
+    check("S10 a focused ledger row clears the sticky headers", margin >= 40, margin);
+
+    var presenter = d.querySelector(T("presenter-toggle"));
+    function after() { return w.getComputedStyle(presenter, "::after").content; }
+    var off = after();
+    presenter.click();
+    check("S11 Presenter says it is on", after().indexOf("(on)") >= 0 && off.indexOf("(on)") < 0, off + " / " + after());
+    presenter.click();
+    f.remove();
+
+    f = await open("index.html", 1440, function (x) { return x.querySelector(T("pick-row")) && x.querySelector(T("bin")); });
+    w = f.contentWindow; d = f.contentDocument;
+    d.documentElement.dataset.theme = "light";
+    var calm = d.head.appendChild(d.createElement("style"));
+    calm.textContent = "*{transition:none!important}";
+    await sleep(300);
+    var bins = all(d, T("bin")).filter(function (b) { return /\b(HIGH|MEDIUM|LOW)\b/.test(b.className); });
+    var TEXT = { HIGH: "--hi-t", MEDIUM: "--me-t", LOW: "--lo-t" };
+    function level(b) { return /HIGH|MEDIUM|LOW/.exec(b.className)[0]; }
+    var flat = bins.filter(function (b) {
+      var fill = b.firstElementChild.nextElementSibling.firstElementChild, s = w.getComputedStyle(fill), want = token(w, TEXT[level(b)]).join();
+      return !(s.borderTopWidth === "2px" && String(colour(s.borderTopColor)) === want);
+    });
+    check("S13 every bin fill has a 2 px edge in the text colour of its risk", bins.length > 0 && !flat.length, flat.length + " of " + bins.length);
+    var icons = bins.filter(function (b) {
+      var icon = all(b, "svg").filter(function (x) { return shown(w, x); })[0];
+      return !icon || String(colour(w.getComputedStyle(icon).stroke)) !== token(w, TEXT[level(b)]).join();
+    });
+    check("S13 every bin icon has an edge in the text colour of its risk", bins.length > 0 && !icons.length, icons.length + " of " + bins.length);
+    var key = make(d, "div.hm-marks>span>s.k-rp"), ks = w.getComputedStyle(key);
+    check("S14 the reorder-point legend mark has a dark edge", ks.outlineStyle !== "none" && stands(w, colour(ks.outlineColor)), ks.outlineStyle + " " + ks.outlineColor);
+    f.remove();
+
+    f = await open("predict.html?product=85099B", 1440, function (x) { return x.querySelector(T("band")) && x.querySelector(T("gauge-fill")); });
+    w = f.contentWindow; d = f.contentDocument;
+    d.documentElement.dataset.theme = "light";
+    var fill = d.querySelector(T("gauge-fill")), fs = w.getComputedStyle(fill), risk = /HIGH|MEDIUM|LOW/.exec(fill.getAttribute("class"));
+    check("S13 the gauge fill has a 2 px edge in the text colour of its risk", !!risk && fs.strokeWidth === "2px" && String(colour(fs.stroke)) === String(token(w, TEXT[risk && risk[0]])), fs.stroke + " " + fs.strokeWidth);
+    var band = d.querySelector(T("band"));
+    check("S14 the forecast range has a dark edge", stands(w, colour(w.getComputedStyle(band).stroke)), w.getComputedStyle(band).stroke);
+
+    var chart = d.querySelector(T("chart"));
+    chart.focus();
+    chart.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    var said = d.querySelector(T("scan-live")), readout = chart.querySelector(T("readout"));
+    check("S16 an arrow key puts the readout in a live region outside the picture", !!said && said.getAttribute("aria-live") === "polite" && !said.closest("[role=img]") && said.textContent === readout.textContent && said.textContent.length > 3, said && said.textContent);
+
+    var belt = d.querySelector(T("page-content") + "," + "#page-content").appendChild(w.Shelf.pict.conveyor([{ title: "One", value: "a" }, { title: "Two", value: "b" }]));
+    var parcel = belt.querySelector(T("parcel")), stop = belt.querySelector(T("stop"));
+    check("S12 the conveyor has Stop beside Replay", !!stop && stop.textContent === "Stop" && !!belt.querySelector(T("replay")));
+    var moving = w.getComputedStyle(parcel).animationName;
+    if (stop) stop.click();
+    var stopped = w.getComputedStyle(parcel).animationName;
+    belt.querySelector(T("replay")).click();
+    check("S12 Stop halts the parcel and Replay starts it again", !!stop && moving === "ride" && stopped === "none" && w.getComputedStyle(parcel).animationName === "ride", [moving, stopped].join(" "));
+    f.remove();
+
+    f = await open("intelligence.html", 1440, function (x) { return x.querySelector(T("cell")) && x.querySelector(T("bar-hot")); });
+    w = f.contentWindow; d = f.contentDocument;
+    d.documentElement.dataset.theme = "light";
+    calm = d.head.appendChild(d.createElement("style"));
+    calm.textContent = "*{transition:none!important}";
+    var hot = d.querySelector(T("bar-hot")).firstElementChild.firstElementChild;
+    check("S15 a hot bar is striped, not only yellow", /gradient/.test(w.getComputedStyle(hot).backgroundImage));
+    var cell = d.querySelector(T("cell"));
+    cell.click(); cell.blur();
+    var cs = w.getComputedStyle(cell);
+    check("S14 the selected matrix cell has a dark edge", cell.getAttribute("aria-pressed") === "true" && stands(w, colour(cs.borderTopColor)), cs.borderTopColor);
+    f.remove();
+
+    f = await open("analysis.html", 1440, function (x) { return x.querySelector(T("section-btn")); });
+    w = f.contentWindow; d = f.contentDocument;
+    d.documentElement.dataset.theme = "light";
+    var dot = make(d, "ol.an-index>li>button");
+    dot.parentElement.parentElement.className = "an-index";
+    dot.dataset.status = "loading";
+    var st = dot.appendChild(d.createElement("span")); st.className = "st";
+    var waitDot = seconds(w, st);
+    check("S4 the loading dot in the index stops within 5 s", waitDot > 0 && waitDot <= 5, waitDot);
+
+    var pane = await section(f, 1);
+    var bars = all(pane, T("hbar")), chips = all(pane, T("chip"));
+    var groups = chips.map(function (c) { return c.textContent.replace(/\d+$/, "").trim(); });
+    var unsaid = bars.filter(function (b) { return !groups.some(function (g) { return g && b.firstElementChild.textContent.indexOf(g) >= 0; }); });
+    check("S15 each importance bar names its feature group", bars.length > 0 && chips.length > 0 && !unsaid.length, unsaid.length + " of " + bars.length);
+    var plain = chips.filter(function (c) { var sw = c.firstElementChild; return !(sw && colour(w.getComputedStyle(sw).backgroundColor)[3] > 0 && sw.getBoundingClientRect().width >= 8 && !sw.textContent); });
+    check("S15 each importance chip has its group's swatch", chips.length > 0 && !plain.length, plain.length + " of " + chips.length);
+    pane = await section(f, 3);
+    var base = all(pane, T("dot")).filter(function (x) { return /\bmark\b/.test(x.getAttribute("class")); })[0];
+    var served = all(pane, T("dot")).filter(function (x) { return /\bbest\b/.test(x.getAttribute("class")); })[0];
+    check("S15 best baseline and served model differ in shape", !!base && !!served && base.tagName === "rect" && served.tagName === "circle", base && base.tagName);
+    var keys = all(pane, T("legend") + " i").slice(0, 2).map(function (i) { return w.getComputedStyle(i).borderRadius; });
+    check("S15 the legend marks differ in shape too", keys.length === 2 && keys[0] !== keys[1], keys.join(" / "));
+    await section(f, 7);
+    var auto = d.querySelector(T("auto-refresh"));
+    auto.click();
+    check("S3 the auto-refresh lamp keeps pulsing while its button is on", seconds(w, d.querySelector(T("auto-led")).firstElementChild) === Infinity);
+    auto.click();
+    f.contentWindow.location.hash = "evaluation";
+    await sleep(100);
+    d.querySelector(T("interval")) || await section(f, 5);
+    var range = d.querySelector(T("interval"));
+    if (range) { var rs = w.getComputedStyle(range.firstElementChild); check("S14 the interval range has a dark edge", rs.outlineStyle !== "none" && stands(w, colour(rs.outlineColor)), rs.outlineStyle + " " + rs.outlineColor); }
+    else check("S14 the interval range has a dark edge", false, "no interval shown");
+    f.remove();
+  }
+
+  (async function () {
+    try { sessionStorage.removeItem("shelfwatch-last-prediction"); localStorage.removeItem("shelfwatch-size"); localStorage.removeItem("shelfwatch-orders-view"); } catch (e) { /* storage blocked */ }
+    await headerOrder();
+    await shared();
+    await walk(1440);
+    await walk(390);
+    await walk(1100);
+    Object.keys(lows).sort().forEach(function (k) { check("lowest small-text contrast [" + k + "] " + lows[k].ratio.toFixed(2) + " " + lows[k].text, lows[k].ratio >= 4.495, lows[k].ratio.toFixed(2)); });
+
+    var v = document.querySelector(T("verdict"));
+    v.textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
+    v.className = bad ? "fail" : "pass";
+  })().catch(function (e) {
+    check("the test ran to the end", false, e.message);
+    document.querySelector(T("verdict")).textContent = "Stopped: " + e.message;
+  });
+})();
+</script>
+</body>
+</html>

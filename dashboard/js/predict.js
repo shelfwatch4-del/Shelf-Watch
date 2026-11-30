@@ -472,7 +472,7 @@
         el("p", { class: "headline", "data-test": "sim-headline", text: "What-if: " + fmt(w.n_high) + " of " + fmt(total) + " products at high risk, against " + fmt(b.n_high) + " now." }),
         el("div", { class: "draw" }, [stackRow("Now", b, total), stackRow("What-if", w, total)]),
         changeList(b, w),
-        changed ? el("h4", { class: "pr-sub", "data-test": "changed-count", text: changed.length + (changed.length === 1 ? " product changed class" : " products changed class") }) : null,
+        changed ? el("h4", { class: "pr-sub", "aria-level": 3, "data-test": "changed-count", text: changed.length + (changed.length === 1 ? " product changed class" : " products changed class") }) : null,
         changed ? chips(changed) : el("p", { class: "note pr-none", "data-test": "no-list", text: "The list of products is not available when lead time plus delay is more than 4 weeks. The counts above still are." })
       );
     }

@@ -275,13 +275,14 @@
 
   // kind: "" amber, "live" green, "down" red. The word is always there, so colour is never the only signal.
   function led(kind, text, hook, title) {
-    return el("span", { class: kind ? "led " + kind : "led", title: title, "data-test": hook }, [el("i"), el("span", { text: text })]);
+    return el("span", { class: kind ? "led " + kind : "led", title: title, "data-test": hook }, [el("i"), el("span", {}, text)]);
   }
 
   function dataLed() {
     var title = "Data source: " + (IS_MOCK ? "sample files (mock mode)"
       : "live API" + (cfg.apiBase ? " at " + cfg.apiBase : ", same address as this page"));
-    var node = led(IS_MOCK ? "" : "live", IS_MOCK ? "Mock data" : "Live", "led", title);
+    // Phones hide " data", so a word still names the state.
+    var node = led(IS_MOCK ? "" : "live", IS_MOCK ? ["Mock", el("span", { class: "more", text: " data" })] : "Live", "led", title);
     node.setAttribute("role", "img"); // phones show only the lamp, so the name must not depend on the text
     node.setAttribute("aria-label", title);
     return node;
@@ -303,11 +304,23 @@
     return header;
   }
 
+  // Where CSS puts the nav on its own row (order: 3), the tools move before it, so Tab follows what is seen.
+  function orderTools(header) {
+    var wrap = header.firstChild, nav = wrap.querySelector(".nav"), tools = wrap.querySelector(".hdr-tools");
+    var below = window.getComputedStyle(nav).order === "3";
+    if (below === (tools.nextElementSibling === nav)) return;
+    var had = document.activeElement;
+    if (below) wrap.insertBefore(tools, nav); else wrap.appendChild(tools);
+    if (tools.contains(had)) had.focus();
+  }
+
   // Publishes the header height for sticky content below it; the shrinking itself is in js/motion.js.
   function watchHeader(header) {
     if (motion()) motion().headerScroll(header);
+    window.addEventListener("resize", function () { orderTools(header); });
     if (window.ResizeObserver) {
       new ResizeObserver(function () {
+        orderTools(header);
         document.documentElement.style.setProperty("--hdr-off", header.offsetHeight + "px");
       }).observe(header);
     }

@@ -55,9 +55,9 @@ main:focus{outline:none} /* only focused by the skip link */
 .nav a[aria-current="page"]:hover{color:var(--on-y)}
 .hdr-tools{margin-left:auto;display:flex;align-items:center;gap:10px}
 .led{display:inline-flex;align-items:center;gap:7px;padding:5px 9px;border:1px solid var(--ln);background:var(--pn);font:700 11px/1 var(--f-mono);letter-spacing:.1em;text-transform:uppercase}
-.led i{width:9px;height:9px;border-radius:50%;background:var(--me);box-shadow:0 0 0 3px color-mix(in srgb,var(--me) 25%,transparent)}
-.led.live i{background:var(--lo);box-shadow:0 0 0 3px color-mix(in srgb,var(--lo) 25%,transparent);animation:pulse 2s infinite}
-.led.down i{background:var(--hi);box-shadow:0 0 0 3px color-mix(in srgb,var(--hi) 25%,transparent)}
+.led i{width:9px;height:9px;background:var(--me);box-shadow:0 0 0 3px color-mix(in srgb,var(--me) 25%,transparent)}
+.led.live i{border-radius:50%;background:var(--lo);box-shadow:0 0 0 3px color-mix(in srgb,var(--lo) 25%,transparent);animation:pulse 2s 2}
+.led.down i{transform:rotate(45deg);background:var(--hi);box-shadow:0 0 0 3px color-mix(in srgb,var(--hi) 25%,transparent)}
 .led span,.hdr-tools .btn span{white-space:nowrap}
 @keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--lo) 0%,transparent)}}
 
@@ -103,6 +103,7 @@ main:focus{outline:none} /* only focused by the skip link */
 .foot .stampline{font:600 11.5px/1.7 var(--f-mono);color:var(--mu)}
 .foot-tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
 .foot-tools [aria-pressed="true"]{background:var(--y);color:var(--on-y)}
+.foot-tools [aria-pressed="true"]::after{content:"(on)"}
 
 /* Responsive, reduced motion, print */
 @media (max-width:1240px){
@@ -122,7 +123,7 @@ main:focus{outline:none} /* only focused by the skip link */
 }
 @media (max-width:760px){
   .nav a{padding:7px 11px;font-size:14px}
-  .hdr-tools .led span{display:none}
+  .hdr-tools .led .more{display:none}
   .route a span{display:none}
   .route li[aria-current="step"] a span{display:block;position:absolute;top:34px;left:50%;width:150px;margin-left:-75px;text-align:center}
   .route li:first-child[aria-current="step"] a span{left:0;margin-left:0;text-align:left}
@@ -131,10 +132,13 @@ main:focus{outline:none} /* only focused by the skip link */
   .tape{flex-wrap:wrap}
   .foot .wrap{grid-template-columns:1fr}
 }
-@media (max-width:380px){
-  .brand{font-size:26px}
+@media (max-width:420px){
+  .brand{font-size:26px;gap:7px}
   .hdr .wrap{gap:8px 6px}
   .hdr-tools{gap:6px}
+  .hdr-tools .led{gap:5px;padding:5px;letter-spacing:.04em}
+  .hdr-tools .btn{gap:5px;padding:5px 7px}
+  .hdr-tools .ic{width:15px;height:15px}
 }
 /* Presenter mode (the footer button): type and spacing 15% larger. Only a browser with zoom gets it; print never does.
    Media queries do not see the zoom, so what must wrap earlier is repeated here at the width times 1.15. */
@@ -156,7 +160,7 @@ main:focus{outline:none} /* only focused by the skip link */
   }
 }
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.001ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
 }
 @media print{
   .hdr,.skip,.an-index,.tape details,.foot,.toasts,.drawer,.dialog,.scrim,.btn{display:none!important}
