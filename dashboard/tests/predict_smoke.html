@@ -115,6 +115,180 @@
     f.remove();
   }
 
+  // A product-mode page with the panel opened. The stub can bend the three panel answers through window.__mode.
+  async function howPage(width) {
+    var f = await stubbedPage(function () {
+      var explain = ShelfApi.getExplain, past = ShelfApi.getPredictionHistory, lines = ShelfApi.getTransactions, custom = ShelfApi.predictCustom;
+      window.__mode = {}; window.__asked = { explain: [], past: [], lines: [] };
+      function bend(kind, real) {
+        return async function (a, b) {
+          window.__asked[kind].push([a, b]);
+          var m = window.__mode[kind];
+          if (m && m.refuse) return { ok: false, data: null, error: m.refuse.error, detail: m.refuse.detail, status: m.refuse.status };
+          var r = await real(a, b);
+          if (m && m.change) m.change(r.data);
+          return r;
+        };
+      }
+      ShelfApi.getExplain = bend("explain", explain); ShelfApi.getPredictionHistory = bend("past", past); ShelfApi.getTransactions = bend("lines", lines);
+      ShelfApi.predictCustom = function (b) { return window.__mode.custom ? Promise.resolve(window.__mode.custom) : custom(b); };
+    }, width);
+    var p = { f: f, w: f.contentWindow, d: f.contentDocument };
+    p.$ = function (s, r) { return (r || p.d).querySelector(s); };
+    p.$$ = function (s, r) { return Array.prototype.slice.call((r || p.d).querySelectorAll(s)); };
+    p.w.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.message)) pageErrors.push(e.message); });
+    await until(function () { return p.$(T("predict")) && p.$("#p-product").options.length > 1; }, "panel page");
+    // Predicts again, then opens the panel (or finds it still open) and waits for both of its parts.
+    p.predict = async function () {
+      var old = p.$(T("how"));
+      p.$("#p-product").value = "85123A"; p.$(T("predict")).click();
+      await until(function () { var h = p.$(T("how")); return h && h !== old; }, "result with a panel");
+    };
+    p.load = async function () {
+      await p.predict();
+      if (!p.$(T("how")).open) p.$(T("how") + " > summary").click();
+      await until(function () { return ["how-explain", "how-past"].every(function (t) { var n = p.$(T(t)); return n.firstChild && !p.$(T("state") + '[data-kind="loading"]', n); }); }, "panel answers");
+    };
+    p.state = function (box, kind) { return p.$(T("state") + '[data-kind="' + kind + '"]', box); };
+    return p;
+  }
+
+  async function panel() {
+    var p = await howPage(), w = p.w, U = w.Shelf.ui;
+    await p.predict();
+    await wait(200);
+    check("panel: closed at first, and nothing is asked until it is opened", !p.$(T("how")).open && !w.__asked.explain.length && !w.__asked.past.length && /How this forecast was made/.test(p.$(T("how")).closest(T("card")).textContent), JSON.stringify(w.__asked));
+    await w.ShelfApi.predict({ product_id: "22423", lead_time_weeks: 1, service_level: 0.95 }); // another product in the log
+    p.$(T("how") + " > summary").click();
+    await until(function () { return p.$(T("how-belt")) && p.$(T("table"), p.$(T("how-past"))) !== undefined && p.$(T("row"), p.$(T("how-past"))); }, "panel content");
+    await wait(400);
+    var pred = (await w.ShelfApi.predict({ product_id: "85123A", lead_time_weeks: 1, service_level: 0.95 })).data;
+    var told = (await w.ShelfApi.getExplain("85123A", pred.week_start)).data;
+    check("panel: it asks for the explanation of the predicted product and week, once", w.__asked.explain[0][0] === "85123A" && w.__asked.explain[0][1] === pred.week_start && w.__asked.explain.length === 2 && w.__asked.past[0][0] === 200, JSON.stringify(w.__asked.explain));
+    var covers = p.$(T("how-covers")).textContent;
+    check("panel: it says what is explained (the 0.8 and 0.2 blend), what is not, and the API's caption", /0\.8 × the ridge model \+ 0\.2 × the 4-week moving average/.test(covers) && /does not explain the p10 to p90 range/.test(covers) && p.$(T("how-caption")).textContent === told.caption && !p.$(T("how-differs")), covers.slice(0, 200));
+    var hist = p.$(T("how-history"));
+    check("panel: one column per history week, 12 in all", told.history_used.length === 12 && p.$$(T("col"), hist).length + p.$$(T("col-none"), hist).length === 12, p.$$(T("col"), hist).length);
+    var prior = p.$(T("how-prior"));
+    check("panel: no prior-year weeks is said in words, with Retry", /No prior-year weeks are stored/.test(prior.textContent) && !!p.$(T("state-action"), prior), prior.textContent);
+    var bars = p.$$(T("wf-bar"), p.$(T("how-parts")));
+    check("panel: waterfall of base, 5 features, the others and the forecast", bars.length === 8 && /11 other features/.test(p.$(T("how-parts")).textContent) && !p.$(T("how-note")), bars.length);
+    var values = p.$$(T("stat-value"), p.$(T("how-range"))).map(function (n) { return n.textContent; });
+    check("panel: the range is the API's p10, forecast and p90", same(values, [U.num(told.interval.p10, 0), U.num(told.prediction, 0), U.num(told.interval.p90, 0)].map(function (v) { return v + " units"; })), values.join(" | "));
+    var belt = p.$(T("how-belt") + " " + T("chart")).getAttribute("aria-label");
+    check("panel: the conveyor carries this prediction's values", belt.indexOf("85123A") > 0 && belt.indexOf(w.Shelf.formatNumber(pred.forecast_weekly) + " units") > 0 && /16 features,/.test(belt) && /(High|Medium|Low) risk, /.test(belt), belt);
+    check("panel: Open in Analysis names the product", p.$(T("open-analysis")).getAttribute("href") === "analysis.html?product=85123A#explain");
+    var rows = p.$$(T("row"), p.$(T("how-past"))), mine = (await w.ShelfApi.getPredictionHistory(200)).data.filter(function (x) { return x.product_id === "85123A"; });
+    check("panel: the history lists this product's predictions only", rows.length >= 1 && rows.length <= mine.length && !/22423/.test(p.$(T("how-past")).textContent) && /latest 200/.test(p.$(T("how-past")).textContent), rows.length + " of " + mine.length);
+    check("panel: the history ledger writes the week as a date", p.$(T("cell") + '[data-key="week"]', p.$(T("how-past"))).textContent === "5 Dec 2011");
+    check("panel: no sideways scroll at 1100", p.d.documentElement.scrollWidth <= p.d.documentElement.clientWidth);
+    await p.load();
+    check("panel: it stays open when the result is redrawn", p.$(T("how")).open && !!p.$(T("how-belt")));
+
+    w.__mode.explain = { change: function (d) { d.base_value += 10; d.prior_year = [{ week_start: "2010-12-06", units: 1234, orders: 56 }]; } };
+    await p.load();
+    var note = p.$(T("how-note")), parts = p.$(T("how-parts"));
+    check("panel: contributions that do not add up show the API's note and the values, no chart and no total", !!note && note.textContent.indexOf(told.caption) >= 0 && !p.$(T("chart"), parts) && p.$$(T("row"), parts).length === 16 && parts.textContent.indexOf(U.num(told.model_output + 10, 2)) < 0, note && note.textContent.slice(0, 120));
+    check("panel: stored prior-year weeks are listed", /1,234/.test(p.$(T("how-prior")).textContent) && !p.state(p.$(T("how-prior")), "empty"));
+    w.__mode.explain = { change: function (d) { d.prediction += 100; } };
+    await p.load();
+    check("panel: an explained value that differs from the forecast shows both", !!p.$(T("how-differs")) && p.$(T("how-differs")).textContent.indexOf(U.num(told.prediction + 100, 1)) >= 0);
+
+    var why = "Not enough history before 2011-12-05: need 8 open weeks, have 3.";
+    w.__mode.explain = { refuse: { status: 422, error: "Those values are out of range", detail: why } };
+    await p.load();
+    var box = p.$(T("how-explain")), err = p.state(box, "error");
+    check("panel 422: plain words, the server's reason and Retry", !!err && /cannot be explained for this product and week/.test(err.textContent) && err.textContent.indexOf(why) >= 0 && !!p.$(T("retry"), box) && !/out of range/.test(err.textContent), err && err.textContent);
+    w.__mode.explain = null; p.$(T("retry"), box).click();
+    await until(function () { return p.$(T("how-belt")); }, "explain after retry");
+    check("panel 422: Retry loads the explanation, and the focus stays in the panel", !p.state(box, "error") && p.d.activeElement === box, p.d.activeElement.tagName);
+
+    var down = "Quantile model file missing: <i>models/q10.joblib</i>.";
+    w.__mode.explain = { refuse: { status: 503, error: down, detail: down } }; w.__mode.past = { refuse: { status: 503, error: down, detail: down } };
+    await p.load();
+    check("panel 503: both parts show the server's text literally, each with Retry", ["how-explain", "how-past"].every(function (t) { var n = p.$(T(t)); return n.textContent.indexOf(down) >= 0 && !p.$("i:not([aria-hidden])", n) && !!p.$(T("retry"), n); }) && /missing something/.test(p.$(T("how-past")).textContent));
+
+    w.__mode.explain = { change: function (d) { d.history_used.forEach(function (h) { h.units = null; }); d.features = []; d.interval = { p10: null, p90: null }; d.prior_year = []; } };
+    w.__mode.past = { change: function (list) { list.length = 0; } };
+    await p.load();
+    var empties = [["how-history", /No sales history/], ["how-parts", /No contributions/], ["how-range", /No range is stored/], ["how-prior", /No prior-year/], ["how-past", /No logged predictions/]];
+    check("panel, empty data: each part says so in words with Retry, and offers no week to look into", empties.every(function (e) { var n = p.$(T(e[0])); return e[1].test(n.textContent) && !!p.$(T("state-action"), n); }) && !p.$(T("show-lines")), empties.map(function (e) { return p.$(T(e[0])).textContent.slice(0, 40); }).join(" | "));
+    var asked = w.__asked.past.length; w.__mode.past = null; p.$(T("state-action"), p.$(T("how-past"))).click();
+    await until(function () { return p.$(T("row"), p.$(T("how-past"))); }, "history after retry");
+    check("panel, empty data: Retry asks again", w.__asked.past.length === asked + 1);
+
+    p.$$(T("segmented") + " button")[1].click(); await wait(100);
+    check("panel: not shown for your own sales", !p.$(T("how")));
+    var units = [120, 80, 100, 140, 60, 90, 110, 130];
+    p.$$(T("c-week")).forEach(function (n, k) { n.value = String(units[k]); });
+    w.__mode.custom = { ok: false, data: null, error: down, detail: down, status: 503 };
+    p.$(T("predict-custom")).click(); await wait(150);
+    var retry = p.$(T("retry"), p.$("#result"));
+    check("custom 503: the server's text with Retry", !!retry && p.$("#result").textContent.indexOf(down) >= 0);
+    w.__mode.custom = null; if (retry) retry.click(); await wait(500);
+    check("custom 503: Retry gets the forecast", !!p.$('#result [data-kind="custom"]'));
+    p.f.remove();
+
+    var n = await howPage(390);
+    await n.load(); await wait(400);
+    check("panel: no sideways scroll at 390 with it open", n.d.documentElement.scrollWidth <= n.d.documentElement.clientWidth, n.d.documentElement.scrollWidth + " > " + n.d.documentElement.clientWidth);
+    n.f.remove();
+  }
+
+  async function drawer() {
+    var p = await howPage(), w = p.w;
+    function key(name, shift) { var e = new w.KeyboardEvent("keydown", { key: name, shiftKey: !!shift, bubbles: true, cancelable: true }); p.d.activeElement.dispatchEvent(e); return e; }
+    await p.load();
+    var show = p.$(T("show-lines")), week = p.$(T("how-week"));
+    check("drawer: the latest week with sales is preselected out of 12", week.options.length === 12 && week.selectedOptions[0].textContent.indexOf("units") > 0, week.value);
+    var open = async function () {
+      show.focus(); show.click();
+      await until(function () { var l = p.$(T("lines")); return l && !p.state(l, "loading"); }, "drawer lines");
+      return p.$(T("drawer"));
+    };
+    var d = await open();
+    check("drawer: it asks for the chosen week, and lines of mock mode say they are samples", w.__asked.lines[0][0] === "85123A" && w.__asked.lines[0][1] === week.value && /Sample lines/.test(p.$(T("lines-sample"), d).textContent) && p.$(T("lines-sample"), d).getClientRects().length > 0 && p.$$(T("row"), d).length > 0, d.textContent.slice(0, 160));
+    p.$(T("drawer-close")).click(); await wait(500);
+
+    w.__mode.lines = { change: function (data) {
+      data.lines = []; for (var i = 0; i < 250; i++) data.lines.push({ invoice_no: "INV" + i, invoice_date: "2011-11-28T09:00:00", quantity: 1, unit_price: 2.5, country: "<b>UK</b>", is_cancelled: false,
+        customer_id: "SECRET-17850", customer_name: "SECRET-NAME", has_customer: "SECRET-FLAG" });
+      data.total_lines = 250; data.customer_id = "SECRET-TOP"; data.truncated = true;
+    } };
+    d = await open();
+    check("drawer: at most 200 rows, and it says how many there are", p.$$(T("row"), d).length === 200 && /Only the first 200 of 250 lines/.test(p.$(T("lines-cut"), d).textContent) && /Showing 200 of 250 lines/.test(p.$(T("count"), d).textContent), p.$$(T("row"), d).length);
+    var when = p.$(T("cell") + '[data-key="invoice_date"]', d).textContent, off = p.$(T("cell") + '[data-key="is_cancelled"]', d).textContent;
+    check("drawer: dates and Cancelled are in words, and nothing scrolls the drawer sideways", when === "28 Nov 2011 09:00" && off === "no" && p.$(".drawer-b", d).scrollWidth <= p.$(".drawer-b", d).clientWidth, when + " " + off + " " + p.$(".drawer-b", d).scrollWidth + "/" + p.$(".drawer-b", d).clientWidth);
+    check("drawer: no customer field is rendered, in text or in any attribute", !/SECRET|customer/i.test(p.d.body.innerHTML), (p.d.body.innerHTML.match(/.{0,40}(SECRET|customer).{0,40}/i) || [""])[0]);
+    check("drawer: six columns, text only", p.$$(T("th"), d).map(function (th) { return th.dataset.key; }).join() === "invoice_no,invoice_date,quantity,unit_price,country,is_cancelled" && !p.$("table b b, img", d) && /<b>UK<\/b>/.test(d.textContent), p.$$(T("th"), d).map(function (th) { return th.dataset.key; }).join());
+    var behind = function () { return !!show.closest("[inert]"); };
+    check("drawer: it has the focus and the page behind is inert", d.contains(p.d.activeElement) && behind(), p.d.activeElement.tagName);
+    var stops = p.$$('button:not([disabled]),a[href],input,select,textarea,summary,[tabindex="0"]', d).filter(function (n) { return n.getClientRects().length; });
+    stops[stops.length - 1].focus(); var t1 = key("Tab"), a1 = p.d.activeElement;
+    var t2 = key("Tab", true), a2 = p.d.activeElement;
+    check("drawer: Tab goes from the last stop to the first and Shift+Tab back, inside the drawer", stops.length > 1 && t1.defaultPrevented && a1 === stops[0] && t2.defaultPrevented && a2 === stops[stops.length - 1], stops.length + " stops, " + a1.tagName + " " + a2.tagName);
+    key("Escape"); await wait(50);
+    check("drawer: Esc closes it and the focus is back on its button", !behind() && p.d.activeElement === show, p.d.activeElement.tagName);
+    await wait(500);
+
+    w.__mode.lines = { change: function (data) { data.lines = []; data.total_lines = 0; } };
+    d = await open();
+    check("drawer, empty week: plain words, the top 100 note, Retry", /No invoice lines for this week/.test(d.textContent) && /top 100 products/.test(d.textContent) && !!p.$(T("state-action"), d));
+    p.$(T("drawer-close")).click(); await wait(500);
+    var gone = "Server words about the lines.";
+    w.__mode.lines = { refuse: { status: 422, error: "Those values are out of range", detail: gone } };
+    d = await open();
+    check("drawer 422: plain words, the server's reason, Retry", /cannot list the lines/.test(d.textContent) && d.textContent.indexOf(gone) >= 0 && !!p.$(T("retry"), d));
+    w.__mode.lines = null; p.$(T("retry"), d).click();
+    await until(function () { return p.$(T("row"), d); }, "lines after retry");
+    check("drawer: Retry loads the lines and the focus stays inside", d.contains(p.d.activeElement), p.d.activeElement.tagName);
+    p.$(T("drawer-close")).click(); await wait(500);
+    w.SHELFWATCH.apiBase = ""; // outside mock mode the lines are real: no sample note
+    d = await open();
+    check("drawer: outside mock mode there is no sample note", !p.$(T("lines-sample"), d));
+    p.f.remove();
+  }
+
   async function run() {
     try {
       var wide = document.querySelector(T("frame")), narrow = document.querySelector(T("frame-narrow"));
@@ -325,7 +499,7 @@
       await until(function () { return pd.querySelector('[data-kind="product"]'); }, "preset result");
       await until(function () { return pd.querySelector('[data-test="srow"]'); }, "preset what-if");
       var locs = [].map.call(pd.querySelectorAll(".card .card-tape .loc"), function (e) { return e.textContent; });
-      check("card codes: P<section>-<card>, each used once", locs.length === 7 && locs.every(function (c, i) { return /^P\d-\d\d$/.test(c) && locs.indexOf(c) === i; }), locs.join());
+      check("card codes: P<section>-<card>, each used once", locs.length === 8 && locs.every(function (c, i) { return /^P\d-\d\d$/.test(c) && locs.indexOf(c) === i; }), locs.join());
       check("?product=85123A preselects the product and runs it", pd.querySelector("#p-product").value === "85123A" && !!pd.querySelector('[data-kind="product"]') && /85123A/.test(pd.querySelector('[data-kind="product"] h3').textContent));
       var ud = unknown.contentDocument;
       await until(function () { return ud.querySelector(T("state")); }, "unknown product message");
@@ -412,6 +586,8 @@
       check("predict.js: no risk class, chance or action is worked out", !/risk_level\s*(=|[<>])[^=]|stockout_probability\s*[<>]|\.action\s*=[^=]/.test(src.replace(/\/\*[\s\S]*?\*\//g, "")));
       check("body has the kit class and the icons used exist", d.body.classList.contains("kit") && Array.prototype.every.call(d.querySelectorAll("use"), function (u) { return d.querySelector(u.getAttribute("href")); }));
       await states();
+      await panel();
+      await drawer();
       check("no script errors", !pageErrors.length, pageErrors.join("; "));
     } catch (e) {
       check("no exceptions", false, e && e.stack || e);

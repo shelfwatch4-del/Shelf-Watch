@@ -350,6 +350,10 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     check("drawer: it is a named modal dialog", d.getAttribute("role") === "dialog" && d.getAttribute("aria-modal") === "true" && document.getElementById(d.getAttribute("aria-labelledby")).textContent.length > 0);
     check("drawer: the page behind is inert, the row is marked", document.querySelector("main").inert && row.getAttribute("aria-selected") === "true");
     check("drawer: / does nothing while it is open", !key(document.body, "/").defaultPrevented);
+    var inside = [].slice.call(d.querySelectorAll("button"));
+    inside[inside.length - 1].focus(); var tab = key(document.activeElement, "Tab"), first = document.activeElement;
+    key(first, "Tab", { shiftKey: true });
+    check("drawer: Tab and Shift+Tab stay inside it", inside.length > 1 && tab.defaultPrevented && first === inside[0] && document.activeElement === inside[inside.length - 1], first.tagName);
     key(d, "Escape");
     check("drawer: Esc closes it and the focus is back on the row", !document.querySelector("main").inert && document.activeElement === row && row.isConnected && row.getAttribute("aria-selected") === "false", document.activeElement.tagName);
     check("drawer: it leaves the page", await until(function () { return !document.querySelector(T("drawer")) && !document.querySelector(T("scrim")); }));

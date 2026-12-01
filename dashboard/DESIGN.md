@@ -203,11 +203,11 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 - **Pick ticket** (`Shelf.ui.ticket`): one plan as a ticket with a perforated top edge: a title (heading level 3), a plan status stamp, the lines as a ledger, and a button row under a dashed rule.
 - **Plan status stamp** (`Shelf.ui.planStatus`): Draft (dashed, clock), Approved (ink, check), Cancelled (struck through, muted), in the order status look.
 - **Timeline** (`Shelf.ui.timeline`): a ruled list in the order given, each entry with a date, a status stamp and one line of facts (the line count). Nothing moves.
-- **Mini cartons** (`Shelf.pict.miniCartons`): up to five small cartons and "+N" beside a quantity (Home pick list, plan ticket). Decoration only (`aria-hidden`); the number is the answer.
+- **Mini cartons** (`Shelf.pict.miniCartons`): up to five small cartons and "+N" beside a quantity (Home pick list, plan ticket). On Home each row picks its own scale (100 units per carton from 300 units, else 10). The plan ticket uses one scale for all its lines, chosen from the largest line, and prints it under the lines ("1 carton = N units"), so a smaller quantity never shows more cartons than a larger one (fix after F13a). Decoration only (`aria-hidden`); the number is the answer.
 
 ### 6.7 Drawer, dialog, toast, states [05, 08]
 - **Dialog** (`Shelf.ui.dialog`): 480 px at most, in the middle, 2 px ink edge and a hard shadow, above the drawer. The page and any drawer are inert behind it, Tab stays inside, Esc (only the dialog), the scrim and Close shut it, and focus goes back. Used for the keyboard shortcuts.
-- **Drawer**: right side, 460 px, 2 px ink left edge plus a hard shadow, scrim behind. It has focus on open, closes with Esc and the scrim, and returns focus to the row. Used for product profiles and order details.
+- **Drawer**: right side, 460 px, 2 px ink left edge plus a hard shadow, scrim behind. It has focus on open, keeps Tab inside, closes with Esc and the scrim, and returns focus to what opened it. Used for product profiles and order details.
 - **Toast** ("docket"): bottom right, ink background, a status-coloured left edge, a yellow hard shadow, `role="status"`, gone after 3.2 s. Used after every write. Where the page already announces the same words in its own status line, the toast is quiet (`aria-hidden`), so it is read once.
 - **States** (`Shelf.ui.state`, used by every page): loading (three "shelf board" skeleton bars that breathe), empty (empty carton icon, "Nothing on this shelf", one action), error (unplugged icon, the plain-language message from `api.js`, Retry). Every async card uses them. The skeleton breathes three times (under 5 s). Retry moves the focus to the box that held the state, so it is not lost. Card, drawer and dialog titles are headings of level 2 (3 on Analysis, under the section's h2). A part that loads on its own has its own states: Home's stat strip, pick list and shelf on first load, the history chart on Predict, the week list and replay list on Analysis. Once Home has figures, a failed refresh keeps them and shows one error with Retry above them; a log refresh likewise keeps its rows.
 
@@ -333,10 +333,10 @@ The pick list replaces the plain action list. Group headers are stamps with coun
 [ forecast chart (line + band + pin + scanner), 8 ] [ BIN GAUGE + CHANCE GRID, 4 ]
 [ LEAD-TIME ROAD, 12 ]
 [ what-if simulator: sliders 4 | Now vs What-if stacked bars + "LOW → HIGH" transition chips 8 ]
-[ "How this forecast was made" (F13): waterfall mini + CONVEYOR + history ledger ]
+[ "How this forecast was made" (F13b), product mode, closed at first: 12 history weeks | prior year | waterfall mini | p10–p90 | CONVEYOR | history ledger; transactions in the drawer ]
 ```
 
-Built (Task R11): everything above except the "How this forecast was made" card (F13), which is not built. The forecast form starts at a lead time of 1 week (`POST /api/predict`); the what-if sliders start at 2 weeks, the default of `POST /api/simulate` (CR-008). The caption states those defaults and, on a second line, "Home and the forecast form start at 1 week."
+Built: Task R11 and, for the "How this forecast was made" card, Task F13b (card P2-04, SRS FR-U-24 and FR-U-25). The card asks `/api/explain` and `/api/predictions/history` only when opened. If the base value plus the contributions does not reach the explained forecast, no chart and no total are shown: the API's `caption` and the values as sent. The drawer reads six invoice fields, at most 200 rows, and in mock mode says the lines are samples. The forecast form starts at a lead time of 1 week (`POST /api/predict`); the what-if sliders start at 2 weeks, the default of `POST /api/simulate` (CR-008). The caption states those defaults and, on a second line, "Home and the forecast form start at 1 week."
 
 ### Product intelligence (`intelligence.html`): step 6, set policy
 ```

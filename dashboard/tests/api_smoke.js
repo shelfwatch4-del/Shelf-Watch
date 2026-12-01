@@ -179,6 +179,28 @@
       return fails(await A.getExplain(pid, "2011-10-18"), 422) || fails(await A.getExplain(pid, "2012-01-02"), 422) || fails(await A.getExplain("NOPE"), 404, "Product not found");
     });
 
+    await check("getTransactions: the six invoice fields, adding up to the week, no customer field", async function () {
+      var week = (await A.getForecast(pid)).data.history.slice(-1)[0];
+      return need(await A.getTransactions(pid, week.week_start), function (d) {
+        var want = "country,invoice_date,invoice_no,is_cancelled,quantity,unit_price";
+        var sum = d.lines.reduce(function (a, l) { return a + l.quantity; }, 0);
+        return d.lines.length > 0 && d.lines.every(function (l) { return Object.keys(l).sort().join() === want && /^MOCK-/.test(l.invoice_no); }) &&
+          d.limit === 200 && (d.truncated ? d.lines.length === 200 : Math.abs(sum - week.units) < 0.5) && /sample/i.test(d.source);
+      }, "bad transaction lines");
+    });
+    await check("getTransactions: an empty week, an unknown product, no week", async function () {
+      var none = await A.getTransactions(pid, "2005-01-03");
+      if (!none.ok || none.data.lines.length || none.data.total_lines !== 0) return "empty week " + none.error;
+      return fails(await A.getTransactions("NOPE", "2011-11-28"), 404, "Product not found") || fails(await A.getTransactions(pid), 422, "Those values are out of range");
+    });
+    await check("getPredictionHistory: logged predictions, newest first, limit 1 to 200", async function () {
+      await A.predict({ product_id: "22423", lead_time_weeks: 1, service_level: 0.95 });
+      return need(await A.getPredictionHistory(200), function (d) {
+        return d.length >= 2 && d[0].product_id === "22423" && d[0].id > d[1].id && !keys(d[0], ["id", "request_id", "endpoint", "product_id", "inputs", "outputs", "model_name", "created_at"]).length &&
+          d[0].outputs.week_start === "2011-12-05" && d.some(function (r) { return r.endpoint === "/api/predict/custom" && r.product_id === null; });
+      }, "bad history") || fails(await A.getPredictionHistory(201), 422);
+    });
+
     // Writes. Order matters because the mock keeps state in memory.
     await check("putInventory creates (201) then replaces (200)", async function () {
       var body = { on_hand: 75, lead_time_weeks: 2, service_level: 0.95 };
@@ -358,6 +380,19 @@
       }
       return "";
     });
+    // Every page shows r.error. These are the messages it had before failed results also carried detail.
+    await check("messages: each status keeps its text, and the server's words travel in detail", async function () {
+      var said = "Server words.";
+      var table = [[401, said, "Missing or wrong API key"], [404, said, said], [404, "", "Not found"], [409, said, said], [409, "", "That change conflicts with the current data"],
+        [422, said, "Those values are out of range"], [429, said, "Too many requests, wait a moment"], [500, said, DOWN], [503, said, said], [503, "", DOWN],
+        [400, said, said], [400, "", "The server did not accept that request"]];
+      for (var i = 0; i < table.length; i++) {
+        var t = table[i], r = await answered(t[0], JSON.stringify({ detail: t[1] }));
+        var problem = fails(r, t[0], t[2]) || (r.detail === t[1] ? "" : "detail was " + r.detail);
+        if (problem) return t[0] + ": " + problem;
+      }
+      return "";
+    });
     frame.remove();
 
     // The API key rule (FR-MW-4), seen on the wire: another server-mode copy of js/api.js, with a fetch that records each
@@ -373,7 +408,8 @@
     var W = wire.contentWindow;
     var READS = { getHealth: [], getDisclaimer: [], getModelInfo: [], getProducts: [], getForecast: [pid], getMetrics: [], getErrorAnalysis: [],
       getIntelligence: [], getIntelligenceFor: [pid], getInventory: [], getOrders: [{ status: "Pending" }], getLineage: [], getFeatureAnalysis: [],
-      getTuning: [], getEvaluation: [], getBacktest: [pid], getExplain: [pid], getLogs: [], getPlans: [] };
+      getTuning: [], getEvaluation: [], getBacktest: [pid], getExplain: [pid], getLogs: [], getPlans: [],
+      getPredictionHistory: [200], getTransactions: [pid, "2011-11-28"] };
     var READ_POSTS = { predict: [{ product_id: pid }], predictCustom: [{ recent_units: [] }], getRisk: [{}], simulate: [{}], getSensitivity: [{}] };
     var WRITES = { putInventory: ["PUT", [pid, { on_hand: 1 }]], deleteInventory: ["DELETE", [pid]], createOrder: ["POST", [{ product_id: pid, quantity: 1 }]],
       patchOrder: ["PATCH", [1, { status: "Approved" }]], deleteOrder: ["DELETE", [1]], generatePlan: ["POST", []],

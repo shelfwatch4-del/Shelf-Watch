@@ -9,10 +9,16 @@
   var DEFAULT_TARGET = "2011-12-05";
   var MIN_WEEKS = 8, MAX_WEEKS = 12;
   var LAST_KEY = "shelfwatch-last-prediction";   // read by the Analysis page ("How to get an output")
+  // The served model's blend (models/config.json "components"), for the words of "How this forecast was made".
+  // The backend should expose these weights in /api/model-info, so that this page reads them instead of repeating them.
+  var BLEND = { ridge: 0.8, movingAverage: 0.2 };
+  var SUM_TOLERANCE = 0.5;   // units: base value plus contributions should reach the explained forecast
+  var TOP_FEATURES = 5;      // waterfall steps; the other features are one further step
 
   var root = document.getElementById("page-content");
   var productNames = {};   // product_id -> description
   var requestId = 0;       // newest request wins; older answers are dropped
+  var howOpen = false;     // "How this forecast was made" stays open when the result is redrawn
 
   /* ---------- small helpers ---------- */
 
@@ -85,6 +91,218 @@
   function cartonRow(units) {
     var row = P.cartons(units);
     return el("div", { class: "pr-cartons" }, [row, el("p", { class: "hint", "data-test": "carton-caption", text: "1 carton = " + row.per + " units" })]);
+  }
+
+  /* ---------- how this forecast was made ---------- */
+
+  function missing(v) { return v === null || v === undefined; }
+  function stamp(v) { var t = String(v || ""); return Shelf.formatDate(t.slice(0, 10)) + " " + t.slice(11, 16); }
+  function sub(text) { return el("h4", { class: "pr-sub", "aria-level": 3, text: text }); }
+  function para(text, test) { return el("p", { class: "hint", "data-test": test, text: text }); }
+
+  // Loading, then draw(data, reload), or the reason in plain words with Retry. An answer for an older result is dropped.
+  // plain: what a 422 means for this part; the server's own reason goes underneath.
+  function part(box, words, ask, draw, plain) {
+    var mine = requestId;
+    function load() {
+      box.replaceChildren(U.state({ kind: "loading", title: words }));
+      ask().then(function (a) {
+        if (mine !== requestId) return;
+        box.replaceChildren.apply(box, a.ok ? [].concat(draw(a.data, load)) : [U.state({
+          kind: "error", action: load,
+          title: a.status === 422 ? plain : a.status === 503 ? "The server is missing something it needs." : "This part could not be loaded.",
+          text: a.status === 422 ? a.detail || a.error : a.error
+        })]);
+      });
+    }
+    load();
+  }
+
+  // Nothing to show, in plain words, with Retry. The button goes away, so the focus first moves to its box.
+  function nothing(box, title, text, retry) {
+    return U.state({ kind: "empty", title: title, text: text, action: { text: "Retry", onClick: function () { box.tabIndex = -1; box.focus(); retry(); } } });
+  }
+
+  function section(title, test, kids) { return el("div", { "data-test": test }, [sub(title)].concat(kids)); }
+
+  function coverage(d, r) {
+    var week = Shelf.formatDate(d.target_week);
+    var what = d.model_name === "ensemble"
+      ? "This explains the served forecast for the week of " + week + ": " + BLEND.ridge + " × the ridge model + " + BLEND.movingAverage + " × the 4-week moving average (roll_mean_4)."
+      : "This explains the " + d.model_name + " forecast for the week of " + week + ".";
+    var differs = !missing(d.prediction) && Math.abs(d.prediction - r.forecast_weekly) > SUM_TOLERANCE;
+    return section("What this explains", "how-covers", [
+      el("p", { text: what + " It does not explain the p10 to p90 range, the risk class or the order advice. A contribution is the model's own accounting for this one week, not proof of cause." }),
+      d.caption ? para(d.caption, "how-caption") : null,
+      differs ? el("div", { "data-test": "how-differs" }, U.callout({ kind: "caution", text: "The explanation ends at " + fmt(d.prediction, 1) + " units, but the forecast above is " + fmt(r.forecast_weekly, 1) + " units. Both are shown as the API sent them." })) : null
+    ]);
+  }
+
+  function historyPart(d, r, box, reload) {
+    var hist = d.history_used || [], sold = hist.filter(function (h) { return !missing(h.units); });
+    var kids = [], title = "The " + (hist.length || 12) + " weeks of history used";
+    if (!sold.length) return section(title, "how-history", [nothing(box, "No sales history for these weeks", "The model had no weekly sales to show here.", reload)]);
+    var chart = C.columns({
+      unit: "units", decimals: 0, noneText: "closed",
+      aria: "Units sold in each of the " + hist.length + " weeks before the forecast week. Dashed columns are weeks with no sales recorded.",
+      rows: hist.map(function (h) { return { label: shortDate(h.week_start), value: missing(h.units) ? null : h.units }; })
+    });
+    kids.push(C.asTable(chart, hist, [
+      { key: "week_start", label: "Week of", type: "name", sort: false, render: function (v) { return Shelf.formatDate(v); } },
+      { key: "units", label: "Units sold", type: "num", sort: false, format: function (v) { return missing(v) ? "no sales recorded" : U.num(v); } }
+    ], { noun: "weeks", caption: "Weekly units the model saw" }), para("Oldest week on the left. A dashed column is a week with no sales recorded."));
+
+    var weeks = el("select", { id: "how-week", class: "select", "data-test": "how-week" }, hist.map(function (h) {
+      return el("option", { value: h.week_start, text: Shelf.formatDate(h.week_start) + (missing(h.units) ? " (no sales recorded)" : ", " + U.num(h.units) + " units") });
+    }));
+    weeks.value = sold[sold.length - 1].week_start;
+    var show = U.button({ kind: "small", text: "Show underlying transactions", test: "show-lines", onClick: function () { openLines(r.product_id, weeks.value, show); } });
+    kids.push(el("div", { class: "pr-lines" }, [el("div", { class: "field" }, [el("label", { for: "how-week", text: "Week to look into" }), weeks]), show]));
+    return section(title, "how-history", kids);
+  }
+
+  // The invoice lines behind one week, in the drawer. Only these six fields are ever read from the answer.
+  function openLines(pid, week, button) {
+    var mock = (window.SHELFWATCH || {}).apiBase === "mock", list = el("div", { class: "stack" });
+    var box = el("div", { class: "stack", "data-test": "lines" }, [
+      mock ? el("div", { "data-test": "lines-sample" }, U.callout({ kind: "caution", text: "Sample lines: mock mode makes them up from the week's total. They are not real invoices." })) : null,
+      list
+    ]);
+    U.drawer({ code: pid, title: "Invoice lines, week of " + Shelf.formatDate(week), body: box, returnTo: button });
+    part(list, "Loading the invoice lines...", function () { return ShelfApi.getTransactions(pid, week); }, function (d, reload) {
+      var lines = (d.lines || []).slice(0, 200).map(function (l) {
+        return { invoice_no: l.invoice_no, invoice_date: l.invoice_date, quantity: l.quantity, unit_price: l.unit_price, country: l.country, is_cancelled: l.is_cancelled };
+      });
+      if (!lines.length) return nothing(list, "No invoice lines for this week", "Invoice lines are stored for the top 100 products only.", reload);
+      var total = Math.max(d.total_lines || 0, (d.lines || []).length);
+      return [
+        total > lines.length ? el("p", { "data-test": "lines-cut", text: "Only the first " + lines.length + " of " + U.num(total) + " lines are shown." }) : null,
+        U.ledger({
+          rows: lines, total: total, countLabel: "lines", naturalSort: true, caption: "Invoice lines of product " + pid + ", week of " + Shelf.formatDate(week),
+          columns: [
+            { key: "invoice_no", label: "Invoice", type: "name" },
+            { key: "invoice_date", label: "Date", render: stamp },
+            { key: "quantity", label: "Quantity", type: "num" },
+            { key: "unit_price", label: "Unit price (£)", type: "num", format: function (v) { return missing(v) ? "n/a" : U.num(v, 2); } },
+            { key: "country", label: "Country" },
+            { key: "is_cancelled", label: "Cancelled", render: function (v) { return v ? "yes" : "no"; } }
+          ]
+        }),
+        d.source ? para(d.source) : null
+      ].filter(Boolean);
+    }, "The server cannot list the lines for this week.");
+  }
+
+  function priorPart(d, box, reload) {
+    var py = d.prior_year || [];
+    return section("The same time last year", "how-prior", py.length ? [U.ledger({
+      rows: py, countLabel: "weeks", naturalSort: true, caption: "Weeks about one year before the forecast week",
+      columns: [
+        { key: "week_start", label: "Week of", type: "name", render: function (v) { return Shelf.formatDate(v); } },
+        { key: "units", label: "Units sold", type: "num" },
+        { key: "orders", label: "Orders", type: "num" }
+      ]
+    })] : [nothing(box, "No prior-year weeks are stored", "Nothing is stored for this product about one year before the forecast week.", reload)]);
+  }
+
+  // A waterfall only when the contributions reach the forecast. When they do not, the API's note and the values as sent:
+  // no total is worked out for the reader.
+  function contributionPart(d, box, reload) {
+    var title = "What pushed the forecast up or down";
+    var feats = (d.features || []).filter(function (f) { return !missing(f.contribution); }).sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); });
+    if (!feats.length || missing(d.base_value) || missing(d.prediction)) return section(title, "how-parts", [nothing(box, "No contributions are available", "The server sent no feature contributions for this week.", reload)]);
+    var name = function (f) { return ShelfLabels.feature(f.name) || f.name; };
+    var total = feats.reduce(function (a, f) { return a + f.contribution; }, d.base_value);
+    if (Math.abs(total - d.prediction) > SUM_TOLERANCE) return section(title, "how-parts", [
+      el("div", { "data-test": "how-note" }, U.callout({ kind: "caution", text: "The contributions do not add up to the forecast, so no chart is drawn. The API's note: " + (d.caption || "none was sent.") })),
+      U.ledger({
+        rows: feats, countLabel: "features", naturalSort: true, caption: "Feature contributions as the API sent them",
+        columns: [
+          { key: "name", label: "Feature", type: "name", render: function (v, f) { return name(f); } },
+          { key: "contribution", label: "Contribution (units)", type: "num", format: function (v) { return U.num(v, 2); } }
+        ]
+      })
+    ]);
+    var rest = feats.slice(TOP_FEATURES);
+    var steps = feats.slice(0, TOP_FEATURES).map(function (f) { return { label: name(f), title: f.name, value: f.contribution }; });
+    if (rest.length) steps.push({ label: rest.length + " other features", value: rest.reduce(function (a, f) { return a + f.contribution; }, 0) });
+    var table = [{ label: "Base value", value: d.base_value }].concat(steps, { label: "Forecast", value: d.prediction });
+    return section(title, "how-parts", [
+      C.asTable(C.waterfall({ base: d.base_value, output: d.prediction, outputLabel: "Forecast", steps: steps, lane: 260, unit: "units", aria: "From the base value to the explained forecast, one bar for each of the largest features. Show as table lists the same numbers." }), table, [
+        { key: "label", label: "Step", type: "name", sort: false },
+        { key: "value", label: "Units", type: "num", sort: false, format: function (v) { return U.num(v, 1); } }
+      ], { noun: "steps" }),
+      para("Starts at the base value and ends at the forecast. Solid bars raise it, hatched bars lower it. The " + steps.slice(0, TOP_FEATURES).length + " largest features are named.")
+    ]);
+  }
+
+  function rangePart(d, box, reload) {
+    var iv = d.interval || {};
+    return section("The likely range (p10 to p90)", "how-range", missing(iv.p10) || missing(iv.p90)
+      ? [nothing(box, "No range is stored for this week", "The server has no p10 and p90 for it.", reload)]
+      : [U.statStrip([
+        { label: "Low (p10)", value: iv.p10, decimals: 0, unit: "units", still: true },
+        { label: "Explained forecast", value: d.prediction, decimals: 0, unit: "units", accent: true, still: true },
+        { label: "High (p90)", value: iv.p90, decimals: 0, unit: "units", still: true }
+      ]), para("About 8 in 10 weeks should land inside this range. It comes from separate range models.")]);
+  }
+
+  function beltPart(d, r) {
+    var RISK = { HIGH: "High risk", MEDIUM: "Medium risk", LOW: "Low risk" }, ACT = { ORDER_NOW: "order now", ORDER_SOON: "order soon", REVIEW_STOP: "review to stop", HOLD: "hold" };
+    return section("From the product to the advice", "how-belt", [P.conveyor([
+      { title: "Choose the product", value: r.product_id },
+      { title: "Build the features", value: (d.features || []).length + " features" },
+      { title: "Run the model", value: fmt(r.forecast_weekly) + " units" },
+      { title: "Apply the risk rule", value: (RISK[r.risk_level] || r.risk_level) + ", " + (ACT[r.action] || r.action) }
+    ])]);
+  }
+
+  function ledgerOfPast(r, box) {
+    part(box, "Loading the prediction history...", function () { return ShelfApi.getPredictionHistory(200); }, function (list, reload) {
+      var rows = (list || []).filter(function (x) { return x.endpoint === "/api/predict" && x.product_id === r.product_id && x.outputs; }).map(function (x) {
+        var o = x.outputs;
+        return { id: x.id, at: x.created_at, week: o.week_start, forecast: o.forecast_weekly, lo: o.forecast_p10, hi: o.forecast_p90, risk: o.risk_level, qty: o.recommended_order_qty };
+      });
+      if (!rows.length) return nothing(box, "No logged predictions for this product", "Looked at the latest 200 logged predictions.", reload);
+      return [U.ledger({
+        rows: rows, rowKey: "id", countLabel: "predictions", naturalSort: true, caption: "Predictions for " + r.product_id + " among the latest 200 logged predictions",
+        columns: [
+          { key: "at", label: "Made", type: "name", render: function (v) { return stamp(v); } },
+          { key: "week", label: "For week of", render: function (v) { return Shelf.formatDate(v); } },
+          { key: "forecast", label: "Forecast", type: "num" },
+          { key: "lo", label: "Low (p10)", type: "num" },
+          { key: "hi", label: "High (p90)", type: "num" },
+          { key: "risk", label: "Risk", render: function (v) { return U.risk(v); } },
+          { key: "qty", label: "Order", type: "num" }
+        ]
+      }), para("Among the latest 200 logged predictions, newest first.")];
+    }, "The server cannot list the prediction history.");
+  }
+
+  // The card is closed at first, and asks the server only when it is opened.
+  function howCard(r) {
+    var explained = el("div", { class: "stack", "data-test": "how-explain" }), past = el("div", { "data-test": "how-past" }), loaded = false;
+    function load() {
+      if (loaded) return;
+      loaded = true;
+      part(explained, "Loading the explanation...", function () { return ShelfApi.getExplain(r.product_id, r.week_start); }, function (d, reload) {
+        return [coverage(d, r), historyPart(d, r, explained, reload), priorPart(d, explained, reload), contributionPart(d, explained, reload), rangePart(d, explained, reload), beltPart(d, r)];
+      }, "This forecast cannot be explained for this product and week.");
+      ledgerOfPast(r, past);
+    }
+    var box = el("details", { class: "spec pr-how", "data-test": "how" }, [
+      el("summary", {}, [Shelf.icon("chev"), "Show the data and steps behind this forecast"]),
+      el("div", { class: "stack" }, [
+        el("p", {}, U.button({ kind: "small", text: "Open in Analysis", href: "analysis.html?product=" + encodeURIComponent(r.product_id) + "#explain", test: "open-analysis" })),
+        explained,
+        section("Earlier predictions for this product", "how-history-log", [past])
+      ])
+    ]);
+    box.addEventListener("toggle", function () { howOpen = box.open; if (box.open) load(); });
+    box.open = howOpen;
+    var card = U.card({ loc: "P2-04", title: "How this forecast was made", source: "GET /api/explain", body: [box] });
+    card.classList.add("pr-12");
+    return card;
   }
 
   /* ---------- result area ---------- */
@@ -180,7 +398,7 @@
       body: [el("p", { class: "headline", text: (cover ? "No demand is forecast, so stock lasts" : "Stock covers about " + fmt(r.days_of_cover, 1) + " days") + "; the delivery takes " + fmt(leadWeeks * 7) + " days." }), P.leadRoad({ daysCover: r.days_of_cover, leadDays: leadWeeks * 7 })]
     });
     road.classList.add("pr-12");
-    return { result: result, detail: [chartCard, side, road], words: describe(r.product_id) + ": " + sentence(r) };
+    return { result: result, detail: [chartCard, side, road, howCard(r)], words: describe(r.product_id) + ": " + sentence(r) };
   }
 
   function customResult(r, units, target) {

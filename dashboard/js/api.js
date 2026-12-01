@@ -37,6 +37,9 @@
     return "";
   }
 
+  // A refused request: the usual message, and the server's own words in detail for a page that wants to say why.
+  function refused(status, detail) { return Object.assign(done(false, null, messageFor(status, detail), status), { detail: detail }); }
+
   /* ---------- real server ---------- */
 
   function queryString(q) {
@@ -63,7 +66,7 @@
       if (res.status !== 204) {
         try { body = await res.json(); } catch (e) { body = null; }
       }
-      if (!res.ok) return done(false, null, messageFor(res.status, detailOf(body)), res.status);
+      if (!res.ok) return refused(res.status, detailOf(body));
       return done(true, body, null, res.status);
     } catch (err) {
       if (err && err.name === "AbortError") return { ok: false, data: null, error: null, status: 0, aborted: true };
@@ -74,7 +77,7 @@
   /* ---------- mock adapter (only used when apiBase is "mock") ---------- */
 
   var fixtureCache = {};
-  var mockState = null; // inventory, orders and plans, changed in memory by mock writes
+  var mockState = null; // inventory, orders, plans and the prediction log, changed in memory by mock calls
 
   async function fixture(name, signal) {
     if (!fixtureCache[name]) {
@@ -87,7 +90,7 @@
 
   async function state(signal) {
     if (!mockState) {
-      mockState = { inventory: await fixture("inventory", signal), orders: await fixture("orders", signal), plans: [] };
+      mockState = { inventory: await fixture("inventory", signal), orders: await fixture("orders", signal), plans: [], predictions: [] };
     }
     return mockState;
   }
@@ -293,6 +296,33 @@
     return { status: 200, data: planView(st, plan) };
   }
 
+  /* Prediction log and invoice lines, in the shapes of api/main.py and api/crud_analysis.py. MOCK MODE ONLY. */
+
+  async function mockLog(endpoint, body, outputs, signal) {
+    var st = await state(signal);
+    st.predictions.unshift({ id: st.predictions.length + 1, request_id: null, endpoint: endpoint, product_id: outputs.product_id || null,
+      inputs: clone(body), outputs: clone(outputs), model_name: "ensemble", created_at: now() });
+  }
+
+  // There are no invoice fixtures: the week's units from the forecast fixture are split into made-up lines of up to 12.
+  async function mockTransactions(pid, week, signal) {
+    if (!pid || !/^\d{4}-\d{2}-\d{2}$/.test(week || "")) return fail(422, "product_id and week_start are required");
+    var f;
+    try { f = await fixture("forecast/" + pid, signal); }
+    catch (e) { if (e.name === "AbortError") throw e; return fail(404, "Product not found"); }
+    var units = 0;
+    f.history.forEach(function (h) { if (h.week_start === week && h.units !== null) units = h.units; });
+    f.test_predictions.forEach(function (t) { if (t.week_start === week) units = t.actual; });
+    var row = (await fixture("next-week-forecast", signal)).find(function (r) { return r.product_id === pid; });
+    var total = Math.ceil(units / 12), lines = [], start = Date.parse(week + "T09:00:00Z");
+    for (var i = 0; i < Math.min(total, 200); i++) {
+      lines.push({ invoice_no: "MOCK-" + (1001 + i), invoice_date: new Date(start + Math.floor(i * 5 / total) * 86400000).toISOString().slice(0, 19),
+        quantity: Math.min(12, r2(units - i * 12)), unit_price: row ? row.last_avg_price : 1, country: "United Kingdom", is_cancelled: false });
+    }
+    return { status: 200, data: { product_id: pid, week_start: week, lines: lines, total_lines: total, limit: 200, truncated: total > lines.length,
+      source: "Mock mode: sample lines, not real invoices" } };
+  }
+
   // Returns {status, data} or {status, detail}. Mirrors the status codes in CONTRACTS_ADDENDUM.md.
   async function mockRoute(method, path, query, body, write, signal) {
     var m;
@@ -331,6 +361,12 @@
         catch (e) { if (e.name === "AbortError") throw e; return fail(404, "Product not found"); }
       }
       if ((m = path.match(/^\/api\/explain\/([^/]+)$/))) return mockExplain(decodeURIComponent(m[1]), query.target_week, signal);
+      if (path === "/api/predictions/history") {
+        var most = query.limit == null ? 50 : Number(query.limit);
+        if (!Number.isInteger(most) || most < 1 || most > 200) return fail(422, "Out of range");
+        return { status: 200, data: clone((await state(signal)).predictions.slice(0, most)) };
+      }
+      if (path === "/api/data/transactions") return mockTransactions(query.product_id, query.week_start, signal);
       if (path === "/api/logs") {
         var logs = await fixture("logs", signal), off = Number(query.offset) || 0, lim = Number(query.limit) || 50;
         return { status: 200, data: logs.slice(off, off + lim) };
@@ -376,12 +412,14 @@
         if (body.on_hand != null) ov[body.product_id] = Object.assign({}, ov[body.product_id], { on_hand: body.on_hand });
         var it = mockRisk(row, pp, ov, pi.open)[0];
         if (body.on_hand != null) it.on_hand_source = "user";
-        return { status: 200, data: {
+        var answer = {
           product_id: it.product_id, week_start: row[0].week_start, forecast_weekly: it.forecast_weekly,
           forecast_p10: it.forecast_p10, forecast_p90: it.forecast_p90, risk_level: it.risk_level, action: it.action,
           on_hand: it.on_hand, on_hand_source: it.on_hand_source, reorder_point: it.reorder_point,
           days_of_cover: it.days_of_cover, stockout_probability: it.stockout_probability,
-          recommended_order_qty: it.recommended_order_qty, days_to_reorder: it.days_to_reorder, revenue_at_risk: it.revenue_at_risk } };
+          recommended_order_qty: it.recommended_order_qty, days_to_reorder: it.days_to_reorder, revenue_at_risk: it.revenue_at_risk };
+        await mockLog(path, body, answer, signal);
+        return { status: 200, data: answer };
       }
       if (path === "/api/predict/custom") {
         var u = body && body.recent_units;
@@ -390,10 +428,12 @@
         var last4 = u.slice(-4), mean = last4.reduce(function (a, b) { return a + b; }, 0) / 4;
         var avg = u.reduce(function (a, b) { return a + b; }, 0) / u.length;
         var sd = Math.sqrt(u.reduce(function (a, b) { return a + (b - avg) * (b - avg); }, 0) / u.length);
-        return { status: 200, data: {
+        var own = {
           forecast_weekly: r2(mean), forecast_p10: r2(Math.max(0, mean - 1.28 * sd)), forecast_p90: r2(mean + 1.28 * sd),
           features_used: ["units_lag_1", "units_lag_2", "units_lag_3", "units_lag_4", "rolling_mean_4"],
-          notes: "Mock mode: 4-week moving average. Prices, orders and customers were not used." } };
+          notes: "Mock mode: 4-week moving average. Prices, orders and customers were not used." };
+        await mockLog(path, body, own, signal);
+        return { status: 200, data: own };
       }
       if (path === "/api/plans/generate") return mockGenerate(signal);
       if (path === "/api/orders") {
@@ -463,7 +503,7 @@
   async function mock(method, path, opts) {
     try {
       var r = await mockRoute(method, path, opts.query || {}, opts.body, !!opts.write, opts.signal);
-      if (r.detail !== undefined) return done(false, null, messageFor(r.status, r.detail), r.status);
+      if (r.detail !== undefined) return refused(r.status, r.detail);
       return done(true, r.data, null, r.status);
     } catch (err) {
       if (err && err.name === "AbortError") return { ok: false, data: null, error: null, status: 0, aborted: true };
@@ -542,6 +582,8 @@
     getEvaluation: function () { return call("GET", "/api/analysis/evaluation"); },
     getBacktest: function (id) { return call("GET", "/api/analysis/backtest", { query: { product_id: id } }); },
     getExplain: function (id, week) { return call("GET", "/api/explain/" + enc(id), { query: { target_week: week } }); },
+    getPredictionHistory: function (limit) { return call("GET", "/api/predictions/history", { query: { limit: limit } }); },
+    getTransactions: function (id, week) { return call("GET", "/api/data/transactions", { query: { product_id: id, week_start: week } }); },
     getLogs: function (limit, offset) { return call("GET", "/api/logs", { query: { limit: limit == null ? 50 : limit, offset: offset || 0 } }); }
   };
 })();

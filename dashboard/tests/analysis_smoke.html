@@ -520,6 +520,17 @@
       check("explain: a failed check changes no value", stats("explain")[0] === n0(told.base_value + 10, 1) + " units" && stats("explain")[1] === n0(told.model_output, 1) + " units" && $$(T("row"), $(T("explain-features"), ex)).length === 16 && $(T("explain-features"), ex).textContent === tbl.textContent);
       api.getExplain = realExplain;
 
+      // "Open in Analysis" on the Predict page: ?product= preselects; an unknown product is ignored.
+      var other = (await api.getProducts()).data[1].product_id;
+      var asked = ["../analysis.html?product=" + encodeURIComponent(other) + "#explain", "../analysis.html?product=NOPE#explain"], chosen = [];
+      for (var q = 0; q < asked.length; q++) {
+        var af = document.createElement("iframe"); af.width = 1100; af.src = asked[q]; document.body.appendChild(af);
+        await until(function () { var s = af.contentDocument.querySelector(T("ex-week")); return s && s.options.length && af.contentDocument.querySelector(T("waterfall")); }, "explain from the address");
+        chosen.push(af.contentDocument.querySelector(T("ex-product")).value);
+        af.remove();
+      }
+      check("explain: ?product= preselects that product, and an unknown one leaves the first", chosen[0] === other && chosen[1] === (await api.getProducts()).data[0].product_id, chosen.join());
+
       // ---------- 7. how to get an output ----------
       w.sessionStorage.setItem("shelfwatch-last-prediction", "");
       await open("lineage", function () { return true; });

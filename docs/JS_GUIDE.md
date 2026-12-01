@@ -89,7 +89,7 @@ JSON is a text format for objects, lists, strings, numbers, true, false and null
 
 ## 4. try/catch and response.ok
 
-`fetch` only throws when no usable response arrives, for example when the network is down or the request is aborted. A 404 or 500 is still a response, so the code checks `res.ok`, which is true only for status 200 to 299. `network` turns both kinds of failure into one result object, `{ok, data, error, status}`, so page code never needs its own `try` around an API call.
+`fetch` only throws when no usable response arrives, for example when the network is down or the request is aborted. A 404 or 500 is still a response, so the code checks `res.ok`, which is true only for status 200 to 299. `network` turns both kinds of failure into one result object, `{ok, data, error, status}`, so page code never needs its own `try` around an API call. A refused request also carries `detail`, the server's own words, which `refused` adds.
 
 **Code:** [dashboard/js/api.js](../dashboard/js/api.js), function `network`
 ```js
@@ -99,7 +99,7 @@ JSON is a text format for objects, lists, strings, numbers, true, false and null
       if (res.status !== 204) {
         try { body = await res.json(); } catch (e) { body = null; }
       }
-      if (!res.ok) return done(false, null, messageFor(res.status, detailOf(body)), res.status);
+      if (!res.ok) return refused(res.status, detailOf(body));
       return done(true, body, null, res.status);
     } catch (err) {
       if (err && err.name === "AbortError") return { ok: false, data: null, error: null, status: 0, aborted: true };
@@ -109,7 +109,7 @@ Do not mix up two properties: `res.ok` belongs to the browser's `Response`, whil
 
 **Viva question:** What happens in `network` when the server answers 422?
 
-**Model answer:** `fetch` does not throw, so `res.ok` is false and `done(false, ...)` is returned. `messageFor(422, ...)` supplies the text "Those values are out of range".
+**Model answer:** `fetch` does not throw, so `res.ok` is false and `refused` returns `done(false, ...)` with the server's `detail` added. `messageFor(422, ...)` supplies the text "Those values are out of range".
 
 ## 5. DOM updates with textContent
 
@@ -336,15 +336,20 @@ A `ResizeObserver` calls a function when an element's size changes, whatever the
 
 **Code:** [dashboard/js/charts.js](../dashboard/js/charts.js), function `frame`
 ```js
-    if (window.ResizeObserver) new ResizeObserver(function () {
+    var watch = window.ResizeObserver && new ResizeObserver(function () {
       clearTimeout(timer);
-      timer = setTimeout(function () { if (host.clientWidth && host.clientWidth !== width) host.redraw(); }, width && host.clientWidth ? 150 : 0);
-    }).observe(host);
+      if (guessed && host.clientWidth) { // first time in the page: drawn again before this frame is painted
+        watch.unobserve(host);           // the redraw may change the height, which must not call back at once
+        host.redraw();
+        return setTimeout(function () { watch.observe(host); });
+      }
+      timer = setTimeout(function () { if (host.clientWidth && host.clientWidth !== width) host.redraw(); }, 150); // after a resize settles
+    });
 ```
 
 **Viva question:** Why not just listen for the window's `resize` event?
 
-**Model answer:** A box can change width without the window changing, for example when it is first added to the page or a hidden panel is shown. `ResizeObserver` watches the element itself.
+**Model answer:** A box can change width without the window changing, for example when it is first added to the page or a hidden panel is shown. `ResizeObserver` watches the element itself. The first time, the chart is redrawn at once; after a later resize it waits 150 ms until the width settles.
 
 ## 17. Building SVG with createElementNS
 
@@ -453,7 +458,7 @@ This runs when `apiBase` is `""` or a server address.
 | 2 | `queryString` | Adds any query parameters to the address |
 | 3 | `network` | Awaits `fetch(BASE + path + ...)`, then `res.json()` |
 | 4 | `network` | Checks `res.ok` |
-| 5 | `done`, or `detailOf` and `messageFor` | Wraps the data, or a plain error message |
+| 5 | `done`, or `detailOf` and `refused` (which calls `messageFor`) | Wraps the data, or a plain error message |
 | 6 | `network`, `catch` | Returns an aborted result, or "The server is not reachable" |
 
 ### Response handling

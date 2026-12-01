@@ -738,19 +738,22 @@
   // A draft's lines carry no action in the API, so the stamp is today's risk check. Afterwards a line shows its status,
   // because the ordered products would then mostly read Hold.
   function planLedger(p) {
+    // One carton scale for the whole ticket, from its largest line: a smaller quantity never shows more cartons.
+    var per = P.cartonSize(Math.max.apply(null, p.orders.map(function (l) { return l.quantity; }).concat(0)));
     var last = p.status === "Draft"
       ? { key: "action", label: "Action now", sort: false, render: function (v, line) { var i = riskById[line.product_id]; return U.stamp(i && i.action, { small: true }); } }
       : { key: "status", label: "Order status", render: function (v) { return U.orderStatus(v); } };
-    return U.ledger({
+    var table = U.ledger({
       columns: [
         { key: "product_id", label: "Product", type: "name", render: function (v, line) { return productCell(v, line.description || names[v] || ""); } },
-        { key: "quantity", label: "Quantity (units)", type: "num", render: function (v) { return el("span", { class: "iv-qty" }, [el("span", { text: fmt(v) }), P.miniCartons(v)]); } },
+        { key: "quantity", label: "Quantity (units)", type: "num", render: function (v) { return el("span", { class: "iv-qty" }, [el("span", { text: fmt(v) }), P.miniCartons(v, per)]); } },
         last
       ],
       rows: p.orders, total: p.orders.length, countLabel: "lines", rowKey: "product_id", naturalSort: true, caption: "Lines of plan " + p.id,
       rowAttrs: function () { return { "data-test": "plan-line" }; },
       empty: { title: "No lines", text: p.status === "Draft" ? "No product needed ordering when this plan was generated." : "This plan has no order lines." }
     });
+    return [table, p.orders.length ? el("p", { class: "hint", "data-test": "carton-legend", text: "1 carton = " + per + " units" }) : null];
   }
 
   function planTicket(p) {

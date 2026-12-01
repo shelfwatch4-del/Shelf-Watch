@@ -641,6 +641,18 @@
     });
   }
 
+  var FOCUSABLE = 'button:not([disabled]),a[href],input,select,textarea,summary,[tabindex="0"]';
+
+  // Tab and Shift+Tab go round the stops inside node, so the focus never leaves it.
+  function keepTab(e, node) {
+    if (e.key !== "Tab") return;
+    var stops = Array.prototype.filter.call(node.querySelectorAll(FOCUSABLE), function (n) { return n.getClientRects().length; });
+    var at = stops.indexOf(document.activeElement);
+    var next = at < 0 ? (e.shiftKey ? stops.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length;
+    e.preventDefault();
+    (stops[next] || node).focus();
+  }
+
   // Opens at once. One drawer at a time: the rest of the page is inert while it is open. node.close() closes it.
   // Focus goes back to returnTo, or to what had it. onClose runs after closing.
   function drawer(o) {
@@ -655,7 +667,10 @@
       H("div", { class: "drawer-b" }, o.body)
     ]);
     var scrim = H("div", { class: "scrim", "data-test": "scrim", on: { click: function () { node.close(); } } });
-    function onKey(e) { if (e.key === "Escape") { e.preventDefault(); node.close(); } }
+    function onKey(e) {
+      if (e.defaultPrevented) return; // a dialog above has had this key
+      if (e.key === "Escape") { e.preventDefault(); node.close(); } else keepTab(e, node);
+    }
 
     node.returnTo = back;
     node.close = function (replaced) {
@@ -682,7 +697,7 @@
 
   /* ---------- dialog ---------- */
 
-  var openDialog = null, FOCUSABLE = 'button:not([disabled]),a[href],input,select,textarea,[tabindex="0"]';
+  var openDialog = null;
 
   // dialog({title, body, test}): a small window in the middle, over everything, an open drawer included. Tab stays
   // inside it, Esc closes only it, and the focus goes back to what had it. node.close() closes it.
@@ -700,11 +715,7 @@
     // On the window in the capture phase: this runs first, so the Esc never reaches a drawer underneath.
     function onKey(e) {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); node.close(); return; }
-      if (e.key !== "Tab") return;
-      var stops = Array.prototype.slice.call(node.querySelectorAll(FOCUSABLE)), at = stops.indexOf(document.activeElement);
-      var next = at < 0 ? (e.shiftKey ? stops.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length;
-      e.preventDefault();
-      (stops[next] || node).focus();
+      keepTab(e, node);
     }
     node.close = function () {
       if (openDialog !== node) return;

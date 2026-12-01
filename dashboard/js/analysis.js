@@ -817,7 +817,9 @@
       return products().then(function (r) {
         var plist = need(r);
         if (!plist.length) return empty("No products are available.");
-        var pick = productSelect("ex-product", plist), weekSel = el("select", { class: "select", id: "ex-week", "data-test": "ex-week" });
+        // "Open in Analysis" on the Predict page names the product; an unknown one is ignored.
+        var wanted = new URLSearchParams(window.location.search).get("product");
+        var pick = productSelect("ex-product", plist, plist.some(function (p) { return p.product_id === wanted; }) ? wanted : undefined), weekSel = el("select", { class: "select", id: "ex-week", "data-test": "ex-week" });
         var bandBox = el("div", {}), area = el("div", { class: "stack" }), req = 0, weekReq = 0;
 
         function load() {

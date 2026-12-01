@@ -671,6 +671,8 @@
       var word = { ORDER_NOW: "Order now", ORDER_SOON: "Order soon" }[i.action];
       return row && row.textContent.indexOf(i.description) >= 0 && t.cell(row, "quantity").textContent.replace(/,/g, "").indexOf(String(i.recommended_order_qty)) === 0 && !!t.$(T("mini-cartons"), row) && t.cell(row, "action").textContent === word;
     }), p.lines().length);
+    var top = Math.max.apply(null, wanted.map(function (i) { return i.recommended_order_qty; })), legend = t.$(T("carton-legend"), p.card());
+    check("plan: one legend, from the largest line", !!legend && legend.textContent === "1 carton = " + (top >= 300 ? 100 : 10) + " units", top + " " + (legend && legend.textContent));
     check("plan: Approve is primary, with Cancel and Export, all real buttons", p.btn("approve-plan").classList.contains("btn-primary") && ["approve-plan", "cancel-plan", "export-plan"].every(function (a) { return p.btn(a) && p.btn(a).tagName === "BUTTON" && p.btn(a).type === "button" && !p.btn(a).disabled; }));
     check("plan: headline, history entry and focus kept on Generate", /Draft plan for the week of 5 Dec 2011/.test(p.head()) && p.history().length === 1 && /Draft/.test(p.history()[0].textContent) && new RegExp(wanted.length + " line").test(p.history()[0].textContent) && t.d.activeElement === p.btn("generate-plan"), p.head() + " | " + t.d.activeElement.textContent);
     check("plan: success is toasted quietly", t.toasts().some(function (n) { return n.getAttribute("aria-hidden") === "true" && /generated/.test(n.textContent); }));
@@ -757,6 +759,23 @@
     check("plan csv: the columns of FR-W-4, a formula defused and quoted", csv.replace(/^\ufeff/, "") === "product_id,description,quantity,status\r\n85099B,\"'=SUM(A1), \"\"bag\"\"\",40,Approved\r\n", JSON.stringify(csv));
     check("plan csv: one named file, announced", files.join() === "shelfwatch-plan-7.csv" && /Exported plan 7 \(1 line\) to CSV/.test(odd.status()), files.join() + " " + odd.status());
     close(odd);
+
+    var mixed = await open({ stub: function () {
+      ShelfApi.getPlans = function () {
+        return Promise.resolve({ ok: true, data: [{ id: 8, week_start: "2011-12-05", status: "Draft", note: null, created_at: "2026-12-01T09:00:00", approved_at: null,
+          orders: [["85123A", 215], ["85099B", 366], ["22423", 8], ["47566", 1250]].map(function (l) { return { id: null, product_id: l[0], description: l[0], quantity: l[1], status: "Draft" }; }) }] });
+      };
+    } }), m = planTools(mixed);
+    await until(function () { return m.ticket(); }, "mixed plan");
+    var drawn = m.lines().map(function (row) {
+      var box = mixed.$(T("mini-cartons"), row), more = /\+(\d+)/.exec(box.textContent);
+      return { qty: Number(mixed.cell(row, "quantity").textContent.replace(/,|\+\d+/g, "")), n: box.querySelectorAll("use").length + (more ? Number(more[1]) : 0) };
+    }).sort(function (a, b) { return a.qty - b.qty; });
+    check("plan ticket: one carton scale for all lines, a smaller quantity never shows more cartons", drawn.map(function (x) { return x.qty + ":" + x.n; }).join() === "8:1,215:3,366:4,1250:13", JSON.stringify(drawn));
+    var legend = mixed.$(T("carton-legend"), m.card());
+    check("plan ticket: the legend states the scale of the largest line", !!legend && legend.textContent === "1 carton = 100 units", legend && legend.textContent);
+    check("plan ticket: its lines and legend stay inside it", rect(m.lines()[0]).right <= rect(m.ticket()).right + 1 && rect(legend).right <= rect(m.ticket()).right + 1 && m.ticket().scrollWidth <= m.ticket().clientWidth + 1, m.ticket().scrollWidth + " " + m.ticket().clientWidth);
+    close(mixed);
 
     var phone = await open({ width: 390 }), r = planTools(phone);
     await r.press("generate-plan", /generated/);

@@ -31,8 +31,10 @@
   }
 
   // One carton is 100 units from 300 units up, else 10.
+  function cartonSize(units) { return units >= 300 ? 100 : 10; }
+
   function cartons(units) {
-    var n = Math.max(0, Number(units) || 0), per = n >= 300 ? 100 : 10, full = Math.floor(n / per), part = n / per - full, list = [];
+    var n = Math.max(0, Number(units) || 0), per = cartonSize(n), full = Math.floor(n / per), part = n / per - full, list = [];
     for (var i = 0; i < Math.min(full, MAX_CARTONS); i++) list.push(carton(1, i));
     if (full > MAX_CARTONS) list.push(H("span", { class: "hint", text: "+ " + num(full - MAX_CARTONS) + " more" }));
     else if (part > 0.01) list.push(carton(part, full));
@@ -41,9 +43,11 @@
     return node;
   }
 
-  // A few small cartons beside a number that is already shown (same carton sizes, at most five, then "+N").
-  function miniCartons(units) {
-    var per = units >= 300 ? 100 : 10, n = Math.max(0, Math.ceil(units / per)), shown = Math.min(n, 5), kids = [];
+  // A few small cartons beside a number that is already shown (at most five, then "+N"). per: the units one carton stands
+  // for, so that a list can use one scale for all its lines; without it each number picks its own.
+  function miniCartons(units, per) {
+    per = per || cartonSize(units);
+    var n = Math.max(0, Math.ceil(units / per)), shown = Math.min(n, 5), kids = [];
     for (var i = 0; i < shown; i++) kids.push(Shelf.icon("carton"));
     if (n > shown) kids.push(H("span", { text: "+" + (n - shown) }));
     return H("span", { class: "minis", "aria-hidden": "true", "data-test": "mini-cartons" }, kids);
@@ -268,7 +272,7 @@
   }
 
   Shelf.pict = {
-    cartons: cartons, miniCartons: miniCartons, chanceGrid: chanceGrid, binGauge: binGauge, leadRoad: leadRoad, abcXyzMatrix: abcXyzMatrix, balance: balance, funnel: funnel,
+    cartons: cartons, cartonSize: cartonSize, miniCartons: miniCartons, chanceGrid: chanceGrid, binGauge: binGauge, leadRoad: leadRoad, abcXyzMatrix: abcXyzMatrix, balance: balance, funnel: funnel,
     conveyor: conveyor, shelfBin: shelfBin
   };
 })();

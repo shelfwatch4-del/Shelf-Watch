@@ -344,6 +344,8 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     check("cartons: many cartons end in words", all(P.cartons(9000), "carton").length === 40 && /\+ 50 more/.test(text(P.cartons(9000))));
     var minis = [0, 25, 299, 900].map(function (u) { var m = P.miniCartons(u); return m.querySelectorAll("use").length + text(m); });
     check("mini cartons: 10 or 100 units each, at most five and then +N, hidden from screen readers", minis.join() === "0,3,5+25,5+4" && P.miniCartons(25).getAttribute("aria-hidden") === "true", minis.join());
+    var scaled = [215, 366].map(function (u) { var m = P.miniCartons(u, 100); return m.querySelectorAll("use").length; });
+    check("mini cartons: a given scale is used for every number (215 never shows more than 366)", scaled.join() === "3,4" && P.cartonSize(299) === 10 && P.cartonSize(300) === 100, scaled.join());
 
     var c18 = P.chanceGrid(0.18);
     check("chanceGrid(0.18): 4 filled squares and \"About 4 in 20\"", all(c18, "chance-on").length === 4 && all(c18, "chance-off").length === 16 && /^About 4 in 20 weeks like this one would run out\.$/.test(c18.sentence) && text(one(c18, "chance-text")) === c18.sentence, c18.sentence);
@@ -399,6 +401,17 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
   }
 
   /* ---------- motion ---------- */
+
+  // A chart built before it is in the page is drawn for 640 px; joining the page redraws it at once, not 150 ms later.
+  async function firstDraw() {
+    var box = document.createElement("div"), late = C.columns({ rows: [{ label: "w1", value: 30 }], aria: "first draw test chart" });
+    var guess = one(late, "chart-svg").viewBox.baseVal.width;
+    box.style.width = "320px"; box.appendChild(late); stage.appendChild(box);
+    await sleep(60);
+    var now = one(late, "chart-svg").viewBox.baseVal.width;
+    check("frame: the guessed width is replaced as soon as the chart is in the page", guess === 640 && now === 320, guess + " then " + now);
+    box.remove();
+  }
 
   async function motion() {
     check("reduced motion: nothing waits to be drawn in", !Array.prototype.some.call(gallery.querySelectorAll("*"), function (e) { return e.classList.contains("draw") || e.classList.contains("pop") || e.classList.contains("mover"); }));
@@ -525,6 +538,7 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     await motion();
     await phone();
     await zoomed();
+    await firstDraw();
     await source();
     stage.replaceChildren();
     var v = document.querySelector(T("verdict"));

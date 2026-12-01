@@ -40,12 +40,13 @@
 
   // frame(host, {aria, height: n or fn(width), draw(svg, width, height)}): draws at the width of its box; host.redraw() draws now.
   function frame(host, o) {
-    var width = 0, timer;
+    var width = 0, guessed = false, timer;
     host.classList.add("chart", "reveal");
     host.setAttribute("role", "img");
     host.setAttribute("aria-label", o.aria);
     host.dataset.test = "chart";
     host.redraw = function () {
+      if (host.clientWidth) guessed = false; else if (!width) guessed = true;
       width = host.clientWidth || width || 640; // a guess until it is in the page
       var h = typeof o.height === "function" ? o.height(width) : o.height;
       var svg = S("svg", { viewBox: "0 0 " + width + " " + h, "class": still() || host.classList.contains("in") ? "" : "draw", "data-test": "chart-svg" });
@@ -53,10 +54,16 @@
       o.draw(svg, width, h);
     };
     host.redraw();
-    if (window.ResizeObserver) new ResizeObserver(function () {
+    var watch = window.ResizeObserver && new ResizeObserver(function () {
       clearTimeout(timer);
-      timer = setTimeout(function () { if (host.clientWidth && host.clientWidth !== width) host.redraw(); }, width && host.clientWidth ? 150 : 0);
-    }).observe(host);
+      if (guessed && host.clientWidth) { // first time in the page: drawn again before this frame is painted
+        watch.unobserve(host);           // the redraw may change the height, which must not call back at once
+        host.redraw();
+        return setTimeout(function () { watch.observe(host); });
+      }
+      timer = setTimeout(function () { if (host.clientWidth && host.clientWidth !== width) host.redraw(); }, 150); // after a resize settles
+    });
+    if (watch) watch.observe(host);
     if (M) M.reveal(host);
     return host;
   }
