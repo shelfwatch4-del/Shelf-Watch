@@ -403,13 +403,18 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
   /* ---------- motion ---------- */
 
   // A chart built before it is in the page is drawn for 640 px; joining the page redraws it at once, not 150 ms later.
-  async function firstDraw() {
+  // The browser calls a ResizeObserver only with a frame, and virtual time does not promise one. So a stand-in takes the
+  // observer's callback and calls it here; the width is read at once, before the 150 ms resize timer could run.
+  function firstDraw() {
+    var seen = null, call, Real = window.ResizeObserver;
+    window.ResizeObserver = function (cb) { call = cb; this.observe = function (el) { seen = el; }; this.unobserve = function () {}; };
     var box = document.createElement("div"), late = C.columns({ rows: [{ label: "w1", value: 30 }], aria: "first draw test chart" });
+    window.ResizeObserver = Real;
     var guess = one(late, "chart-svg").viewBox.baseVal.width;
-    box.style.width = "320px"; box.appendChild(late); stage.appendChild(box);
-    await sleep(60);
+    box.style.width = "480px"; box.appendChild(late); stage.appendChild(box); // not the guessed width
+    if (call) call();
     var now = one(late, "chart-svg").viewBox.baseVal.width;
-    check("frame: the guessed width is replaced as soon as the chart is in the page", guess === 640 && now === 320, guess + " then " + now);
+    check("frame: the guessed width is replaced as soon as the chart is in the page", seen === late && guess === 640 && now === 480, guess + " then " + now);
     box.remove();
   }
 
@@ -538,7 +543,7 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     await motion();
     await phone();
     await zoomed();
-    await firstDraw();
+    firstDraw();
     await source();
     stage.replaceChildren();
     var v = document.querySelector(T("verdict"));
