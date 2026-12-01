@@ -357,6 +357,7 @@ MySQL 8 database `shelfwatch`; all tables defined in `sql/schema.sql` (reference
 
 Rules:
 - Test weeks only (`2011-10-10` to `2011-11-28`). Same starting stock and demand across all policies.
+- `best_model` and `best_model_safety` use the served blend (`ensemble` in `predictions.csv`); the file has no model column. `best_model_safety` sizes its safety stock from that model's per-product validation errors in `models/oof_val_predictions.csv` (FR-M-10), never from test errors (CR-019).
 
 ### C15. `data/processed/policy_backtest_weekly.csv`
 **Producer:** M3 | **Consumers:** API, Analysis board
@@ -394,3 +395,4 @@ Rules:
 | 20 Nov 2026 | Single stakeholder decided: risk items gain `action`; model-info gains `policy_backtest`; C14 added | Team |
 | 21 Nov 2026 | Task E7: Formally merged CONTRACTS_ADDENDUM.md into CONTRACTS.md; added C8–C12 mock generators and schema verification tests in test_contracts.py | Team (Task E7) |
 | 1 Dec 2026 | CR-006: model-info gains `features`, `components`, `data_version`, `data_to`, `forecast_week`, `fold_scores`; `trained_on` defined; C5 lists the keys and files the API reads | Proposed (Task B3a) |
+| 1 Dec 2026 | CR-019: C14 states the model behind `best_model` and the source of its safety-stock sigma; columns unchanged | Proposed (Task M16) |

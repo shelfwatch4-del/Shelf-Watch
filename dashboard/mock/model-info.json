@@ -472,19 +472,19 @@
    "policy": "best_model",
    "lead_time_weeks": 1,
    "abc_class": "ALL",
-   "fill_rate": 0.7998,
-   "stockout_weeks": 209,
-   "avg_on_hand": 221.19,
-   "unmet_units": 47263.1
+   "fill_rate": 0.7992,
+   "stockout_weeks": 215,
+   "avg_on_hand": 218.93,
+   "unmet_units": 47405.8
   },
   {
    "policy": "best_model_safety",
    "lead_time_weeks": 1,
    "abc_class": "ALL",
-   "fill_rate": 0.9451,
-   "stockout_weeks": 47,
-   "avg_on_hand": 465.44,
-   "unmet_units": 12957.8
+   "fill_rate": 0.9465,
+   "stockout_weeks": 46,
+   "avg_on_hand": 458.99,
+   "unmet_units": 12639.8
   },
   {
    "policy": "naive",
@@ -508,19 +508,19 @@
    "policy": "best_model",
    "lead_time_weeks": 2,
    "abc_class": "ALL",
-   "fill_rate": 0.8067,
-   "stockout_weeks": 191,
-   "avg_on_hand": 247.07,
-   "unmet_units": 45649.1
+   "fill_rate": 0.8052,
+   "stockout_weeks": 198,
+   "avg_on_hand": 242.69,
+   "unmet_units": 45999.3
   },
   {
    "policy": "best_model_safety",
    "lead_time_weeks": 2,
    "abc_class": "ALL",
-   "fill_rate": 0.9348,
-   "stockout_weeks": 54,
-   "avg_on_hand": 521.57,
-   "unmet_units": 15390.5
+   "fill_rate": 0.9352,
+   "stockout_weeks": 56,
+   "avg_on_hand": 514.63,
+   "unmet_units": 15299.9
   }
  ],
  "library_versions": {

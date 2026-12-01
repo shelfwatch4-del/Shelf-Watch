@@ -817,7 +817,7 @@
     ]);
     return [
       best ? headline("The highest fill rate for " + who + " is " + pct(best.fill_rate, 1) + ", from " + best.policy + " with a lead time of " + weeksText(best.lead_time_weeks) + ".") : null,
-      hint("Each policy was replayed over the test weeks with the stated lead time. Fill rate is the share of demand met from stock."),
+      hint("Each policy was replayed over the test weeks with the stated lead time. Fill rate is the share of demand met from stock. best_model and best_model_safety use the served blend (ensemble); the safety stock is sized from its validation errors."),
       C.asTable(chart, rows, [
         { key: "policy", label: "Policy", type: "name" },
         { key: "lead_time_weeks", label: "Lead time (weeks)", type: "num" },

@@ -160,7 +160,7 @@ Why "mean of folds" and "pooled" differ:
 
 Tuning ran 180 trials in total (`models/tuning_trials.csv`).
 
-### Stock policy backtest: not a result of the served model
+### Stock policy backtest of the served blend
 
 `data/processed/policy_backtest.csv`, lead time of one week, all products:
 
@@ -168,15 +168,16 @@ Tuning ran 180 trials in total (`models/tuning_trials.csv`).
 |---|---|---|---|
 | `naive` | 83.75% | 172 | 342.77 |
 | `moving_avg_4` | 78.92% | 239 | 227.13 |
-| `best_model` | 79.98% | 209 | 221.19 |
-| `best_model_safety` | 94.51% | 47 | 465.44 |
+| `best_model` | 79.92% | 215 | 218.93 |
+| `best_model_safety` | 94.65% | 46 | 458.99 |
 
-- The file does not record which model `best_model` used.
-- `docs/BACKTEST.md` says it used LightGBM.
-- A re-run in memory on 2026-12-01 matched these `best_model` rows with `ridge_raw`, not with LightGBM.
-- Either way it is not the served blend. Do not quote these rows as the blend's result.
-- These rows were written before CR-003 changed the test predictions of the last two weeks, and have not been rerun.
-- Without safety stock, `best_model` filled less demand than `naive`, and held less stock.
+- `best_model` and `best_model_safety` use the served blend (`ensemble`). The file has no model column; `docs/BACKTEST.md` names the model (CR-019).
+- The safety stock is sized from each product's validation errors of the blend. No policy uses test errors.
+- The blend was chosen on those validation folds, so the safety stock may be a little small.
+- Without safety stock, `best_model` filled less demand than `naive` (79.92% against 83.75%) and held less stock (218.93 against 342.77 units).
+- Ridge alone was replayed the same way, as a check. Without safety stock the blend had 215 and 198 stockout weeks against 211 and 191 for ridge, at lead times of one and two weeks. So the blend is slightly worse there.
+- With safety stock the blend had 46 and 56 stockout weeks against 49 and 56 for ridge.
+- No significance test is recorded for any of these gaps.
 
 ## 6. Uncertainty: the p10 to p90 range
 
@@ -277,14 +278,15 @@ When the blend is outside the calibrated range, an end of the served range is th
 What we would do next: fit the range around the served blend, then measure the coverage of exactly what is served.
 
 **The database is behind the files.**
-It has not been reloaded since CR-003 and CR-018. The analysis screens read its tables and show older numbers.
+It has not been reloaded since CR-003, CR-018 and CR-019. The analysis screens read its tables and show older numbers.
 Forecast, risk and plan screens read the new files once the API restarts.
 The explain panel stretches the old stored range around the new forecast, so its range can differ from the Predict page until the reload.
 What we would do next: reload the database and refresh the dashboard mock data.
 
-**The backtest does not test the served model.**
-The saved file, `docs/BACKTEST.md` and the default command do not agree on the model.
-What we would do next: run the backtest with the blend, save the model name in the file and correct the document.
+**The backtest is a short replay.**
+It covers eight test weeks of one holiday season, and tries one service level.
+The result files do not name their model.
+What we would do next: replay a second season, try other service levels and add a model column to the file.
 
 **Some older text is out of date.**
 `models/chosen_groups.json` names `random_forest_raw` as the served model.
@@ -319,6 +321,7 @@ The "open point" follows `CHANGE_REQUESTS.md`. There is no entry numbered CR-014
 | CR-016 | Fold scores per trial are missing | Save them, or amend the requirement |
 | CR-017 | The file says the dashboard part is not done. Task F17 did it. A database reload is not recorded | Reload the table, agree the change and update the file |
 | CR-018 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
+| CR-019 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
 
 ## 9. Privacy
 
@@ -363,7 +366,7 @@ python -m src.backtest
 ```
 
 - The full chain was not run when this card was written, so an exact rebuild is not confirmed.
-- The last command also rewrites `docs/BACKTEST.md`, and its defaults do not reproduce the saved backtest file.
+- The last command also rewrites `docs/BACKTEST.md`. Its default model is the served blend.
 
 Tests that guard the files:
 
@@ -374,6 +377,7 @@ Tests that guard the files:
 | `test_saved_model_fresh_process_exact_reproduction` | A saved model gives the same forecast in a new process |
 | `test_saved_models_reload_and_reproduce_predictions` | Saving and reloading quantile models keeps their output (uses small made-up data, not the saved files) |
 | `test_no_leakage_from_future` | Features do not use future weeks |
+| `test_stored_backtest_is_the_blend_run` | The saved backtest files are what the code gives for the served blend |
 | `tests/test_result_files.py` and `tests/test_contracts.py` | Result files keep their agreed shape |
 | `tests/test_model_card.py` | The numbers in this card match the files |
 

@@ -145,10 +145,10 @@ class PolicyBacktestEntry(BaseSchema):
                 "policy": "best_model_safety",
                 "lead_time_weeks": 1,
                 "abc_class": "ALL",
-                "fill_rate": 0.9451,
-                "stockout_weeks": 47,
-                "avg_on_hand": 465.44,
-                "unmet_units": 12957.8,
+                "fill_rate": 0.9465,
+                "stockout_weeks": 46,
+                "avg_on_hand": 458.99,
+                "unmet_units": 12639.8,
             }
         }
     )
@@ -272,10 +272,10 @@ class ModelInfoResponse(BaseSchema):
                         "policy": "best_model_safety",
                         "lead_time_weeks": 1,
                         "abc_class": "ALL",
-                        "fill_rate": 0.9451,
-                        "stockout_weeks": 47,
-                        "avg_on_hand": 465.44,
-                        "unmet_units": 12957.8,
+                        "fill_rate": 0.9465,
+                        "stockout_weeks": 46,
+                        "avg_on_hand": 458.99,
+                        "unmet_units": 12639.8,
                     }
                 ],
                 "library_versions": {

@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from src.backtest import run_policy_backtest
 from src.features import PRIOR_YEAR_TOPUP_WEEKS, build_features, build_future_features, prior_year_topup
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,8 +33,6 @@ SECTIONS = [
     "Reproducibility",
     "Three honest points to say in the viva",
 ]
-# Dated checks made in memory while writing the card. No project file stores them.
-IN_MEMORY = ["A re-run in memory on 2026-12-01"]
 
 
 def _text(path: str) -> str:
@@ -227,8 +226,53 @@ for _policy in ("naive", "moving_avg_4", "best_model", "best_model_safety"):
     pair(f"backtest {_policy}", BACKTEST, "| `{}` | {:.2%} | {} | {:.2f} |",
          lambda p=_policy: (lambda r: (p, float(r["fill_rate"]), int(r["stockout_weeks"]), float(r["avg_on_hand"])))(
              _row(BACKTEST, policy=p, lead_time_weeks=1, abc_class="ALL")))
-pair("backtest document model", "docs/BACKTEST.md", "says it used {}.",
-     lambda: _find("docs/BACKTEST.md", r"forecast\}_\{\\text\{(LightGBM)\}\}"))
+pair("backtest document model", "docs/BACKTEST.md", "use the served blend (`{}`)",
+     lambda: _find("docs/BACKTEST.md", r"`best_model_safety`:\*\* `(\w+)` \(the served blend\)"))
+
+
+def _backtest_row(policy: str) -> dict:
+    return _row(BACKTEST, policy=policy, lead_time_weeks=1, abc_class="ALL")
+
+
+def _against_naive() -> tuple:
+    own, naive = _backtest_row("best_model"), _backtest_row("naive")
+    values = tuple(float(r[k]) for k in ("fill_rate", "avg_on_hand") for r in (own, naive))
+    assert values[0] < values[1] and values[2] < values[3], "best_model is no longer below naive on both"
+    return values
+
+
+pair("backtest against naive", BACKTEST,
+     "filled less demand than `naive` ({:.2%} against {:.2%}) and held less stock ({:.2f} against {:.2f} units)",
+     _against_naive)
+
+
+@lru_cache(maxsize=None)
+def _stockout_weeks(policy: str) -> tuple[int, ...]:
+    """Stockout weeks of the blend (stored) then of ridge (replayed in memory), at lead times 1 and 2."""
+    def read(path: str) -> pd.DataFrame:
+        return pd.read_csv(ROOT / path, dtype={"product_id": str})
+
+    ridge = run_policy_backtest(
+        read("data/processed/predictions.csv"), _parquet(WEEKLY), read(FORECAST),
+        intelligence=read("data/processed/product_intelligence.csv"), best_model_name="ridge_raw",
+        oof_val=read(OOF), segments=read("data/processed/product_segments.csv"),
+    ).set_index(["policy", "lead_time_weeks", "abc_class"])["stockout_weeks"]
+    stored = tuple(int(_row(BACKTEST, policy=policy, lead_time_weeks=n, abc_class="ALL")["stockout_weeks"]) for n in (1, 2))
+    return (*stored, *(int(ridge[(policy, n, "ALL")]) for n in (1, 2)))
+
+
+def _worse_without_safety() -> tuple:
+    values = _stockout_weeks("best_model")
+    assert values[0] > values[2] and values[1] > values[3], "the blend is no longer worse than ridge"
+    return values
+
+
+pair("backtest against ridge", "data/processed/predictions.csv",
+     "the blend had {} and {} stockout weeks against {} and {} for ridge, at lead times of one and two weeks",
+     _worse_without_safety)
+pair("backtest against ridge with safety", "data/processed/predictions.csv",
+     "With safety stock the blend had {} and {} stockout weeks against {} and {} for ridge",
+     lambda: _stockout_weeks("best_model_safety"))
 
 # 6: uncertainty
 srs("quantile requirement", "quantile models ({})", r"\| (FR-M-13) \|")
@@ -374,7 +418,7 @@ def _check(name, source, template, values, text) -> str | None:
 def _unchecked(text: str) -> list[str]:
     """Every line holding a digit that no pair, name or dated check covers."""
     covered = bytearray(len(text))
-    spans = [p[2].format(*p[3]()) for p in PAIRS] + IN_MEMORY
+    spans = [p[2].format(*p[3]()) for p in PAIRS]
     for span in spans:
         for found in re.finditer(re.escape(span), text):
             covered[found.start():found.end()] = b"\x01" * (found.end() - found.start())

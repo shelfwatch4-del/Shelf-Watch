@@ -3,6 +3,11 @@
 Simulates weekly-review order-up-to policies across the test period (2011-10-10
 to 2011-11-28) to measure fill rate, stockout weeks, and inventory holding
 for the Retail Inventory and Replenishment Manager.
+
+The ``best_model`` policies use one named model, by default the served blend
+(``ensemble``). The safety stock of ``best_model_safety`` uses that model's own
+VALIDATION errors from models/oof_val_predictions.csv (rule FR-M-10). No policy
+uses test errors: the test weeks are only replayed and scored.
 """
 
 from __future__ import annotations
@@ -15,14 +20,8 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from src.features import FEATURE_COLUMNS, build_features
-from src.train import (
-    DEFAULT_TEST_START,
-    make_model,
-    predict_moving_avg_4,
-    predict_naive,
-    split_chronological,
-)
+from src.results import compute_product_sigma_error
+from src.train import DEFAULT_TEST_START
 
 POLICIES: tuple[str, ...] = (
     "naive",
@@ -55,6 +54,9 @@ C15_COLUMNS: list[str] = [
 
 DEFAULT_PROCESSED_DIR = Path("data/processed")
 DEFAULT_MOCK_DIR = Path("data/mock")
+DEFAULT_MODELS_DIR = Path("models")
+# The served blend, under the name it has in predictions.csv and oof_val_predictions.csv
+DEFAULT_BEST_MODEL = "ensemble"
 
 
 def compute_starting_stock(
@@ -91,30 +93,42 @@ def compute_starting_stock(
     return starting_stock
 
 
+def resolve_best_model(
+    predictions: pd.DataFrame,
+    oof_val: pd.DataFrame,
+    best_model_name: str = DEFAULT_BEST_MODEL,
+) -> str:
+    """Return ``best_model_name`` if it can be backtested, else raise. Nothing is substituted.
+
+    A model can be backtested when it has test predictions (C2) and validation
+    errors (oof_val_predictions.csv).
+    """
+    if "split" in predictions.columns:
+        predictions = predictions[predictions["split"] == "test"]
+    available = sorted(set(predictions["model_name"].astype(str)) & set(oof_val["candidate"].astype(str)))
+    if best_model_name not in available:
+        raise ValueError(
+            f"Unknown best model {best_model_name!r}: it needs test predictions and validation errors. "
+            f"Available models: {', '.join(available) or 'none'}."
+        )
+    return best_model_name
+
+
 def compute_sigma_map(
-    forecast_meta: pd.DataFrame | None,
-    predictions: pd.DataFrame | None = None,
-    default_sigma: float = 10.0,
+    oof_val: pd.DataFrame,
+    segments: pd.DataFrame,
+    model_name: str = DEFAULT_BEST_MODEL,
 ) -> dict[str, float]:
-    """Map product_id to error standard deviation (sigma_error)."""
-    sigma_map: dict[str, float] = {}
-    if forecast_meta is not None and "sigma_error" in forecast_meta.columns:
-        for _, row in forecast_meta.iterrows():
-            pid = str(row["product_id"])
-            sigma_map[pid] = max(0.0, float(row["sigma_error"]))
+    """Map product_id to the model's validation error spread (sigma_error, rule FR-M-10).
 
-    if predictions is not None and ("val" in predictions.get("split", pd.Series()).values):
-        val_preds = predictions[predictions["split"] == "val"]
-        if not val_preds.empty and "actual" in val_preds.columns and "predicted" in val_preds.columns:
-            val_preds = val_preds.copy()
-            val_preds["err"] = val_preds["predicted"] - val_preds["actual"]
-            val_stds = val_preds.groupby("product_id")["err"].std(ddof=1).to_dict()
-            for pid, s in val_stds.items():
-                pid_str = str(pid)
-                if pid_str not in sigma_map and not np.isnan(s):
-                    sigma_map[pid_str] = max(0.0, float(s))
-
-    return sigma_map
+    Uses only validation (out-of-fold) errors, never test errors. Rounded to 2
+    decimals, so for the blend it equals sigma_error in next_week_forecast.csv.
+    """
+    if model_name not in set(oof_val["candidate"]):
+        # compute_product_sigma_error would otherwise fall back to ridge_raw
+        raise ValueError(f"No validation errors for model {model_name!r}.")
+    sigma = compute_product_sigma_error(oof_val, segments, best_candidate=model_name)
+    return {pid: round(value, 2) for pid, value in sigma.items()}
 
 
 def compute_abc_mapping(
@@ -242,8 +256,11 @@ def run_policy_backtest(
     forecast_meta: pd.DataFrame,
     intelligence: pd.DataFrame | None = None,
     lead_times: tuple[int, ...] = (1, 2),
-    best_model_name: str | None = None,
+    best_model_name: str = DEFAULT_BEST_MODEL,
     return_weekly: bool = False,
+    *,
+    oof_val: pd.DataFrame,
+    segments: pd.DataFrame,
 ) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame]:
     """Run replenishment-policy backtest for test weeks (FR-R-9, Contract C14/C15).
 
@@ -254,15 +271,21 @@ def run_policy_backtest(
     weekly:
         Contract C1 DataFrame (product_id, week_start, units, ...).
     forecast_meta:
-        Contract C4 DataFrame (product_id, sigma_error, avg_weekly_units_train, ...).
+        Contract C4 DataFrame (product_id, avg_weekly_units_train, ...); used for starting stock.
     intelligence:
         Optional Contract C11 DataFrame with product_id and abc_class.
     lead_times:
         Tuple of lead times in weeks to simulate (default (1, 2)).
     best_model_name:
-        Underlying model to use for 'best_model' policy (e.g. 'lightgbm' or 'ridge').
+        Model behind both 'best_model' policies, as named in predictions (default 'ensemble').
+        An unknown name raises ValueError listing the available names.
     return_weekly:
         If True, returns tuple (summary_df, weekly_df). If False, returns summary_df.
+    oof_val:
+        models/oof_val_predictions.csv (product_id, week_start, actual, predicted, candidate).
+        The safety-stock sigma comes from these validation errors.
+    segments:
+        product_segments.csv (product_id, segment) for the pooled-sigma fallback.
 
     Returns
     -------
@@ -277,24 +300,15 @@ def run_policy_backtest(
     preds_df["week_start"] = pd.to_datetime(preds_df["week_start"])
     preds_df = preds_df.sort_values(["product_id", "week_start"])
 
-    # Determine which model represents 'best_model'
-    available_models = set(preds_df["model_name"].unique())
-    if best_model_name is not None and best_model_name in available_models:
-        resolved_best_model = best_model_name
-    elif "best_model" in available_models:
-        resolved_best_model = "best_model"
-    elif "lightgbm" in available_models:
-        resolved_best_model = "lightgbm"
-    elif "ridge" in available_models:
-        resolved_best_model = "ridge"
-    else:
-        # Fall back to first non-baseline or first available
-        non_baselines = [m for m in available_models if m not in ("naive", "moving_avg_4")]
-        resolved_best_model = non_baselines[0] if non_baselines else next(iter(available_models))
+    resolved_best_model = resolve_best_model(preds_df, oof_val, best_model_name)
 
     # Pre-compute starting stock & sigma maps
     starting_stocks = compute_starting_stock(weekly, forecast_meta)
-    sigma_map = compute_sigma_map(forecast_meta, predictions)
+    sigma_map = compute_sigma_map(oof_val, segments, resolved_best_model)
+    best_products = preds_df.loc[preds_df["model_name"] == resolved_best_model, "product_id"]
+    without_sigma = sorted(set(best_products) - set(sigma_map))
+    if without_sigma:
+        raise ValueError(f"No validation sigma for products: {', '.join(without_sigma)}.")
 
     # Determine ABC class per product
     abc_map: dict[str, str] = {}
@@ -320,7 +334,7 @@ def run_policy_backtest(
         for pid, group in pol_preds.groupby("product_id", sort=True):
             pid_str = str(pid)
             init_stock = starting_stocks.get(pid_str, 0.0)
-            sigma = sigma_map.get(pid_str, 10.0)
+            sigma = sigma_map[pid_str] if policy == "best_model_safety" else 0.0
 
             prod_data = pd.DataFrame(
                 {
@@ -422,61 +436,37 @@ def run_policy_backtest(
     return summary_df
 
 
-def generate_missing_predictions(
-    weekly_path: Path,
-    closed_weeks_path: Path,
-    output_predictions_path: Path,
-) -> pd.DataFrame:
-    """Generate real predictions for all 100 products (C2) if missing on disk."""
-    print("Generating full predictions table for 100 products...")
-    weekly = pd.read_parquet(weekly_path)
-    closed = pd.read_csv(closed_weeks_path) if closed_weeks_path.exists() else pd.DataFrame()
-    features_df = build_features(weekly, closed_weeks=closed)
-    train_df, test_df = split_chronological(features_df, test_start=DEFAULT_TEST_START)
+def _versus(own: pd.Series, other: pd.Series) -> str:
+    """Plain comparison of two summary rows on the three measures."""
 
-    y_train = train_df["target"].to_numpy(dtype=np.float64)
+    def word(diff: float, more: str, less: str) -> str:
+        return more if diff > 0 else less
 
-    models_to_fit = {
-        "ridge": make_model("ridge", params=None),
-        "random_forest": make_model("random_forest", params=None),
-        "lightgbm": make_model("lightgbm", params=None),
-    }
-
-    pred_records: list[dict[str, Any]] = []
-
-    # Baselines test
-    naive_test = predict_naive(test_df)
-    ma4_test = predict_moving_avg_4(test_df)
-
-    for idx, (_, row) in enumerate(test_df.iterrows()):
-        pid = str(row["product_id"])
-        ws = row["week_start"].strftime("%Y-%m-%d") if hasattr(row["week_start"], "strftime") else str(row["week_start"])[:10]
-        act = float(row["target"])
-        pred_records.append({"product_id": pid, "week_start": ws, "actual": act, "predicted": float(naive_test[idx]), "model_name": "naive", "split": "test"})
-        pred_records.append({"product_id": pid, "week_start": ws, "actual": act, "predicted": float(ma4_test[idx]), "model_name": "moving_avg_4", "split": "test"})
-
-    # ML models test
-    for m_name, model in models_to_fit.items():
-        model.fit(train_df[FEATURE_COLUMNS], y_train)
-        preds = np.clip(model.predict(test_df[FEATURE_COLUMNS]), 0.0, None)
-        for idx, (_, row) in enumerate(test_df.iterrows()):
-            pid = str(row["product_id"])
-            ws = row["week_start"].strftime("%Y-%m-%d") if hasattr(row["week_start"], "strftime") else str(row["week_start"])[:10]
-            act = float(row["target"])
-            pred_records.append({"product_id": pid, "week_start": ws, "actual": act, "predicted": float(preds[idx]), "model_name": m_name, "split": "test"})
-
-    preds_df = pd.DataFrame(pred_records, columns=["product_id", "week_start", "actual", "predicted", "model_name", "split"])
-    output_predictions_path.parent.mkdir(parents=True, exist_ok=True)
-    preds_df.to_csv(output_predictions_path, index=False)
-    print(f"Saved generated predictions to {output_predictions_path} ({len(preds_df)} rows)")
-    return preds_df
+    fill = (own["fill_rate"] - other["fill_rate"]) * 100
+    weeks = int(own["stockout_weeks"] - other["stockout_weeks"])
+    stock = own["avg_on_hand"] - other["avg_on_hand"]
+    parts = [
+        f"fill rate {own['fill_rate']:.2%} against {other['fill_rate']:.2%}"
+        + (f" ({abs(fill):.2f} points {word(fill, 'higher', 'lower')})" if fill else " (the same)"),
+        f"{own['stockout_weeks']} stockout weeks against {other['stockout_weeks']}"
+        + (f" ({abs(weeks)} {word(weeks, 'more', 'fewer')})" if weeks else " (the same)"),
+        f"{own['avg_on_hand']:.1f} units on hand against {other['avg_on_hand']:.1f}"
+        + (f" ({abs(stock):.1f} {word(stock, 'more', 'less')})" if stock else " (the same)"),
+    ]
+    return "; ".join(parts)
 
 
 def generate_backtest_report(
     summary_df: pd.DataFrame,
-    lead_times: tuple[int, ...] = (1, 2),
+    model_name: str,
+    val_weeks: tuple[str, str],
 ) -> str:
-    """Format markdown content for docs/BACKTEST.md using real empirical numbers."""
+    """Format markdown content for docs/BACKTEST.md from the summary rows.
+
+    ``model_name`` is the model behind both 'best_model' policies; ``val_weeks``
+    are the first and last validation week behind its safety-stock sigma.
+    """
+    model = f"`{model_name}`" + (" (the served blend)" if model_name == DEFAULT_BEST_MODEL else "")
     lines: list[str] = [
         "# Replenishment-Policy Backtest (FR-R-9)",
         "",
@@ -484,6 +474,7 @@ def generate_backtest_report(
         "> **SRS Reference:** FR-R-9, Section 1.6, Section 6.2  ",
         "> **Contracts:** C14 (`policy_backtest.csv`), C15 (`policy_backtest_weekly.csv`)  ",
         "> **Period:** 8 full test weeks (`2011-10-10` to `2011-11-28`, 100 products, 800 product-weeks)  ",
+        f"> **Model behind `best_model` and `best_model_safety`:** {model}  ",
         "",
         "## 1. Executive Summary",
         "",
@@ -494,8 +485,9 @@ def generate_backtest_report(
         "- **Policies Evaluated:**",
         "  1. `naive`: Orders up to $(L + 1) \\times \\text{lag}_1$.",
         "  2. `moving_avg_4`: Orders up to $(L + 1) \\times \\text{roll\\_mean}_4$.",
-        "  3. `best_model`: Orders up to $(L + 1) \\times \\text{forecast}_{\\text{LightGBM}}$ (unbuffered point forecast).",
-        "  4. `best_model_safety`: Orders up to $(L + 1) \\times \\text{forecast}_{\\text{LightGBM}} + z \\times \\sigma_{\\text{error}} \\times \\sqrt{L + 1}$ ($z = 1.6449$ for 95% service level).",
+        f"  3. `best_model`: Orders up to $(L + 1) \\times \\text{{forecast}}$, the point forecast of {model} with no buffer.",
+        "  4. `best_model_safety`: Orders up to $(L + 1) \\times \\text{forecast} + z \\times \\sigma_{\\text{error}} \\times \\sqrt{L + 1}$ ($z = 1.6449$ for a 95% cycle service level), with the same forecast.",
+        f"- **Where $\\sigma_{{\\text{{error}}}}$ comes from:** per product, the standard deviation of the errors (predicted minus actual) of `{model_name}` on the **validation** weeks `{val_weeks[0]}` to `{val_weeks[1]}`, from `models/oof_val_predictions.csv` (FR-M-10: a product with fewer than 6 validation rows uses the pooled value of its volume segment). No policy uses test errors. Model choices were made on these validation folds, so sigma may be a little small.",
         "",
         "> [!IMPORTANT]",
         "> **Simplification Note (SRS 6.4 & FR-R-9):**",
@@ -536,61 +528,45 @@ def generate_backtest_report(
     else:
         lines.append("| *No ABC class breakdown provided* | - | - | - | - | - | - |")
 
-    # Analysis narrative computed dynamically from summary_df
-    l1_all = summary_df[(summary_df["abc_class"] == "ALL") & (summary_df["lead_time_weeks"] == 1)].set_index("policy")
-    l2_all = summary_df[(summary_df["abc_class"] == "ALL") & (summary_df["lead_time_weeks"] == 2)].set_index("policy")
+    # Analysis narrative: every comparison and number is read from summary_df
+    rows = {(r["policy"], int(r["lead_time_weeks"]), r["abc_class"]): r for _, r in summary_df.iterrows()}
+    leads = sorted({int(v) for v in all_rows["lead_time_weeks"]})
 
-    b_safety_fill_l1 = float(l1_all.loc["best_model_safety", "fill_rate"]) if "best_model_safety" in l1_all.index else 0.95
-    b_safety_fill_l2 = float(l2_all.loc["best_model_safety", "fill_rate"]) if "best_model_safety" in l2_all.index else 0.95
-    b_safety_so = int(l1_all.loc["best_model_safety", "stockout_weeks"]) if "best_model_safety" in l1_all.index else 0
-    b_safety_oh = float(l1_all.loc["best_model_safety", "avg_on_hand"]) if "best_model_safety" in l1_all.index else 0.0
+    lines.extend(["", "---", "", "## 4. Manager's Trade-Off Analysis", "", "### 1. Which Policy Has the Highest Fill Rate?"])
+    for lead in leads:
+        at_lead = all_rows[all_rows["lead_time_weeks"] == lead]
+        top = at_lead.loc[at_lead["fill_rate"].idxmax()]
+        lines.append(f"- $L={lead}$: `{top['policy']}`, with {top['fill_rate']:.2%}.")
+    lines.append("")
+    lines.append("The safety stock is sized for a 95% cycle service level. That is a different measure from the fill rate.")
 
-    bm_fill = float(l1_all.loc["best_model", "fill_rate"]) if "best_model" in l1_all.index else 0.0
-    bm_so = int(l1_all.loc["best_model", "stockout_weeks"]) if "best_model" in l1_all.index else 0
-    bm_oh = float(l1_all.loc["best_model", "avg_on_hand"]) if "best_model" in l1_all.index else 0.0
+    lines.extend(["", "### 2. What the Safety Stock Buys and Costs (`best_model_safety` against `best_model`)"])
+    for lead in leads:
+        safe, plain = rows.get(("best_model_safety", lead, "ALL")), rows.get(("best_model", lead, "ALL"))
+        if safe is not None and plain is not None:
+            lines.append(f"- $L={lead}$: {_versus(safe, plain)}.")
 
-    ma4_fill = float(l1_all.loc["moving_avg_4", "fill_rate"]) if "moving_avg_4" in l1_all.index else 0.0
-    ma4_so = int(l1_all.loc["moving_avg_4", "stockout_weeks"]) if "moving_avg_4" in l1_all.index else 0
-    ma4_oh = float(l1_all.loc["moving_avg_4", "avg_on_hand"]) if "moving_avg_4" in l1_all.index else 0.0
+    lines.extend(["", "### 3. The Forecast Without Safety Stock (`best_model` against the baselines)"])
+    for lead in leads:
+        own = rows.get(("best_model", lead, "ALL"))
+        for baseline in ("naive", "moving_avg_4"):
+            other = rows.get((baseline, lead, "ALL"))
+            if own is not None and other is not None:
+                lines.append(f"- $L={lead}$, against `{baseline}`: {_versus(own, other)}.")
 
-    naive_fill = float(l1_all.loc["naive", "fill_rate"]) if "naive" in l1_all.index else 0.0
-    naive_so = int(l1_all.loc["naive", "stockout_weeks"]) if "naive" in l1_all.index else 0
-    naive_oh = float(l1_all.loc["naive", "avg_on_hand"]) if "naive" in l1_all.index else 0.0
-
-    so_reduction_pct = ((bm_so - b_safety_so) / bm_so * 100) if bm_so > 0 else 0.0
-    added_oh = max(0.0, b_safety_oh - bm_oh)
-    pt_forecast_diff_pp = abs(bm_fill - ma4_fill) * 100
-
-    lines.extend(
-        [
-            "",
-            "---",
-            "",
-            "## 4. Manager's Trade-Off Analysis",
-            "",
-            "### 1. Which Policy Wins on Fill Rate?",
-            f"**`best_model_safety` decisively wins on service level**, delivering **{b_safety_fill_l1:.2%}** fill rate at $L=1$ (and **{b_safety_fill_l2:.2%}** at $L=2$), closely tracking the manager's target 95% service level.",
-            f"Stockout weeks plummet from **{bm_so}** down to **{b_safety_so}** at $L=1$ (a **{so_reduction_pct:.1f}% reduction in stockout occurrences** across the 800 product-weeks).",
-            "",
-            "### 2. At What Cost in On-Hand Stock?",
-            f"Achieving this 93%+ service level requires holding **{b_safety_oh:.1f} average on-hand units**, compared to **{bm_oh:.1f} units** for raw `best_model`, **{ma4_oh:.1f} units** for `moving_avg_4`, and **{naive_oh:.1f} units** for `naive`.",
-            f"This additional inventory (~{added_oh:.1f} units per product over raw best model) represents the required safety buffer to absorb retail demand volatility and Q4 seasonal peaks without losing sales.",
-            "",
-            "### 3. Comparison of Unbuffered Point Forecasts (Differences Are Small)",
-            f"- **Point forecast differences are small:** `best_model` achieves a fill rate of **{bm_fill:.2%}**, which is virtually identical to `moving_avg_4` at **{ma4_fill:.2%}** (a negligible difference of {pt_forecast_diff_pp:.2f} percentage points), while holding similar ending inventory ({bm_oh:.1f} vs {ma4_oh:.1f} units).",
-            f"- **Why `naive` achieves a higher fill rate ({naive_fill:.2%}) without safety stock:** In a Q4 seasonal surge where demand rises week over week, a 1-week lag systematically orders more inventory than a smoothed or mean-reverting forecast. However, this higher fill rate comes at the cost of carrying **{naive_oh:.1f} average units** (+{naive_oh - bm_oh:.1f} units, or ~{((naive_oh - bm_oh) / bm_oh * 100):.1f}% more stock than `best_model`).",
-            "- **The core empirical insight:** No unbuffered point forecast alone delivers acceptable retail availability (all hover between 78% and 84% fill rate with 172 to 239 stockout weeks). The true driver of retail availability is **safety stock buffering forecast error**, which lifts availability to >93% while keeping stockouts under 55.",
-            "",
-            "---",
-            "",
-            "## 5. Stakeholder Recommendation",
-            "",
-            "1. **Adopt `best_model_safety` for Class A products:** The cost of lost sales on high-revenue Class A items far outweighs the carrying cost of safety stock.",
-            "2. **Maintain Lean Buffers for Class C:** For intermittent or slow-moving Class C items, the manager should dial down the target service level (e.g. to 85% or 90%) to prevent cash lock-up in dead stock.",
-            "3. **Monitor Lead Time Inflation:** Increasing supplier lead time from $L=1$ to $L=2$ increases ending stock requirements by ~12% while lowering unbuffered fill rates. Prompt ordering via the Home Action list is vital.",
-            "",
-        ]
-    )
+    lines.extend(["", "---", "", "## 5. Stakeholder Recommendation", ""])
+    advice: list[str] = []
+    safe_a = [(lead, rows.get(("best_model_safety", lead, "A")), rows.get(("best_model", lead, "A"))) for lead in leads]
+    for lead, safe, plain in safe_a:
+        if safe is not None and plain is not None:
+            advice.append(f"**Class A, $L={lead}$:** consider `best_model_safety` first. Against `best_model`: {_versus(safe, plain)}.")
+    advice.append("**Class C:** a lower service level for slow-moving items would hold less stock. This backtest did not test other service levels.")
+    if len(leads) > 1:
+        first, last = rows.get(("best_model_safety", leads[0], "ALL")), rows.get(("best_model_safety", leads[-1], "ALL"))
+        if first is not None and last is not None:
+            advice.append(f"**Lead time:** for `best_model_safety`, $L={leads[-1]}$ against $L={leads[0]}$ gives {_versus(last, first)}.")
+    lines.extend(f"{i}. {text}" for i, text in enumerate(advice, 1))
+    lines.append("")
 
     return "\n".join(lines) + "\n"
 
@@ -604,8 +580,10 @@ def main() -> None:
     parser.add_argument("--intelligence", type=Path, default=DEFAULT_PROCESSED_DIR / "product_intelligence.csv")
     parser.add_argument("--output", type=Path, default=DEFAULT_PROCESSED_DIR / "policy_backtest.csv")
     parser.add_argument("--output-weekly", type=Path, default=DEFAULT_PROCESSED_DIR / "policy_backtest_weekly.csv")
+    parser.add_argument("--oof-predictions", type=Path, default=DEFAULT_MODELS_DIR / "oof_val_predictions.csv")
+    parser.add_argument("--segments", type=Path, default=DEFAULT_PROCESSED_DIR / "product_segments.csv")
     parser.add_argument("--docs-output", type=Path, default=Path("docs/BACKTEST.md"))
-    parser.add_argument("--best-model-name", type=str, default="lightgbm")
+    parser.add_argument("--best-model-name", type=str, default=DEFAULT_BEST_MODEL)
 
     args = parser.parse_args()
 
@@ -614,22 +592,13 @@ def main() -> None:
     forecast_meta_path = args.forecast_meta if args.forecast_meta.exists() else DEFAULT_MOCK_DIR / "next_week_forecast.csv"
     intelligence_path = args.intelligence if args.intelligence.exists() else DEFAULT_MOCK_DIR / "product_intelligence.csv"
 
-    # If predictions.csv does not exist in processed or mock, generate it
     if not args.predictions.exists():
-        if (DEFAULT_MOCK_DIR / "predictions.csv").exists() and not weekly_path.exists():
-            predictions_path = DEFAULT_MOCK_DIR / "predictions.csv"
-            preds_df = pd.read_csv(predictions_path)
-        else:
-            preds_df = generate_missing_predictions(
-                weekly_path=weekly_path,
-                closed_weeks_path=DEFAULT_PROCESSED_DIR / "closed_weeks.csv",
-                output_predictions_path=args.predictions,
-            )
-            predictions_path = args.predictions
-    else:
-        predictions_path = args.predictions
-        print(f"Loading predictions from {predictions_path}...")
-        preds_df = pd.read_csv(predictions_path)
+        raise FileNotFoundError(f"{args.predictions} not found. Run python -m src.results first.")
+    print(f"Loading predictions from {args.predictions}...")
+    preds_df = pd.read_csv(args.predictions)
+    print(f"Loading validation errors from {args.oof_predictions}...")
+    oof_df = pd.read_csv(args.oof_predictions, dtype={"product_id": str})
+    segments_df = pd.read_csv(args.segments, dtype={"product_id": str})
 
     print(f"Loading weekly demand from {weekly_path}...")
     weekly_df = pd.read_parquet(weekly_path)
@@ -644,7 +613,7 @@ def main() -> None:
     else:
         print("Product intelligence file not found; ABC classes will be derived from weekly demand.")
 
-    print("Running replenishment policy backtest across lead times (1, 2)...")
+    print(f"Running replenishment policy backtest with model {args.best_model_name!r} across lead times (1, 2)...")
     summary_df, weekly_trace_df = run_policy_backtest(
         predictions=preds_df,
         weekly=weekly_df,
@@ -653,6 +622,8 @@ def main() -> None:
         lead_times=(1, 2),
         best_model_name=args.best_model_name,
         return_weekly=True,
+        oof_val=oof_df,
+        segments=segments_df,
     )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -663,7 +634,8 @@ def main() -> None:
     weekly_trace_df.to_csv(args.output_weekly, index=False)
     print(f"Wrote weekly replay traces to {args.output_weekly} ({len(weekly_trace_df)} rows).")
 
-    report_content = generate_backtest_report(summary_df)
+    val_weeks = oof_df.loc[oof_df["candidate"] == args.best_model_name, "week_start"]
+    report_content = generate_backtest_report(summary_df, args.best_model_name, (val_weeks.min(), val_weeks.max()))
     args.docs_output.parent.mkdir(parents=True, exist_ok=True)
     args.docs_output.write_text(report_content, encoding="utf-8")
     print(f"Wrote backtest report to {args.docs_output}.")

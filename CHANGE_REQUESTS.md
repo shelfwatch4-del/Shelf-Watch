@@ -18,6 +18,7 @@
 | CR-016 | Fold scores of individual tuning trials are not saved | Proposed (known gap) | Not shown | FR-M-16 is not met for fold scores |
 | CR-017 | Feature importance describes the served model | Proposed (data and contracts done) | Not done: the importance card still describes the old refit | Dashboard text and mock; reload of table `feature_importance`; team to agree |
 | CR-018 | The forecast is the blend; the range stretches to include it | Proposed (code and data done) | No page change. Forecast, risk and plan read the new files after an API restart; analysis needs the reload | Reload; mocks; team to agree |
+| CR-019 | The backtest runs on the served blend, not a random model | Proposed (code and data done) | One hint line on the Analysis board. The board reads the tables, so it needs the reload | Reload; team to agree |
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
@@ -95,7 +96,7 @@ Rather than silently modifying C10, we propose:
 ### Follow-ups
 1. Reload the database: `python scripts/load_mysql.py`.
 2. Refresh the dashboard mock data other than `mock/analysis/features.json`.
-3. Rerun the stock policy backtest; its files predate the new test predictions.
+3. Rerun the stock policy backtest; its files predate the new test predictions. Done in Task M16 (CR-019).
 
 ---
 
@@ -487,3 +488,36 @@ The forecast is always the blend. `p10 = min(calibrated p10, blend)`, `p90 = max
 1. Reload the database: `python scripts/load_mysql.py`.
 2. Fit and measure the range around the served blend (coverage is still measured around the moving average).
 
+
+---
+
+## CR-019: The backtest picked its model at random; it now runs on the served blend
+
+- **Date:** 2026-12-01
+- **Status:** Proposed (code and data done, Task M16; MySQL reload and team agreement open)
+- **Affected Spec:** contract C14 (`CONTRACTS.md`, `CONTRACTS_ADDENDUM.md` and their `docs/` copies). No column is added or removed.
+
+### Problem
+`src/backtest.py` used `lightgbm` as the default model, a name that is not in `predictions.csv`. It then took the first item of a Python set, whose order changes between processes: 20 hash seeds gave 6 different models. The stored files matched `ridge_raw`, not the served blend, and `docs/BACKTEST.md` said LightGBM. Task M15 also changed the test predictions of `2011-11-21` and `2011-11-28` after the files were written.
+
+### Decision
+- The default model is the served blend, `ensemble`. A name without test predictions and validation errors raises an error that lists the available names. No other model is substituted.
+- The safety-stock sigma is the chosen model's per-product validation error spread from `models/oof_val_predictions.csv` (rule FR-M-10, 2 decimals; for the blend this equals `sigma_error` in C4). No policy uses test errors. A product without sigma raises an error.
+- The command no longer fits models when `predictions.csv` is missing; it stops and names `python -m src.results`.
+- The model is named in `docs/BACKTEST.md`, in C14 and on the Analysis board. The CSV files have no model column.
+
+### Effects
+Files and report regenerated; identical under six hash seeds. `naive` and `moving_avg_4` rows are unchanged. Lead time `L`, all products, old stored rows -> new rows:
+
+| Policy | L | Fill rate | Stockout weeks | Average units on hand |
+|---|---|---|---|---|
+| `best_model` | 1 | 79.98% -> 79.92% | 209 -> 215 | 221.19 -> 218.93 |
+| `best_model` | 2 | 80.67% -> 80.52% | 191 -> 198 | 247.07 -> 242.69 |
+| `best_model_safety` | 1 | 94.51% -> 94.65% | 47 -> 46 | 465.44 -> 458.99 |
+| `best_model_safety` | 2 | 93.48% -> 93.52% | 54 -> 56 | 521.57 -> 514.63 |
+
+Without safety stock the blend is slightly worse than the old rows: 6 and 7 more stockout weeks.
+
+### Follow-ups
+1. Reload the database: `python scripts/load_mysql.py`.
+2. The SRS interface list for `run_policy_backtest` does not list the new `oof_val` and `segments` arguments.

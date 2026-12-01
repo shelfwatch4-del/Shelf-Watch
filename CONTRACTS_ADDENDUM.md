@@ -132,6 +132,7 @@ All values are for the named week (no shifting). `features.py` is the only place
 ### C14 `data/processed/policy_backtest.csv` (producer M3, consumers API and Analysis board)
 `policy, lead_time_weeks, abc_class (or ALL), fill_rate, stockout_weeks, avg_on_hand, unmet_units`
 - Policies: `naive`, `moving_avg_4`, `best_model`, `best_model_safety`. Test weeks only; same starting stock and demand for every policy.
+- `best_model` and `best_model_safety` use the served blend (`ensemble` in `predictions.csv`); the file has no model column. `best_model_safety` sizes its safety stock from that model's per-product validation errors in `models/oof_val_predictions.csv` (FR-M-10), never from test errors (CR-019).
 
 ### C13 database schema (producer M3)
 MySQL 8 database `shelfwatch`; all tables are defined in `sql/schema.sql` (reference tables listed in SRS 4.7, system tables in 7.3: `inventory_levels`, `replenishment_plans`, `purchase_orders`, `prediction_log`, `api_logs`). `DATABASE_URL=mysql+pymysql://user:password@localhost:3306/shelfwatch` comes from `.env` (never committed). No table stores `CustomerID`. Unit tests may use in-memory SQLite.
@@ -175,3 +176,4 @@ Base value plus contributions equals `w_ridge x Ridge + w_ma x roll_mean_4` (bef
 | 21 Nov 2026 | C16 (tuning_trials.csv) and C17 (feature_importance.csv) added for M15 explainability | Team |
 | 1 Dec 2026 | CR-006: model-info gains `features`, `components`, `data_version`, `data_to`, `forecast_week`, `fold_scores`; `trained_on` defined | Proposed (Task B3a) |
 | 1 Dec 2026 | CR-017: C17 describes the served blend; `gain_importance` is a share; moving-average term centred on the training mean | Proposed (Task B3c) |
+| 1 Dec 2026 | CR-019: C14 states the model behind `best_model` and the source of its safety-stock sigma; columns unchanged | Proposed (Task M16) |
