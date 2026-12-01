@@ -6,9 +6,9 @@
 
 | CR | Subject | Status | In the dashboard | Still open |
 |---|---|---|---|---|
-| CR-003 | Early December 2010 completes the last-year window | Proposed (code and data done) | No page change. Forecast, risk and plan read the new files after an API restart; analysis needs the reload | Reload; mocks; team to agree |
+| CR-003 | Early December 2010 completes the last-year window | Proposed (code and data done) | No page change. Forecast, risk and plan read the new files after an API restart; analysis needs the reload | Reload; team to agree |
 | CR-005 | Stockroom v2 design system and size guideline (600,000 raw / 175,000 gzip) | Proposed | Done: all five pages and the kit | SRS Section 8.4 still holds the first design system's tokens |
-| CR-006 | `data_to` and `forecast_week` in `GET /api/model-info` | Proposed (API done) | Not done: the footer still shows the older fields | Team to agree; dashboard follow-up |
+| CR-006 | `data_to` and `forecast_week` in `GET /api/model-info` | Proposed (API and dashboard done) | Done (Task F16; mock values refreshed in Task M17) | Team to agree |
 | CR-007 | `forecast_lead_time` in `POST /api/predict` | Proposed | The Predict gauge leaves out the "needed before delivery" mark | Contract and API |
 | CR-008 | What-if compares with the default settings | Proposed (team decided the dashboard change) | Done | `baseline` object in `/api/simulate`; SRS and contract text |
 | CR-009 | Product intelligence also reads `GET /api/forecast/{id}` | Proposed (team decided the dashboard change) | Done | SRS page table |
@@ -16,8 +16,8 @@
 | CR-013 | Accessibility and motion (Task F8, rounds 1 and 2) | Proposed | Done | Nothing on size: see the CR-005 guideline |
 | CR-015 | Approving a plan creates Approved orders; `plan_id` on orders | Proposed (API and dashboard done) | Done: API and dashboard | Team to agree; line editing (agreed gap) |
 | CR-016 | Fold scores of individual tuning trials are not saved | Proposed (known gap) | Not shown | FR-M-16 is not met for fold scores |
-| CR-017 | Feature importance describes the served model | Proposed (data and contracts done) | Not done: the importance card still describes the old refit | Dashboard text and mock; reload of table `feature_importance`; team to agree |
-| CR-018 | The forecast is the blend; the range stretches to include it | Proposed (code and data done) | No page change. Forecast, risk and plan read the new files after an API restart; analysis needs the reload | Reload; mocks; team to agree |
+| CR-017 | Feature importance describes the served model | Proposed (data, contracts and dashboard done) | Done (Task F17; design kit shares refreshed in Task M17) | Reload of table `feature_importance`; team to agree |
+| CR-018 | The forecast is the blend; the range stretches to include it | Proposed (code and data done) | No page change. Forecast, risk and plan read the new files after an API restart; analysis needs the reload | Reload; team to agree |
 | CR-019 | The backtest runs on the served blend, not a random model | Proposed (code and data done) | One hint line on the Analysis board. The board reads the tables, so it needs the reload | Reload; team to agree |
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
@@ -97,6 +97,8 @@ Rather than silently modifying C10, we propose:
 1. Reload the database: `python scripts/load_mysql.py`.
 2. Refresh the dashboard mock data other than `mock/analysis/features.json`.
 3. Rerun the stock policy backtest; its files predate the new test predictions. Done in Task M16 (CR-019).
+
+- Later note (Task M17, 2026-12-02): follow-up 2 is done: `mock/analysis/features.json` in Task M15, the backtest mocks in Task M16, and the forecast, metrics, model-info, error-analysis and evaluation mocks in Task M17. Follow-up 1 is still open.
 
 ---
 
@@ -225,6 +227,8 @@ The footer shows only fields the contract has: "Model <model_name> · Training d
 2. `dashboard/js/predict.js`: replace the `BLEND` constant with `components`.
 3. `dashboard/js/analysis.js` `servedFeatures`: read `features` instead of asking for an explanation.
 4. `dashboard/mock/model-info.json`, the dashboard tests and `docs/JS_GUIDE.md` (the `BLEND` question).
+
+- Later note (Task M17, 2026-12-02): the dashboard follow-up above was done in Task F16, so the Status line and the heading above describe the state before it. Task M17 refreshed `headline_metrics` and `interval_coverage` in `mock/model-info.json`. Team agreement is still open.
 
 ---
 
@@ -465,6 +469,8 @@ The importance explains the saved 16-feature model and the blend, with the weigh
 1. Reload the database: `python scripts/load_mysql.py`. It reloads every reference table.
 2. Dashboard: the importance card, its reading guide, the design kit sample, `DESIGN.md`, the analysis smoke test and `mock/analysis/features.json` still describe the old refit.
 
+- Later note (Task M17, 2026-12-02): follow-up 2 was done in Task F17. Task M17 updated the design kit shares to the values regenerated in Task M15. Follow-up 1 (database reload) and team agreement are still open.
+
 ---
 
 ## CR-018: The served forecast is the blend; the range stretches to include it
@@ -521,3 +527,5 @@ Without safety stock the blend is slightly worse than the old rows: 6 and 7 more
 ### Follow-ups
 1. Reload the database: `python scripts/load_mysql.py`.
 2. The SRS interface list for `run_policy_backtest` does not list the new `oof_val` and `segments` arguments.
+
+- Later note (Task M17, 2026-12-02): follow-up 2 is done: the SRS interface list now has both arguments. Follow-up 1 is still open.

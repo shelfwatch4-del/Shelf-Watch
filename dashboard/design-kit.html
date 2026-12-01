@@ -948,7 +948,7 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
                 <div class="typerow"><span class="micro">Hero 72</span><span class="disp" style="font-size:52px">Trust the numbers</span></div>
                 <div class="typerow"><span class="micro">Section 38</span><span class="disp" style="font-size:38px">Evaluation</span></div>
                 <div class="typerow"><span class="micro">Card 23</span><span class="disp" style="font-size:23px">Feature importance</span></div>
-                <div class="typerow"><span class="micro">Stat 48</span><span class="disp" style="font-size:48px">47.9%</span></div>
+                <div class="typerow"><span class="micro">Stat 48</span><span class="disp" style="font-size:48px">47.8%</span></div>
                 <div class="typerow"><span class="micro">Body 16</span><span>Public Sans for sentences and labels.</span></div>
                 <div class="typerow"><span class="micro">Mono 12</span><span class="mono" style="font-size:13px">85099B · roll_mean_4 · GET /api/risk 200</span></div>
                 <div class="typerow" style="border:0"><span class="micro">Micro caps</span><span class="micro">Source · MySQL · risk_snapshot</span></div>
@@ -1050,14 +1050,14 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
         <div class="sec-h"><span class="no" aria-hidden="true">04</span><div><h2>Cards and reading aids</h2><p>A section opens with numbers you can scan, then one plain sentence, then the chart, with the reading guide beside it instead of under it.</p></div></div>
         <div class="stack">
           <div class="stats reveal" id="stat-strip">
-            <div class="stat accent" data-tilt><span class="lbl micro"><svg class="ic" style="width:14px;height:14px"><use href="#i-pin"/></svg>Served model, test WAPE</span><span class="val"><span data-count="47.9" data-dec="1">47.9</span><small>%</small></span><span class="note"><span class="delta flat">−0.1 pts</span>vs 4-week average</span></div>
+            <div class="stat accent" data-tilt><span class="lbl micro"><svg class="ic" style="width:14px;height:14px"><use href="#i-pin"/></svg>Served model, test WAPE</span><span class="val"><span data-count="47.8" data-dec="1">47.8</span><small>%</small></span><span class="note"><span class="delta flat">−0.2 pts</span>vs 4-week average</span></div>
             <div class="stat" data-tilt><span class="lbl micro">Features used</span><span class="val"><span data-count="16">16</span></span><span class="note">13 core + 3 last year</span></div>
-            <div class="stat" data-tilt><span class="lbl micro">Interval coverage</span><span class="val"><span data-count="82">82</span><small>%</small></span><span class="note"><span class="delta good">▲ 2 pts</span>target 80%</span></div>
+            <div class="stat" data-tilt><span class="lbl micro">Interval coverage</span><span class="val"><span data-count="82.1" data-dec="1">82.1</span><small>%</small></span><span class="note"><span class="delta good">▲ 2.1 pts</span>target 80%</span></div>
             <div class="stat" data-tilt><span class="lbl micro">Weekly units, last 12 wks</span><span class="val"><span data-count="1205">1,205</span></span></div>
           </div>
           <div class="cols c-8-4">
             <div class="stack">
-              <div class="callout reveal"><span class="badge"><svg class="ic"><use href="#i-flag"/></svg></span><p>On test data the served model and the 4-week average are <mark>effectively tied</mark>: 47.9% against 48.0% WAPE.</p><details><summary>Details</summary><div>The difference is 0.1 percentage points, below the 0.5-point threshold we treat as meaningful. On validation the served model is better by 2.1 points, which is why it was chosen (FR-M-7).</div></details></div>
+              <div class="callout reveal"><span class="badge"><svg class="ic"><use href="#i-flag"/></svg></span><p>On test data the served model and the 4-week average are <mark>effectively tied</mark>: 47.8% against 48.0% WAPE.</p><details><summary>Details</summary><div>The difference is 0.2 percentage points, below the 0.5-point threshold we treat as meaningful. On validation the served model is better by 2.1 points, which is why it was chosen (FR-M-7).</div></details></div>
               <div class="callout caution reveal"><span class="badge"><svg class="ic"><use href="#i-alert"/></svg></span><p>These stored importance rows do not match the served model.</p><details><summary>What is different</summary><div>Two rows (month, week of year) are features the served model does not use. Together they carry 23.4% of the importance shown. Reload the database to bring in the current file.</div></details></div>
               <div class="callout fair reveal"><span class="badge"><svg class="ic"><use href="#i-scale"/></svg></span><p>Fair comparison: every model is scored on the same 800 test rows.</p></div>
             </div>
@@ -1484,14 +1484,14 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
 })();
 
 /* ---------- chart 2: importance bars, cross-highlight by group ---------- */
-(function(){var IMP=[['Average weekly units, last 4 weeks','roll_mean_4','base',20.4],['Average units, same 5 weeks last year','yoy_mean_5w','g3',15.0],['Average weekly units, last 8 weeks','roll_mean_8','base',13.8],['Variability of weekly units, all past weeks','prod_past_std','base',9.1],['Number of customers last week','prev_customers','base',8.3],['Average weekly units, all past weeks','prod_past_mean','base',7.9],['Number of orders last week','prev_orders','base',6.1],['Average price last week','prev_avg_price','base',5.3],['Units sold 2 weeks ago','lag_2','base',3.8]];
+(function(){var IMP=[['Average weekly units, last 4 weeks','roll_mean_4','base',20.5],['Average units, same 5 weeks last year','yoy_mean_5w','g3',14.6],['Average weekly units, last 8 weeks','roll_mean_8','base',13.9],['Variability of weekly units, all past weeks','prod_past_std','base',9.1],['Number of customers last week','prev_customers','base',8.4],['Average weekly units, all past weeks','prod_past_mean','base',8.0],['Number of orders last week','prev_orders','base',6.1],['Average price last week','prev_avg_price','base',5.3],['Units sold 2 weeks ago','lag_2','base',3.8]];
   var GROUP={base:'Core',g3:'Last year'},box=$('#imp');IMP.forEach(function(r,i){box.append(H('div',{class:'hbar','data-g':r[2],style:'--c:var(--c-'+r[2]+');--i:'+i+';--w:'+(r[3]/30*100)+'%'},[
     H('span',{class:'nm'},[r[0],H('small',{text:GROUP[r[2]]+' · '+r[1]})]),H('span',{class:'trk'},[H('b',{class:'grow grow-x'})]),H('span',{class:'v',text:r[3].toFixed(1)+'%'})]))});
   var lg=$('#grp-legend');[['base','Core'],['g3','Last year']].forEach(function(p){var b=H('button',{class:'fchip','aria-pressed':'false',type:'button'},[H('i',{class:'an-chip-sw',style:'--c:var(--c-'+p[0]+')','aria-hidden':'true'}),p[1]]);
     b.addEventListener('click',function(){var on=b.getAttribute('aria-pressed')!=='true';$$('button',lg).forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed',String(on));box.classList.toggle('dim',on);$$('.hbar',box).forEach(function(h){h.classList.toggle('hot',on&&h.dataset.g===p[0])})});lg.append(b)})})();
 
 /* ---------- chart 3: scoreboard lollipop with tie bracket ---------- */
-(function(){var D=[['ensemble',47.9,'served'],['moving_avg_4',48.0,'base'],['ridge_raw',48.8],['rf_scale_aware',48.9],['lightgbm_raw',49.0],['rf_raw',49.1],['lgbm_scale_aware',50.1],['naive',57.9],['ridge_scale_aware',83.3]];
+(function(){var D=[['ensemble',47.8,'served'],['moving_avg_4',48.0,'base'],['ridge_raw',48.7],['rf_scale_aware',48.8],['lightgbm_raw',49.0],['rf_raw',49.1],['lgbm_scale_aware',50.1],['naive',57.9],['ridge_scale_aware',82.7]];
   var W=330,rh=30,m={l:130,r:40,t:10,b:30},Hh=m.t+D.length*rh+m.b,lo=40,hi=90,iw=W-m.l-m.r;function x(v){return m.l+(v-lo)/(hi-lo)*iw}
   var svg=S('svg',{viewBox:'0 0 '+W+' '+Hh,class:'draw'});
   [40,50,60,70,80,90].forEach(function(t){svg.append(S('line',{x1:x(t),x2:x(t),y1:m.t,y2:Hh-m.b,class:'gridl'}));svg.append(S('text',{x:x(t),y:Hh-10,'text-anchor':'middle',class:'ax'},t+'%'))});
@@ -1502,7 +1502,7 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
     else svg.append(S('circle',{cx:x(d[1]),cy:cy,r:hl?7:4.5,class:'grow',style:'--i:'+i+';fill:'+(hl?'var(--y)':'var(--mu)')+';stroke:'+(hl?'#16212B':'none')+';stroke-width:2;transform-origin:center'}));
     svg.append(S('text',{x:x(d[1])+(hl?12:9),y:cy+4,class:'ax',style:hl?'fill:var(--ink);font-weight:700':''},d[1].toFixed(1)))});
   var bx=x(48)+48,y0=m.t+rh/2,y1=m.t+rh*1.5;svg.append(S('path',{d:'M'+(bx-6)+' '+y0+' H'+bx+' V'+y1+' H'+(bx-6),fill:'none',stroke:'var(--ink)','stroke-width':1.5,class:'fade'}));
-  svg.append(S('text',{x:bx+6,y:(y0+y1)/2+4,class:'annot fade'},'tied, 0.1 pts'));
+  svg.append(S('text',{x:bx+6,y:(y0+y1)/2+4,class:'annot fade'},'tied, 0.2 pts'));
   var host=$('#ch-score');host.append(svg);host.append(H('p',{class:'hint',style:'margin:6px 0 0',text:'Axis starts at 40%.'}))})();
 
 /* ---------- chart 4: ablation diverging bars ---------- */

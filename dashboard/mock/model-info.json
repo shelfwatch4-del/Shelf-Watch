@@ -138,10 +138,10 @@
   ]
  },
  "headline_metrics": {
-  "MAE": 141.3968,
-  "RMSE": 208.3836,
-  "WAPE": 0.4791,
-  "bias": 4.7711
+  "MAE": 141.1138,
+  "RMSE": 208.2176,
+  "WAPE": 0.4781,
+  "bias": 3.8289
  },
  "ablation": [
   {
@@ -447,7 +447,7 @@
  ],
  "interval_coverage": {
   "val": 0.8,
-  "test": 0.82
+  "test": 0.8213
  },
  "policy_backtest": [
   {

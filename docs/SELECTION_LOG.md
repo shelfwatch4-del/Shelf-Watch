@@ -42,9 +42,9 @@ All candidates were evaluated across the 5 expanding-window validation folds on 
 ## 3. Decision Justification
 
 1. **FR-M-7 Compliance:**
-   - The **`ensemble`** candidate achieved a validation WAPE of **0.5238**, which is strictly superior to all individual ML candidates (`ridge_raw`: 0.5251, `random_forest_raw`: 0.5253, `lightgbm_raw`: 0.5285) and baselines (`moving_avg_4`: 0.5446, `naive`: 0.6504).
+   - The **`ensemble`** candidate achieved a validation WAPE of **0.5238**, lower than all individual ML candidates (`ridge_raw`: 0.5251, `random_forest_raw`: 0.5253, `lightgbm_raw`: 0.5285) and baselines (`moving_avg_4`: 0.5446, `naive`: 0.6504).
    - Validation bias of the ensemble is **+2.0242**, lower than all individual ML models.
-   - Therefore, the `ensemble` is the unambiguous winner under FR-M-7.
+   - Therefore, FR-M-7 selects the `ensemble`. The margin over `ridge_raw` is small (0.0013 WAPE), the ensemble is not the lowest in every validation fold, and no significance test is recorded.
 
 2. **Artifact Serialization:**
    - `models/config.json`: Records `model_name: "ensemble"`, `components: {"ridge_raw": 0.8, "moving_avg_4": 0.2}`, `groups: ["base", "g3"]`, and `selection_basis: "validation WAPE (FR-M-7)"`.

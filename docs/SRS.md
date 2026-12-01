@@ -1111,7 +1111,7 @@ sensitivity_table(forecast_df, lead_times=(1, 2, 3, 4), service_levels=(0.90, 0.
 summarize(risk_df) -> dict
 
 # src/backtest.py
-run_policy_backtest(predictions, weekly, forecast_meta, intelligence=None, lead_times=(1, 2)) -> tuple[pd.DataFrame, pd.DataFrame]
+run_policy_backtest(predictions, weekly, forecast_meta, intelligence=None, lead_times=(1, 2), *, oof_val, segments) -> tuple[pd.DataFrame, pd.DataFrame]
 
 # scripts/load_mysql.py
 load_all(engine, processed_dir, models_dir) -> dict[str, int]   # row count per table

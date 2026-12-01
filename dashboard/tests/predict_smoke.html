@@ -254,6 +254,22 @@
     n.f.remove();
   }
 
+  // 22197 is the product whose blend lies above the calibrated range (CR-018): the forecast is the blend, p90 equals it,
+  // and the explanation panel ends at the same number.
+  async function stretched() {
+    var p = await howPage(), U = p.w.Shelf.ui, asked = { product_id: "22197", lead_time_weeks: 1, service_level: 0.95 };
+    p.$("#p-product").value = asked.product_id; p.$(T("predict")).click();
+    await until(function () { return p.$(T("how")); }, "22197 result");
+    p.$(T("how") + " > summary").click();
+    await until(function () { return p.$(T("how-belt")); }, "22197 explanation");
+    var pred = (await p.w.ShelfApi.predict(asked)).data, told = (await p.w.ShelfApi.getExplain("22197", pred.week_start)).data;
+    var shown = p.$$(T("stat-value"), p.$(T("how-range"))).map(function (n) { return n.textContent; });
+    check("22197: the forecast is the upper end, and the explanation panel agrees with the Predict number",
+      pred.forecast_p90 === pred.forecast_weekly && Math.abs(told.prediction - pred.forecast_weekly) < 0.01 && !p.$(T("how-differs")) &&
+      shown[1] === U.num(pred.forecast_weekly, 0) + " units" && shown[2] === shown[1], pred.forecast_weekly + " " + pred.forecast_p90 + " " + told.prediction + " " + shown.join(" | "));
+    p.f.remove();
+  }
+
   async function drawer() {
     var p = await howPage(), w = p.w;
     function key(name, shift) { var e = new w.KeyboardEvent("keydown", { key: name, shiftKey: !!shift, bubbles: true, cancelable: true }); p.d.activeElement.dispatchEvent(e); return e; }
@@ -606,6 +622,7 @@
       check("body has the kit class and the icons used exist", d.body.classList.contains("kit") && Array.prototype.every.call(d.querySelectorAll("use"), function (u) { return d.querySelector(u.getAttribute("href")); }));
       await states();
       await panel();
+      await stretched();
       await drawer();
       check("no script errors", !pageErrors.length, pageErrors.join("; "));
     } catch (e) {

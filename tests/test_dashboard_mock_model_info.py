@@ -70,6 +70,19 @@ def test_fold_score_labels(mock, real_scores, key):
     _same(f"fold_scores.{key}", _field(scores, key, "fold_scores."), real_scores[key])
 
 
+def test_headline_metrics(mock, config):
+    """Task M17: the served model's test row of metrics.csv, as api/main.py picks it."""
+    frame = pd.read_csv(ROOT / "data" / "processed" / "metrics.csv")
+    row = frame[(frame["model_name"] == config["model_name"]) & (frame["split"] == "test")].iloc[0]
+    real = {key: float(row[key]) for key in ("MAE", "RMSE", "WAPE", "bias")}
+    _same("headline_metrics", _field(mock, "headline_metrics"), real)
+
+
+def test_interval_coverage(mock):
+    stored = _json(MODELS / "interval_coverage.json")
+    _same("interval_coverage", _field(mock, "interval_coverage"), {key: stored[key] for key in ("val", "test")})
+
+
 def test_fold_score_candidates(mock, real_scores):
     scores = _field(mock, "fold_scores")
     names = [c.get("candidate") for c in _field(scores, "candidates", "fold_scores.")]

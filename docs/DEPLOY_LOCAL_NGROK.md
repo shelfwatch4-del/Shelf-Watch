@@ -40,9 +40,12 @@ venv\Scripts\python -m src.data_prep --raw "data\raw\Online Retail.xlsx"
 venv\Scripts\python -m src.enrichment
 venv\Scripts\python -m src.intelligence
 venv\Scripts\python -m src.train
+venv\Scripts\python -m src.results
 venv\Scripts\python -m src.backtest
 venv\Scripts\python scripts\load_mysql.py
 ```
+`src.results` writes the result files that the backtest, the API and the loader read: `data\processed\predictions.csv`, `metrics.csv` and `next_week_forecast.csv`. Validation predictions come from `models\oof_val_predictions.csv` (it rewrites the blend rows of that file), test predictions come from candidates fitted in memory on the training weeks, and the next-week forecast comes from the saved models.
+
 `load_mysql.py` creates the tables from `sql/schema.sql` and loads every output. It prints the row count per table. Open Workbench and look at the tables: this is part of the evaluation demo.
 
 ## 5. Run the server locally (mentor step 2)

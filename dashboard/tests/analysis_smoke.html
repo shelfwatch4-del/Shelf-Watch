@@ -487,7 +487,7 @@
       check("evaluation: volume and ABC columns share one scale", /70%/.test(scales[1]) && scales[0] === scales[1] && scales[1] === scales[2], scales.join(" | "));
       check("validation switch redraws metrics", /Metrics \(validation\)/.test(ev.textContent));
       split("test");
-      check("evaluation (test): the band says effectively tied once; the card says something shorter", /differ by 0\.10 pts WAPE: effectively tied/.test($(T("takeaway"), ev).textContent) && ev.textContent.split("differ by 0.10 pts").length === 2 && /the bracket marks the tie\.$/.test(said()) && said().length < 90, said());
+      check("evaluation (test): the band says effectively tied once; the card says something shorter", /differ by 0\.20 pts WAPE: effectively tied/.test($(T("takeaway"), ev).textContent) && ev.textContent.split("differ by 0.20 pts").length === 2 && /the bracket marks the tie\.$/.test(said()) && said().length < 90, said());
 
       var evCards = $$(T("card"), ev);
       check("evaluation: every card opens with a headline, has one stamp and offers a table for its chart", evCards.every(function (c) { return !!$(T("headline"), c) && $$(T("source"), c).length === 1 && (!$(T("chart"), c) || !!$(T("as-table"), c) || !!$(".balance", c)); }), evCards.map(function (c) { return $$(T("headline"), c).length + "/" + $$(T("source"), c).length; }).join());

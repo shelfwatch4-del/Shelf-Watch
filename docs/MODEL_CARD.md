@@ -281,7 +281,7 @@ What we would do next: fit the range around the served blend, then measure the c
 It has not been reloaded since CR-003, CR-018 and CR-019. The analysis screens read its tables and show older numbers.
 Forecast, risk and plan screens read the new files once the API restarts.
 The explain panel stretches the old stored range around the new forecast, so its range can differ from the Predict page until the reload.
-What we would do next: reload the database and refresh the dashboard mock data.
+What we would do next: reload the database.
 
 **The backtest is a short replay.**
 It covers eight test weeks of one holiday season, and tries one service level.
@@ -291,8 +291,7 @@ What we would do next: replay a second season, try other service levels and add 
 **Some older text is out of date.**
 `models/chosen_groups.json` names `random_forest_raw` as the served model.
 `config.json` holds a ridge validation WAPE of 0.52797, while tuning records a mean of folds of 0.5271.
-`docs/SELECTION_LOG.md` calls the blend an unambiguous winner, but the margins are small.
-What we would do next: correct these texts from the current files.
+What we would do next: correct these texts from the current files, with the served model text of `models/chosen_groups.json` in a later task.
 
 **Only one year of main data.**
 One year cannot separate season from trend.
@@ -309,7 +308,7 @@ The "open point" follows `CHANGE_REQUESTS.md`. There is no entry numbered CR-014
 |---|---|---|
 | CR-003 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
 | CR-005 | The SRS still holds the first design tokens | Update that SRS text |
-| CR-006 | The file says the dashboard part is not done. Task F16 did it | Agree the change and update the file |
+| CR-006 | The dashboard part is done (Task F16). Team agreement is open | Agree the change |
 | CR-007 | `POST /api/predict` lacks `forecast_lead_time` | Add the field to the contract and the API |
 | CR-008 | `/api/simulate` takes no `baseline` object | Add it and update the documents |
 | CR-009 | The SRS page table misses an endpoint | Add it to the table |
@@ -319,7 +318,7 @@ The "open point" follows `CHANGE_REQUESTS.md`. There is no entry numbered CR-014
 | CR-013 | Accessibility and motion changes are not ratified | Agree them as a team |
 | CR-015 | Team agreement and plan line editing are open | Agree the change and plan line editing |
 | CR-016 | Fold scores per trial are missing | Save them, or amend the requirement |
-| CR-017 | The file says the dashboard part is not done. Task F17 did it. A database reload is not recorded | Reload the table, agree the change and update the file |
+| CR-017 | The dashboard part is done (Task F17). A database reload and team agreement are open | Reload the table and agree the change |
 | CR-018 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
 | CR-019 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
 

@@ -248,18 +248,18 @@
   {
    "week_start": "2011-11-21",
    "actual": 262.0,
-   "predicted": 217.0
+   "predicted": 213.9
   },
   {
    "week_start": "2011-11-28",
    "actual": 239.0,
-   "predicted": 244.8
+   "predicted": 241.8
   }
  ],
  "next_week_forecast": {
   "week_start": "2011-12-05",
-  "forecast_weekly": 236.08,
-  "forecast_p10": 43.75,
-  "forecast_p90": 631.17
+  "forecast_weekly": 243.71,
+  "forecast_p10": 33.58,
+  "forecast_p90": 608.97
  }
 }
