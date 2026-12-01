@@ -123,7 +123,7 @@ class IntervalCoverage(BaseSchema):
         json_schema_extra={
             "example": {
                 "val": 0.80,
-                "test": 0.82,
+                "test": 0.8213,
             }
         }
     )
@@ -254,10 +254,10 @@ class ModelInfoResponse(BaseSchema):
                 },
                 "test_start": "2011-10-10",
                 "headline_metrics": {
-                    "MAE": 141.3968,
-                    "RMSE": 208.3836,
-                    "WAPE": 0.4791,
-                    "bias": 4.7711,
+                    "MAE": 141.1138,
+                    "RMSE": 208.2176,
+                    "WAPE": 0.4781,
+                    "bias": 3.8289,
                 },
                 "ablation": [
                     {"groups": "base", "val_wape": 0.5357, "val_bias": 2.2483},
@@ -265,7 +265,7 @@ class ModelInfoResponse(BaseSchema):
                 ],
                 "interval_coverage": {
                     "val": 0.80,
-                    "test": 0.82,
+                    "test": 0.8213,
                 },
                 "policy_backtest": [
                     {

@@ -6,6 +6,7 @@
 
 | CR | Subject | Status | In the dashboard | Still open |
 |---|---|---|---|---|
+| CR-003 | Early December 2010 completes the last-year window | Proposed (code and data done) | No page change. Forecast, risk and plan read the new files after an API restart; analysis needs the reload | Reload; mocks; team to agree |
 | CR-005 | Stockroom v2 design system and size guideline (600,000 raw / 175,000 gzip) | Proposed | Done: all five pages and the kit | SRS Section 8.4 still holds the first design system's tokens |
 | CR-006 | `data_to` and `forecast_week` in `GET /api/model-info` | Proposed (API done) | Not done: the footer still shows the older fields | Team to agree; dashboard follow-up |
 | CR-007 | `forecast_lead_time` in `POST /api/predict` | Proposed | The Predict gauge leaves out the "needed before delivery" mark | Contract and API |
@@ -16,6 +17,7 @@
 | CR-015 | Approving a plan creates Approved orders; `plan_id` on orders | Proposed (API and dashboard done) | Done: API and dashboard | Team to agree; line editing (agreed gap) |
 | CR-016 | Fold scores of individual tuning trials are not saved | Proposed (known gap) | Not shown | FR-M-16 is not met for fold scores |
 | CR-017 | Feature importance describes the served model | Proposed (data and contracts done) | Not done: the importance card still describes the old refit | Dashboard text and mock; reload of table `feature_importance`; team to agree |
+| CR-018 | The forecast is the blend; the range stretches to include it | Proposed (code and data done) | No page change. Forecast, risk and plan read the new files after an API restart; analysis needs the reload | Reload; mocks; team to agree |
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
@@ -52,7 +54,7 @@
 ## CR-003: G3 Prior-Year Window Truncation for Target Week `2011-12-05` and Boundary Test Weeks
 
 - **Date:** 2026-11-21
-- **Status:** Proposed (Task M8b audit)
+- **Status:** Proposed (code and data done, Task M15; MySQL reload and team agreement open). Raised in the Task M8b audit.
 - **Affected Files:** `src/features.py`, `CONTRACTS.md` (C10: `prior_year_weekly.parquet`), `data/processed/next_week_forecast.csv`
 - **Contracts Affected:** `CONTRACTS.md` C10
 
@@ -77,6 +79,23 @@
 Rather than silently modifying C10, we propose:
 - In `build_features` / `build_future_features`, when evaluating weeks where $t-54 \dots t-50$ overlaps with `2010-12-06` or later, stitch the observations from the primary cleaned dataset `data/processed/weekly_demand.parquet` (C1) for weeks `2010-12-06` through `2010-12-20` into the prior-year lookup.
 - Because these historical weeks are strictly in the training period (past data before target $t$), stitching them from C1 introduces zero data leakage while restoring full 5-week window coverage for forecast week `2011-12-05`.
+
+### Decision (2026-12-01, Task M15)
+- **Added weeks:** `2010-12-06`, `2010-12-13`, `2010-12-20` from C1, for every product with at least one row in C10; 0 where C1 has no row (the C10 zero-fill; one product-week, `75049L` on `2010-12-06`). The 6 products with no C10 rows get nothing.
+- **Product mean:** `yoy_seasonal_index` keeps the product mean over the original C10 rows only, which is how the saved model was trained. Putting the added weeks inside the mean would have changed training rows.
+- **No refit:** no training row changes; the saved model files are unchanged. C10 on disk is unchanged; the weeks are added when features are built (`src/features.py::prior_year_topup`).
+- **Cap:** `22961` (index 7.92) and `79321` (index 3.64) are above the training maximum 3.29. No cap, as in training.
+
+### Effects
+- Forecast week: `yoy_available` 0 of 100 -> 94 of 100; total forecast units 28,421.51 -> 30,932.19 (this total includes the CR-018 change, +131.30).
+- Test weeks `2011-11-21` and `2011-11-28` only: `yoy_available` 731 -> 735 of 800; blend test WAPE 0.4791 -> 0.4781, bias 4.77 -> 3.83. **No accuracy gain is claimed**: the movement is tiny and the forecast week cannot be scored.
+- The 5 comparison candidates without a saved model were refitted in memory (unchanged training rows, nothing saved) to rescore those two weeks.
+- Test range coverage 82.00% -> 82.13% (raw 69.63% -> 69.25%), computed with the saved offset 32.19. The old test values had used the unrounded offset; recomputed with 32.19 the old calibrated pinball losses differ by 0.0001.
+
+### Follow-ups
+1. Reload the database: `python scripts/load_mysql.py`.
+2. Refresh the dashboard mock data other than `mock/analysis/features.json`.
+3. Rerun the stock policy backtest; its files predate the new test predictions.
 
 ---
 
@@ -439,7 +458,32 @@ The importance explains the saved 16-feature model and the blend, with the weigh
 - 16 rows instead of 15; groups `base` and `g3`.
 - No model is retrained and no forecast changes. `GET /api/explain` is unchanged and keeps the uncentred moving-average term.
 - `explain_prediction` without a model now works: it failed on a missing `joblib` import and passed the wrong features.
+- Later note (Task M15, CR-003): the test rows changed, so the shares were regenerated: `roll_mean_4` 20.53%, `yoy_mean_5w` 14.65%, `roll_mean_8` 13.86%.
 
 ### Follow-ups
 1. Reload the database: `python scripts/load_mysql.py`. It reloads every reference table.
 2. Dashboard: the importance card, its reading guide, the design kit sample, `DESIGN.md`, the analysis smoke test and `mock/analysis/features.json` still describe the old refit.
+
+---
+
+## CR-018: The served forecast is the blend; the range stretches to include it
+
+- **Date:** 2026-12-01
+- **Status:** Proposed (code and data done, Task M15; MySQL reload and team agreement open)
+- **Affected Spec:** contracts C4 and `POST /api/predict/custom`, `GET /api/explain` (`CONTRACTS.md`, `CONTRACTS_ADDENDUM.md` and their `docs/` copies). No field is added or removed.
+
+### Problem
+Serving code sorted calibrated p10, blend and calibrated p90 and took the middle value as the forecast. When the blend lay outside the range, the forecast became a range end and that end became the blend. In the stored file this hit `22197`: forecast 1,198.98 instead of the blend 1,476.94, while the explain panel showed 1,476.94.
+
+### Decision
+The forecast is always the blend. `p10 = min(calibrated p10, blend)`, `p90 = max(calibrated p90, blend)`, clipped at 0 (`src/quantiles.py::stretch_range_to_forecast`). Used by the next-week file, custom forecasts and the explain service. `sort_and_clip_intervals` is unchanged and still serves range calibration and coverage.
+
+### Effects
+- Stored forecast file: only `22197` is affected by this rule. With CR-003 its blend is 1,574.72, so **its `forecast_p90` now equals its forecast, 1,574.72**; that value is the blend, not a modelled upper end.
+- `predictions.csv` and `metrics.csv` already held the unclipped blend and are not affected by this rule.
+- Until the database is reloaded, the explain service stretches the old stored range around the new forecast.
+
+### Follow-ups
+1. Reload the database: `python scripts/load_mysql.py`.
+2. Fit and measure the range around the served blend (coverage is still measured around the moving average).
+

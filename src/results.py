@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from src.features import build_features, build_future_features
-from src.quantiles import sort_and_clip_intervals
+from src.quantiles import stretch_range_to_forecast
 from src.train import (
     DEFAULT_TEST_START,
     RANDOM_SEED,
@@ -183,9 +183,8 @@ def generate_next_week_forecast(
     p10_cal = raw_p10 - c_offset
     p90_cal = raw_p90 + c_offset
 
-    p10_sorted, pt_sorted, p90_sorted = sort_and_clip_intervals(
-        p10_cal, np.clip(raw_pt, 0.0, None), p90_cal
-    )
+    # The forecast stays the blend; the range stretches to include it (CR-018)
+    p10_served, pt_served, p90_served = stretch_range_to_forecast(p10_cal, raw_pt, p90_cal)
 
     # 3. sigma_error from Ensemble out-of-fold validation errors
     sigma_map = compute_product_sigma_error(oof_val, segments, best_candidate="ensemble")
@@ -214,9 +213,9 @@ def generate_next_week_forecast(
 
     for idx, row in future_df.iterrows():
         pid = str(row["product_id"])
-        pt = round(float(pt_sorted[idx]), 2)
-        p10 = round(float(p10_sorted[idx]), 2)
-        p90 = round(float(p90_sorted[idx]), 2)
+        pt = round(float(pt_served[idx]), 2)
+        p10 = round(float(p10_served[idx]), 2)
+        p90 = round(float(p90_served[idx]), 2)
         sig = round(float(sigma_map.get(pid, 50.0)), 2)
         avg_u = round(float(avg_train_map.get(pid, 100.0)), 2)
         lp = round(float(last_price_map.get(pid, 1.0)), 2)

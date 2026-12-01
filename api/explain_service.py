@@ -30,7 +30,13 @@ from api.models import (
     PriorYearWeekly,
     WeeklyDemand,
 )
-from src.features import FEATURE_GROUPS, _resolve_selected_feature_cols, build_future_features
+from src.features import (
+    FEATURE_GROUPS,
+    _resolve_selected_feature_cols,
+    build_future_features,
+    prior_year_topup,
+)
+from src.quantiles import stretch_range_to_forecast
 
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
 HISTORY_WEEKS = 12
@@ -217,12 +223,16 @@ def build_explanation(
         "is_christmas_week": None if cal is None else bool(cal.is_christmas_week),
     }
 
+    # the weeks the features used: the stored last-year rows plus the added weeks (CR-003)
     py_lo, py_hi = target - timedelta(weeks=54), target - timedelta(weeks=50)
+    used = enrichment["prior_year"]
+    if len(used):
+        used = pd.concat([used, prior_year_topup(weekly, used, closed)], ignore_index=True)
+    used = used.assign(week_start=pd.to_datetime(used["week_start"]).dt.date)
+    used = used[(used["week_start"] >= py_lo) & (used["week_start"] <= py_hi)].sort_values("week_start")
     prior_year = [
-        {"week_start": r.week_start.isoformat(), "units": r.units, "orders": r.orders}
-        for r in db.query(PriorYearWeekly)
-        .filter(PriorYearWeekly.product_id == pid, PriorYearWeekly.week_start >= py_lo, PriorYearWeekly.week_start <= py_hi)
-        .order_by(PriorYearWeekly.week_start)
+        {"week_start": r.week_start.isoformat(), "units": int(r.units), "orders": int(r.orders)}
+        for r in used.itertuples()
     ]
 
     interval: Dict[str, Optional[float]] = {"p10": None, "p90": None}
@@ -239,6 +249,11 @@ def build_explanation(
         if pred is not None:
             interval = {"p10": pred.forecast_p10, "p90": pred.forecast_p90}
             interval_table = "predictions"
+
+    # the same range rule as the served forecast, so a stored range cannot miss it (CR-018)
+    if interval["p10"] is not None and interval["p90"] is not None:
+        low, _, high = stretch_range_to_forecast([interval["p10"]], [model_output], [interval["p90"]])
+        interval = {"p10": float(low[0]), "p90": float(high[0])}
 
     tables = ["products", "weekly_demand", "closed_weeks", "calendar_weekly", "prior_year_weekly", "next_week_forecast"]
     if "g4" in groups:

@@ -146,6 +146,41 @@ def sort_and_clip_intervals(
     return p10_res, point_res, p90_res
 
 
+def stretch_range_to_forecast(
+    p10: np.ndarray | pd.Series,
+    point: np.ndarray | pd.Series,
+    p90: np.ndarray | pd.Series,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The served range: the forecast never moves and the range stretches to include it (CR-018).
+
+    p10 becomes min(p10, point) and p90 becomes max(p90, point), all clipped at 0. Serving
+    code uses this; range calibration and coverage use ``sort_and_clip_intervals``.
+
+    Parameters
+    ----------
+    p10:
+        Calibrated 10th percentile predictions.
+    point:
+        Point forecast predictions (the served blend).
+    p90:
+        Calibrated 90th percentile predictions.
+
+    Returns
+    -------
+    tuple[np.ndarray, np.ndarray, np.ndarray]
+        (p10, point, p90) with 0 <= p10 <= point <= p90.
+    """
+    low = np.asarray(p10, dtype=np.float64).ravel()
+    pt = np.asarray(point, dtype=np.float64).ravel()
+    high = np.asarray(p90, dtype=np.float64).ravel()
+
+    if not (len(low) == len(pt) == len(high)):
+        raise ValueError("p10, point, and p90 must have the same length.")
+
+    pt = np.clip(pt, 0.0, None)
+    return np.clip(np.minimum(low, pt), 0.0, None), pt, np.maximum(high, pt)
+
+
 def make_quantile_estimator(alpha: float, seed: int = RANDOM_SEED) -> LGBMRegressor:
     """Instantiate a reproducible LightGBM quantile regressor."""
     return LGBMRegressor(

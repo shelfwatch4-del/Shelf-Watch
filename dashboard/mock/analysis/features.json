@@ -21,7 +21,7 @@
     "lag_3",
     "lag_4"
    ],
-   "gain_importance": 0.8098,
+   "gain_importance": 0.8144,
    "mean_abs_contribution": 129.202
   },
   {
@@ -31,99 +31,99 @@
     "yoy_available",
     "yoy_seasonal_index"
    ],
-   "gain_importance": 0.1902,
-   "mean_abs_contribution": 30.3515
+   "gain_importance": 0.1859,
+   "mean_abs_contribution": 29.4984
   }
  ],
  "importance": [
   {
    "feature": "roll_mean_4",
    "group": "base",
-   "gain_importance": 0.2042,
+   "gain_importance": 0.2053,
    "mean_abs_contribution": 32.5746
   },
   {
    "feature": "yoy_mean_5w",
    "group": "g3",
-   "gain_importance": 0.1503,
-   "mean_abs_contribution": 23.9833
+   "gain_importance": 0.1465,
+   "mean_abs_contribution": 23.2427
   },
   {
    "feature": "roll_mean_8",
    "group": "base",
-   "gain_importance": 0.1378,
+   "gain_importance": 0.1386,
    "mean_abs_contribution": 21.9899
   },
   {
    "feature": "prod_past_std",
    "group": "base",
-   "gain_importance": 0.0906,
+   "gain_importance": 0.0911,
    "mean_abs_contribution": 14.4543
   },
   {
    "feature": "prev_customers",
    "group": "base",
-   "gain_importance": 0.0835,
+   "gain_importance": 0.0839,
    "mean_abs_contribution": 13.3148
   },
   {
    "feature": "prod_past_mean",
    "group": "base",
-   "gain_importance": 0.0792,
+   "gain_importance": 0.0796,
    "mean_abs_contribution": 12.6348
   },
   {
    "feature": "prev_orders",
    "group": "base",
-   "gain_importance": 0.0611,
+   "gain_importance": 0.0614,
    "mean_abs_contribution": 9.7443
   },
   {
    "feature": "prev_avg_price",
    "group": "base",
-   "gain_importance": 0.0525,
+   "gain_importance": 0.0528,
    "mean_abs_contribution": 8.378
   },
   {
    "feature": "lag_2",
    "group": "base",
-   "gain_importance": 0.038,
+   "gain_importance": 0.0382,
    "mean_abs_contribution": 6.0581
   },
   {
    "feature": "lag_1",
    "group": "base",
-   "gain_importance": 0.0287,
+   "gain_importance": 0.0289,
    "mean_abs_contribution": 4.5844
   },
   {
    "feature": "yoy_available",
    "group": "g3",
-   "gain_importance": 0.0245,
-   "mean_abs_contribution": 3.9149
+   "gain_importance": 0.0243,
+   "mean_abs_contribution": 3.8551
   },
   {
    "feature": "roll_std_8",
    "group": "base",
-   "gain_importance": 0.0232,
+   "gain_importance": 0.0234,
    "mean_abs_contribution": 3.7078
   },
   {
    "feature": "yoy_seasonal_index",
    "group": "g3",
-   "gain_importance": 0.0154,
-   "mean_abs_contribution": 2.4533
+   "gain_importance": 0.0151,
+   "mean_abs_contribution": 2.4006
   },
   {
    "feature": "roll_std_4",
    "group": "base",
-   "gain_importance": 0.007,
+   "gain_importance": 0.0071,
    "mean_abs_contribution": 1.1244
   },
   {
    "feature": "lag_3",
    "group": "base",
-   "gain_importance": 0.0026,
+   "gain_importance": 0.0027,
    "mean_abs_contribution": 0.421
   },
   {

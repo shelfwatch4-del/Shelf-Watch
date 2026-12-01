@@ -35,6 +35,8 @@ Do **not** use it for:
 - The shop was closed in week 2010-12-27. That week has no row. It is not counted as zero sales.
 - The 100 products are the top sellers by units in the training period, with sales in at least 30 training weeks.
 - Last-year rows exist for 94 of the 100 products.
+- For late weeks the features also use the weeks 2010-12-06, 2010-12-13 and 2010-12-20 of the main data (CR-003).
+- 94 products get these weeks. 1 product had no sales row in 1 of them and gets zero, as in the last-year file.
 - Data version: `config.json` records 3.2. The model files do not define it further.
 - Last training week (`train_end`): 2011-10-03.
 - First test week (`test_start`): 2011-10-10.
@@ -63,6 +65,7 @@ The target is `units`: the units sold for one product in one week.
 
 The served model uses 16 features: 13 in the `base` group and 3 in the last-year group `g3`.
 Each one uses only information from before the forecast week.
+The product's last-year average in `yoy_seasonal_index` comes from the last-year file alone, as in training.
 "Previous week" means the previous open week.
 
 | Order | Feature | Group | Plain meaning |
@@ -95,7 +98,7 @@ Its WAPE was 0.5301, against 0.5357 for the first base set. This comparison used
 - Missing feature values are filled with the training median. Features are then scaled.
 - The moving-average part is the feature `roll_mean_4`.
 - Negative forecasts are set to zero.
-- Next-week and custom forecasts can then be moved by the range step (section 6).
+- The served forecast is always this blend. The range step does not move it (section 6).
 
 Why a blend:
 
@@ -116,20 +119,22 @@ From `data/processed/metrics.csv`. "Blend" is the served model (`ensemble` in th
 
 | Candidate | Validation WAPE | Test WAPE | Test MAE | Test bias |
 |---|---|---|---|---|
-| Blend (`ensemble`) | 0.5238 | 0.4791 | 141.40 | 4.77 |
+| Blend (`ensemble`) | 0.5238 | 0.4781 | 141.11 | 3.83 |
 | Moving average (`moving_avg_4`) | 0.5446 | 0.4801 | 141.72 | -5.94 |
-| Ridge (`ridge_raw`) | 0.5251 | 0.4882 | 144.08 | 7.45 |
-| Random forest, scale-aware (`random_forest_scale_aware`) | 0.5305 | 0.4885 | 144.18 | 5.56 |
-| LightGBM (`lightgbm_raw`) | 0.5285 | 0.4903 | 144.71 | 2.12 |
-| Random forest (`random_forest_raw`) | 0.5253 | 0.4910 | 144.94 | -1.60 |
-| LightGBM, scale-aware (`lightgbm_scale_aware`) | 0.5541 | 0.5009 | 147.85 | 4.45 |
+| Ridge (`ridge_raw`) | 0.5251 | 0.4872 | 143.80 | 6.27 |
+| Random forest, scale-aware (`random_forest_scale_aware`) | 0.5305 | 0.4882 | 144.09 | 4.59 |
+| LightGBM (`lightgbm_raw`) | 0.5285 | 0.4904 | 144.73 | 1.19 |
+| Random forest (`random_forest_raw`) | 0.5253 | 0.4907 | 144.83 | -2.41 |
+| LightGBM, scale-aware (`lightgbm_scale_aware`) | 0.5541 | 0.5009 | 147.84 | 3.91 |
 | Naive, last week (`naive`) | 0.6504 | 0.5789 | 170.85 | 0.34 |
-| Ridge, scale-aware (`ridge_scale_aware`) | 0.7825 | 0.8326 | 245.75 | 24.43 |
+| Ridge, scale-aware (`ridge_scale_aware`) | 0.7825 | 0.8271 | 244.12 | 19.73 |
 
 **Say this honestly:** on the test weeks the blend and the simple moving average are nearly tied.
-The test WAPE is 0.4791 against 0.4801, a gap of 0.10 percentage points.
+The test WAPE is 0.4781 against 0.4801, a gap of 0.20 percentage points.
 No significance test is recorded. We cannot claim the blend is truly better on test.
 The gap is larger on validation: 0.5238 against 0.5446.
+Completing the last-year window (CR-003) changed the test scores of the last two weeks only slightly.
+That change is not an accuracy gain we can claim.
 
 ### Validation folds
 
@@ -170,6 +175,7 @@ Tuning ran 180 trials in total (`models/tuning_trials.csv`).
 - `docs/BACKTEST.md` says it used LightGBM.
 - A re-run in memory on 2026-12-01 matched these `best_model` rows with `ridge_raw`, not with LightGBM.
 - Either way it is not the served blend. Do not quote these rows as the blend's result.
+- These rows were written before CR-003 changed the test predictions of the last two weeks, and have not been rerun.
 - Without safety stock, `best_model` filled less demand than `naive`, and held less stock.
 
 ## 6. Uncertainty: the p10 to p90 range
@@ -182,14 +188,17 @@ Tuning ran 180 trials in total (`models/tuning_trials.csv`).
 | Set | Raw coverage | Calibrated coverage |
 |---|---|---|
 | Validation | 65.44% | 80.00% |
-| Test | 69.63% | 82.00% |
+| Test | 69.25% | 82.13% |
 
 Read these with care:
 
 - The widening amount was fitted on the validation data. So 80.00% on validation is met by construction.
 - The test figure is the more independent check.
 - `src/quantiles.py` measures coverage with a moving average as the middle value, not the served blend.
-- For next-week and custom forecasts, the code sorts p10, forecast and p90. If the blend falls outside the range, the served forecast moves to a range edge. The test scores in section 5 do not include this step.
+- The saved offset is rounded. The validation figures used the unrounded value and the test figures the saved one.
+- For next-week and custom forecasts the forecast is always the blend (CR-018).
+- p10 is the lower of the calibrated p10 and the blend. p90 is the higher of the calibrated p90 and the blend. Both stop at zero.
+- For product 22197, p90 equals the forecast: 1,574.72 units. Its blend is above the calibrated range, so that p90 is not a modelled upper end.
 
 ## 7. What drives the forecast
 
@@ -205,24 +214,24 @@ Read these with care:
 
 | Feature | Share | Average push in units |
 |---|---|---|
-| `roll_mean_4` | 20.42% | 32.57 |
-| `yoy_mean_5w` | 15.03% | 23.98 |
-| `roll_mean_8` | 13.78% | 21.99 |
-| `prod_past_std` | 9.06% | 14.45 |
-| `prev_customers` | 8.35% | 13.31 |
-| `prod_past_mean` | 7.92% | 12.63 |
-| `prev_orders` | 6.11% | 9.74 |
-| `prev_avg_price` | 5.25% | 8.38 |
-| `lag_2` | 3.80% | 6.06 |
-| `lag_1` | 2.87% | 4.58 |
-| `yoy_available` | 2.45% | 3.91 |
-| `roll_std_8` | 2.32% | 3.71 |
-| `yoy_seasonal_index` | 1.54% | 2.45 |
-| `roll_std_4` | 0.70% | 1.12 |
-| `lag_3` | 0.26% | 0.42 |
+| `roll_mean_4` | 20.53% | 32.57 |
+| `yoy_mean_5w` | 14.65% | 23.24 |
+| `roll_mean_8` | 13.86% | 21.99 |
+| `prod_past_std` | 9.11% | 14.45 |
+| `prev_customers` | 8.39% | 13.31 |
+| `prod_past_mean` | 7.96% | 12.63 |
+| `prev_orders` | 6.14% | 9.74 |
+| `prev_avg_price` | 5.28% | 8.38 |
+| `lag_2` | 3.82% | 6.06 |
+| `lag_1` | 2.89% | 4.58 |
+| `yoy_available` | 2.43% | 3.86 |
+| `roll_std_8` | 2.34% | 3.71 |
+| `yoy_seasonal_index` | 1.51% | 2.40 |
+| `roll_std_4` | 0.71% | 1.12 |
+| `lag_3` | 0.27% | 0.42 |
 | `lag_4` | 0.14% | 0.22 |
 
-By group: `base` 81.0%, `g3` 19.0%.
+By group: `base` 81.4%, `g3` 18.6%.
 
 ### Caution
 
@@ -240,14 +249,14 @@ By group: `base` 81.0%, `g3` 19.0%.
 
 ### Gaps in the model and its files
 
-**The live forecast week has no last-year signal.**
-For week 2011-12-05 the last-year file holds at most 2 of the 5 window weeks. At least 3 are needed.
-So `yoy_available` is 0 for every product, and the other two last-year features are filled with training medians.
-The cause is described in CR-003.
-What we would do next: add the missing early December weeks from the main data, as CR-003 proposes, and measure again.
+**The last-year signal of the live week is new and unproven.**
+For week 2011-12-05, `yoy_available` is 1 for 94 of the 100 products. The others have no last-year history.
+The data holds no complete actual sales for that week, so its forecast cannot be scored.
+Products 22961 and 79321 have an index of 7.92 and 3.64, above the training maximum of 3.29. No cap is applied, as in training.
+What we would do next: score the signal on a second holiday season, and decide on a cap using validation data.
 
 **Blend weights are typed into the code.**
-They appear in `src/train.py` (lines 423, 424 and 587) and `src/results.py` (lines 173 and 258).
+They appear in `src/train.py` (lines 423, 424 and 587) and `src/results.py` (lines 173 and 257).
 `src/train.py` also types the blend's validation score into `config.json`, and `src/explain.py` types a fallback `alpha`.
 What we would do next: read every one of these values from one file.
 
@@ -263,9 +272,15 @@ What we would do next: choose them on inner folds and score on folds that played
 Coverage uses a moving average in the middle, and one widening amount serves all products.
 What we would do next: measure coverage around the served blend, overall and by sales volume.
 
-**The range step can change the served forecast.**
-The saved test scores do not include that change.
-What we would do next: decide whether the forecast may move, then score exactly what is served.
+**A stretched range is not a measured range.**
+When the blend is outside the calibrated range, an end of the served range is the blend itself (CR-018).
+What we would do next: fit the range around the served blend, then measure the coverage of exactly what is served.
+
+**The database is behind the files.**
+It has not been reloaded since CR-003 and CR-018. The analysis screens read its tables and show older numbers.
+Forecast, risk and plan screens read the new files once the API restarts.
+The explain panel stretches the old stored range around the new forecast, so its range can differ from the Predict page until the reload.
+What we would do next: reload the database and refresh the dashboard mock data.
 
 **The backtest does not test the served model.**
 The saved file, `docs/BACKTEST.md` and the default command do not agree on the model.
@@ -290,7 +305,7 @@ The "open point" follows `CHANGE_REQUESTS.md`. There is no entry numbered CR-014
 
 | Request | Open point | What we would do next |
 |---|---|---|
-| CR-003 | The last-year window is cut short | Join the missing weeks and measure again |
+| CR-003 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
 | CR-005 | The SRS still holds the first design tokens | Update that SRS text |
 | CR-006 | The file says the dashboard part is not done. Task F16 did it | Agree the change and update the file |
 | CR-007 | `POST /api/predict` lacks `forecast_lead_time` | Add the field to the contract and the API |
@@ -303,6 +318,7 @@ The "open point" follows `CHANGE_REQUESTS.md`. There is no entry numbered CR-014
 | CR-015 | Team agreement and plan line editing are open | Agree the change and plan line editing |
 | CR-016 | Fold scores per trial are missing | Save them, or amend the requirement |
 | CR-017 | The file says the dashboard part is not done. Task F17 did it. A database reload is not recorded | Reload the table, agree the change and update the file |
+| CR-018 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
 
 ## 9. Privacy
 
@@ -363,6 +379,6 @@ Tests that guard the files:
 
 ## 11. Three honest points to say in the viva
 
-- **The live forecast has no last-year signal.** The test scores had it for most rows, but week 2011-12-05 does not. So the test scores may not describe that forecast well.
-- **We are nearly tied with a simple average.** Test WAPE is 0.4791 for the blend and 0.4801 for the moving average.
-- **Our range needed widening.** Raw validation coverage was 65.44% against a target of 80%. After widening, test coverage was 82.00%, measured around a moving average and not the blend.
+- **The live week's last-year signal is unproven.** The test scores had it for most rows, and the live forecast week now has it too, built as in training. We cannot show that it makes that forecast better.
+- **We are nearly tied with a simple average.** Test WAPE is 0.4781 for the blend and 0.4801 for the moving average.
+- **Our range needed widening.** Raw validation coverage was 65.44% against a target of 80%. After widening, test coverage was 82.13%, measured around a moving average and not the blend.

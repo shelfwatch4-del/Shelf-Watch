@@ -61,14 +61,16 @@ Subsequent to model selection, candidates were evaluated on the held-out 8-week 
 
 | Model Name | Test WAPE | Test Bias | Test MAE | Test RMSE | Outperformed `moving_avg_4`? |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **`ensemble`** | **0.4791** | **+4.7711** | **141.3968** | **208.3836** | **YES (-0.0010 WAPE)** |
+| **`ensemble`** | **0.4781** | **+3.8289** | **141.1138** | **208.2176** | **YES (-0.0020 WAPE)** |
 | `moving_avg_4` | 0.4801 | -5.9375 | 141.7169 | 209.2925 | Baseline |
-| `ridge_raw` | 0.4882 | +7.4483 | 144.0818 | 212.8197 | No (+0.0081 WAPE) |
-| `random_forest_scale_aware` | 0.4885 | +5.5638 | 144.1846 | 210.6931 | No (+0.0084 WAPE) |
-| `lightgbm_raw` | 0.4903 | +2.1177 | 144.7066 | 219.0309 | No (+0.0102 WAPE) |
-| `random_forest_raw` | 0.4910 | -1.5963 | 144.9359 | 223.5911 | No (+0.0109 WAPE) |
-| `lightgbm_scale_aware` | 0.5009 | +4.4466 | 147.8456 | 218.1350 | No (+0.0208 WAPE) |
+| `ridge_raw` | 0.4872 | +6.2705 | 143.8004 | 212.6334 | No (+0.0071 WAPE) |
+| `random_forest_scale_aware` | 0.4882 | +4.5922 | 144.0931 | 210.6959 | No (+0.0081 WAPE) |
+| `lightgbm_raw` | 0.4904 | +1.1903 | 144.7307 | 219.6757 | No (+0.0103 WAPE) |
+| `random_forest_raw` | 0.4907 | -2.4058 | 144.8279 | 223.5050 | No (+0.0106 WAPE) |
+| `lightgbm_scale_aware` | 0.5009 | +3.9118 | 147.8389 | 218.1677 | No (+0.0208 WAPE) |
 | `naive` | 0.5789 | +0.3412 | 170.8512 | 256.7089 | No (+0.0988 WAPE) |
-| `ridge_scale_aware` | 0.8326 | +24.4348 | 245.7545 | 364.7458 | No (+0.3525 WAPE) |
+| `ridge_scale_aware` | 0.8271 | +19.7284 | 244.1195 | 362.2383 | No (+0.3470 WAPE) |
 
-The selected `ensemble` achieved a test WAPE of **0.4791**, outperforming the strong `moving_avg_4` baseline (**0.4801**) on the unseen test period by 0.0010 WAPE points. This confirms the robustness of the validation-driven selection.
+The selected `ensemble` has a test WAPE of **0.4781** against **0.4801** for the `moving_avg_4` baseline on the unseen test period, a difference of 0.0020. The two are nearly tied and no significance test is recorded.
+
+These test figures were recomputed after CR-003 completed the last-year window of test weeks 2011-11-21 and 2011-11-28 (no change to any training row or to the selected model; five comparison candidates were refitted in memory to rescore those two weeks). The small movement in the scores is not claimed as an accuracy gain. Selection used validation scores only and is unaffected.

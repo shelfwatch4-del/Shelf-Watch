@@ -623,9 +623,10 @@ def predict_custom(
     p10_cal = raw_p10 - c_offset
     p90_cal = raw_p90 + c_offset
 
-    from src.quantiles import sort_and_clip_intervals
+    from src.quantiles import stretch_range_to_forecast
 
-    p10_arr, pt_arr, p90_arr = sort_and_clip_intervals(
+    # The forecast stays the blend; the range stretches to include it (CR-018)
+    p10_arr, pt_arr, p90_arr = stretch_range_to_forecast(
         np.array([p10_cal]), np.array([point_clipped]), np.array([p90_cal])
     )
     p10_val = float(p10_arr[0])

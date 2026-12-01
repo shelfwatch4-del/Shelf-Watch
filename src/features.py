@@ -20,6 +20,12 @@ DEFAULT_CALENDAR_PATH = Path("data/processed/calendar_weekly.csv")
 DEFAULT_PRIOR_YEAR_PATH = Path("data/processed/prior_year_weekly.parquet")
 DEFAULT_ENRICHMENT_PATH = Path("data/processed/enrichment_weekly.parquet")
 
+# The first three weeks of the main data. The last-year table (C10) stops before them, but the
+# windows of target weeks from 2011-11-21 reach them (CR-003).
+PRIOR_YEAR_TOPUP_WEEKS: tuple[pd.Timestamp, ...] = tuple(
+    pd.Timestamp(day) for day in ("2010-12-06", "2010-12-13", "2010-12-20")
+)
+
 FEATURE_COLUMNS: list[str] = [
     *(f"lag_{k}" for k in _LAG_HORIZONS),
     "roll_mean_4",
@@ -102,6 +108,64 @@ def _get_table_from_enrichment(
         if default_path.suffix.lower() == ".csv":
             return pd.read_csv(default_path)
     return None
+
+
+def prior_year_topup(
+    weekly: pd.DataFrame,
+    prior_year: pd.DataFrame,
+    closed_weeks: pd.DataFrame | Iterable[Any] | None = None,
+) -> pd.DataFrame:
+    """Last-year rows for ``PRIOR_YEAR_TOPUP_WEEKS``, taken from the main weekly table.
+
+    This is the zero-fill of ``build_prior_year_weekly`` applied to these weeks only. Every
+    product with at least one row in ``prior_year`` first sold before them, so each open week
+    gets that product's main-data units, or 0 where it has no row, however long ago its last
+    row in ``prior_year`` was. A product with no rows in ``prior_year`` gets nothing, and a
+    week already in ``prior_year`` is not returned. Cleaning and the quantity cap are those
+    of the main data, which are the same as the last-year table's.
+
+    The rows are for window look-ups only: the product mean behind ``yoy_seasonal_index``
+    stays on ``prior_year`` alone, as in training. A window never reaches its own target
+    week, so a row can only be used by a later target.
+
+    Parameters
+    ----------
+    weekly:
+        Main weekly demand table (contract C1), whole or for some products.
+    prior_year:
+        Last-year table (contract C10).
+    closed_weeks:
+        Shop-closed weeks; they get no rows.
+
+    Returns
+    -------
+    pd.DataFrame
+        ``product_id``, ``week_start``, ``units``, ``orders``, sorted by product and week.
+    """
+    closed_set = _normalize_closed_weeks(closed_weeks)
+    values = [c for c in ("units", "orders") if c in weekly.columns]
+    main = weekly[["product_id", "week_start", *values]].copy()
+    main["product_id"] = main["product_id"].astype(str)
+    main["week_start"] = pd.to_datetime(main["week_start"]).dt.normalize()
+
+    grid = pd.MultiIndex.from_product(
+        [
+            sorted(prior_year["product_id"].astype(str).unique()),
+            [week for week in PRIOR_YEAR_TOPUP_WEEKS if week not in closed_set],
+        ],
+        names=["product_id", "week_start"],
+    )
+    present = pd.MultiIndex.from_arrays(
+        [prior_year["product_id"].astype(str), pd.to_datetime(prior_year["week_start"]).dt.normalize()]
+    )
+    wanted = grid[~grid.isin(present)].to_frame(index=False)
+    wanted["week_start"] = pd.to_datetime(wanted["week_start"])
+    added = wanted.merge(main, on=["product_id", "week_start"], how="left")
+    for column in ("units", "orders"):
+        if column not in added.columns:
+            added[column] = 0
+        added[column] = added[column].fillna(0).astype("int64")
+    return added[["product_id", "week_start", "units", "orders"]]
 
 
 def _calc_zero_streaks(shifted_series: pd.Series) -> list[float]:
@@ -273,6 +337,9 @@ def _compute_feature_frame(
             py["product_id"] = py["product_id"].astype(str)
             py_map = py.set_index(["product_id", "week_start"])["units"].to_dict()
             py_prod_mean = py.groupby("product_id")["units"].mean().to_dict()
+            # after the product mean: the added weeks never enter it (CR-003)
+            added = prior_year_topup(weekly, py, closed_set)
+            py_map.update(added.set_index(["product_id", "week_start"])["units"].to_dict())
 
             yoy_means: list[float] = []
             yoy_indices: list[float] = []

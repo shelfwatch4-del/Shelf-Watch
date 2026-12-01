@@ -505,7 +505,8 @@ def test_extended_leakage_fixture_and_real() -> None:
 
 def test_yoy_features_window() -> None:
     """YoY features use strictly weeks t-54 to t-50, requiring at least 3 values."""
-    target_week = pd.Timestamp("2011-11-28")
+    # a target whose window ends before the added early-December weeks (CR-003)
+    target_week = pd.Timestamp("2011-11-14")
     weeks_window = [target_week - pd.Timedelta(weeks=w) for w in (54, 53, 52, 51, 50)]
 
     # 1. Product with 4 weeks available in t-54..t-50

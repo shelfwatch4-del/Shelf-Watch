@@ -13,7 +13,7 @@ Additive changes to `CONTRACTS.md`. The team agreed to follow these recommendati
 
 ### C4 `next_week_forecast.csv` (new columns appended)
 `product_id, week_start, forecast_weekly, forecast_p10, forecast_p90, sigma_error, avg_weekly_units_train, last_avg_price`
-- `forecast_p10 <= forecast_weekly <= forecast_p90` (sorted after prediction), all clipped at 0.
+- `forecast_weekly` is the served forecast (the blend, clipped at 0) and is never moved to fit the range. `forecast_p10 = min(calibrated p10, forecast_weekly)` and `forecast_p90 = max(calibrated p90, forecast_weekly)`, clipped at 0, so `forecast_p10 <= forecast_weekly <= forecast_p90` (CR-018). Where the blend is outside the calibrated range, that end of the range equals the forecast.
 - `last_avg_price` = the product's average price in its last open week before the forecast week.
 
 ### C7 API: every endpoint moves under `/api`
@@ -39,7 +39,7 @@ returns `{product_id, week_start, forecast_weekly, forecast_p10, forecast_p90, r
 {"recent_units": [30, 42, 38, 51, 47, 40, 55, 60], "recent_prices": null,
  "recent_orders": null, "recent_customers": null, "target_week": "2011-12-05"}
 ```
-8 to 12 non-negative numbers, oldest first. Returns `{forecast_weekly, forecast_p10, forecast_p90, features_used, notes}`; `notes` states which feature groups were unavailable.
+8 to 12 non-negative numbers, oldest first. Returns `{forecast_weekly, forecast_p10, forecast_p90, features_used, notes}`; `notes` states which feature groups were unavailable. The range follows the C4 range rule.
 
 `POST /api/simulate`
 ```json
@@ -88,7 +88,7 @@ Analysis (all read from MySQL; each block carries a `source` caption string):
 - `GET /api/analysis/tuning` -> `{candidates, trials: [{candidate, trial_no, params, mean_val_wape, is_best}], best_params}`
 - `GET /api/analysis/evaluation` -> `{metrics, by_week, by_segment, by_pattern, over_under, coverage}`
 - `GET /api/analysis/backtest?product_id=` -> `{summary: [...C14 rows], replay: [...C15 rows for the product]}`
-- `GET /api/explain/{product_id}?target_week=` -> `{product_id, target_week, model_name, history_used: [12 x {week_start, units}], features: [{name, group, value, contribution}], base_value, model_output, calendar: {...}, prior_year: [...] , interval: {p10, p90}}`; contributions plus base value equal `model_output` (for scale-aware models, the caption states how scaling is applied).
+- `GET /api/explain/{product_id}?target_week=` -> `{product_id, target_week, model_name, history_used: [12 x {week_start, units}], features: [{name, group, value, contribution}], base_value, model_output, calendar: {...}, prior_year: [...] , interval: {p10, p90}}`; contributions plus base value equal `model_output` (for scale-aware models, the caption states how scaling is applied). `prior_year` lists the last-year weeks the features used, including the added weeks of C10; `interval` is stretched to include `max(model_output, 0)` by the C4 range rule (CR-003, CR-018).
 - `GET /api/data/transactions?product_id=&week_start=` -> `{lines: [{invoice_no, invoice_date, quantity, unit_price, country, is_cancelled}]}` (at most 200; no customer fields)
 - `GET /api/predictions/history?limit=` -> saved `prediction_log` rows.
 
@@ -115,6 +115,7 @@ All values are for the named week (no shifting). `features.py` is the only place
 `product_id (str), week_start (datetime), units (int), orders (int)`
 - From the Online Retail II 2009-2010 sheet, cleaned like C1, quantity cap taken from the main training data, only weeks before 2010-12-06.
 - Zero-filled from each product's first prior-year sale; products with no prior-year sales have no rows (missing, not zero). Closure weeks have no row.
+- Serving addition (CR-003); the file itself is unchanged. When features are built, each product that has at least one row in this file also gets the weeks `2010-12-06`, `2010-12-13` and `2010-12-20` from C1: its C1 units, or 0 where C1 has no row (the zero-fill above). Products with no rows get nothing. These weeks are used in the window look-up only; the product mean behind `yoy_seasonal_index` uses the rows of this file alone. Only target weeks from `2011-11-21` have them in their window, so no training row uses them.
 
 ### C11 `data/processed/product_intelligence.csv` (producer M1, consumers M3 API, M4 pages)
 `product_id, description, adi, cv2, pattern_class, abc_class, xyz_class, lifecycle_stage, weeks_since_last_sale, return_rate, export_share, top3_customer_share, known_customer_coverage, revenue_share`

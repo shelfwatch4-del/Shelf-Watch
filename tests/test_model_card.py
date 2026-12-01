@@ -15,6 +15,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from src.features import PRIOR_YEAR_TOPUP_WEEKS, build_features, build_future_features, prior_year_topup
+
 ROOT = Path(__file__).resolve().parents[1]
 CARD = ROOT / "docs" / "MODEL_CARD.md"
 SECTIONS = [
@@ -79,6 +81,7 @@ BACKTEST = "data/processed/policy_backtest.csv"
 WEEKLY = "data/processed/weekly_demand.parquet"
 PRIOR = "data/processed/prior_year_weekly.parquet"
 SRS = "docs/SRS.md"
+FORECAST = "data/processed/next_week_forecast.csv"
 CHANGES = "CHANGE_REQUESTS.md"
 
 PAIRS: list[tuple] = []
@@ -250,35 +253,67 @@ pair("group shares", IMPORTANCE, "`base` {:.1%}, `g3` {:.1%}",
 
 
 # 8: gaps
-def _window() -> tuple:
-    """For the forecast week: the most window weeks any product has, the window size and the minimum."""
-    first, last = _find("src/features.py", r"for w in \((\d+), 53, 52, 51, (\d+)\)")
-    needed, = _find("src/features.py", r"len\(valid\) >= (\d+)")
-    week = pd.Timestamp("2011-12-05")
-    wanted = {week - pd.Timedelta(weeks=w) for w in range(int(last), int(first) + 1)}
-    prior = _parquet(PRIOR)
-    most = int(prior[prior["week_start"].isin(wanted)].groupby("product_id").size().max())
-    assert most < int(needed), "the forecast week now has a last-year signal"
-    return week.date(), most, len(wanted), int(needed)
+@lru_cache(maxsize=None)
+def _features(live: bool) -> pd.DataFrame:
+    """Last-year features as served: the live week, or every row of the feature table."""
+    weekly, closed = _parquet(WEEKLY), pd.DataFrame(_csv("data/processed/closed_weeks.csv"))
+    if live:
+        return build_future_features(weekly, closed_weeks=closed, target_week=_live_week(), groups=("g3",))
+    return build_features(weekly, closed_weeks=closed, groups=("base", "g3"))
+
+
+def _live_week() -> str:
+    weeks = {r["week_start"] for r in _csv(FORECAST)}
+    assert len(weeks) == 1
+    return weeks.pop()
+
+
+def _added() -> tuple:
+    """Products given the added weeks, then products and weeks that had no sales row and got zero."""
+    weekly = _parquet(WEEKLY)
+    added = prior_year_topup(weekly, _parquet(PRIOR))
+    have = set(zip(weekly["product_id"], weekly["week_start"]))
+    zero = [p for p, w in zip(added["product_id"], added["week_start"]) if (p, w) not in have]
+    return added["product_id"].nunique(), len(set(zero)), len(zero)
+
+
+def _live_available() -> tuple:
+    live = _features(True)
+    return _live_week(), int(live["yoy_available"].sum()), len(live)
+
+
+def _above_training() -> tuple:
+    """Live products whose last-year index is above every training row, with that maximum."""
+    table = _features(False)
+    top = float(table.loc[table["week_start"] < pd.Timestamp(_json(CONFIG)["test_start"]), "yoy_seasonal_index"].max())
+    above = _features(True).query("yoy_seasonal_index > @top").sort_values("product_id")
+    assert len(above) == 2, "the number of live rows above the training maximum has changed"
+    ids, values = list(above["product_id"]), [float(v) for v in above["yoy_seasonal_index"]]
+    return (*ids, *values, top)
+
+
+def _stretched() -> tuple:
+    """Products whose served p90 equals the forecast."""
+    rows = [r for r in _csv(FORECAST) if r["forecast_p90"] == r["forecast_weekly"]]
+    assert len(rows) == 1, "the number of products with p90 equal to the forecast has changed"
+    return rows[0]["product_id"], float(rows[0]["forecast_weekly"])
 
 
 def _mostly_available() -> tuple:
     """Share of test rows with enough last-year weeks must stay above one half."""
-    prior = _parquet(PRIOR)
-    have = set(zip(prior["product_id"].astype(str), prior["week_start"]))
-    weekly = _parquet(WEEKLY)
-    test = weekly[weekly["week_start"] >= pd.Timestamp(_json(CONFIG)["test_start"])]
-    enough = [sum((str(p), w - pd.Timedelta(weeks=k)) in have for k in range(50, 55)) >= 3
-              for p, w in zip(test["product_id"], test["week_start"])]
-    assert np.mean(enough) > 0.5
+    table = _features(False)
+    assert table.loc[table["week_start"] >= pd.Timestamp(_json(CONFIG)["test_start"]), "yoy_available"].mean() > 0.5
     return ()
 
 
-pair("forecast week window", PRIOR, "For week {} the last-year file holds at most {} of the {} window weeks. At least {} are needed.", _window)
-pair("forecast week flag", PRIOR, "So `yoy_available` is {} for every product",
-     lambda: (int(_window()[1] >= _window()[3]),))
-pair("forecast week in file", "data/processed/next_week_forecast.csv", "but week {} does not",
-     lambda: tuple(sorted({r["week_start"] for r in _csv("data/processed/next_week_forecast.csv")})))
+pair("added weeks", "src/features.py", "the weeks {:%Y-%m-%d}, {:%Y-%m-%d} and {:%Y-%m-%d} of the main data",
+     lambda: PRIOR_YEAR_TOPUP_WEEKS)
+pair("added week coverage", WEEKLY, "{} products get these weeks. {} product had no sales row in {} of them and gets zero",
+     _added)
+pair("live availability", FORECAST, "For week {}, `yoy_available` is 1 for {} of the {} products", _live_available)
+pair("live index above training", PRIOR, "Products {} and {} have an index of {:.2f} and {:.2f}, above the training maximum of {:.2f}",
+     _above_training)
+pair("stretched range", FORECAST, "For product {}, p90 equals the forecast: {:,.2f} units", _stretched)
 pair("test rows with last year", PRIOR, "The test scores had it for most rows", _mostly_available)
 pair("typed weight lines", "src/train.py", "`src/train.py` (lines {}, {} and {}) and `src/results.py` (lines {} and {})",
      lambda: _lines("src/train.py", r'"ridge_raw": 0\.8|"moving_avg_4": 0\.2|0\.8 \* raw_ridge \+')
@@ -427,9 +462,9 @@ def test_every_gap_says_what_we_would_do_next():
     assert rows and all(len(r.split("|")) == 2 and all(cell.strip() for cell in r.split("|")) for r in rows)
 
 
-def test_first_viva_point_is_the_missing_last_year_signal():
+def test_first_viva_point_is_the_unproven_last_year_signal():
     points = re.findall(r"^- \*\*(.+?)\*\*", _section(11), re.M)
-    assert len(points) == 3 and "no last-year signal" in points[0]
+    assert len(points) == 3 and "last-year signal" in points[0] and "unproven" in points[0]
 
 
 def test_the_open_change_requests_are_exactly_the_proposed_ones():

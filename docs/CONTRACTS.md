@@ -78,7 +78,7 @@ Forecast for the week **after the last full week** (week_start `2011-12-05`) usi
 | `last_avg_price` | float | Average price in product's last open week before forecast week |
 
 Rules:
-- `forecast_p10 <= forecast_weekly <= forecast_p90` (sorted after prediction), all clipped at 0.
+- `forecast_weekly` is the served forecast (the blend, clipped at 0) and is never moved to fit the range. `forecast_p10 = min(calibrated p10, forecast_weekly)` and `forecast_p90 = max(calibrated p90, forecast_weekly)`, clipped at 0, so `forecast_p10 <= forecast_weekly <= forecast_p90` (CR-018). Where the blend is outside the calibrated range, that end of the range equals the forecast.
 - `last_avg_price` = the product's average price in its last open week before the forecast week.
 
 ---
@@ -163,7 +163,7 @@ Request:
 ```json
 {"recent_units": [30, 42, 38, 51, 47, 40, 55, 60], "recent_prices": null, "recent_orders": null, "recent_customers": null, "target_week": "2011-12-05"}
 ```
-8 to 12 non-negative numbers, oldest first. Returns `{forecast_weekly, forecast_p10, forecast_p90, features_used, notes}`; `notes` states which feature groups were unavailable.
+8 to 12 non-negative numbers, oldest first. Returns `{forecast_weekly, forecast_p10, forecast_p90, features_used, notes}`; `notes` states which feature groups were unavailable. The range follows the C4 range rule.
 
 ### `POST /api/simulate`
 Request:
@@ -232,7 +232,7 @@ Returns `{model_name, target_mode, feature_groups, features, components, data_ve
 - `GET /api/analysis/tuning` -> `{candidates, trials: [{candidate, trial_no, params, mean_val_wape, is_best}], best_params}`
 - `GET /api/analysis/evaluation` -> `{metrics, by_week, by_segment, by_pattern, over_under, coverage}`
 - `GET /api/analysis/backtest?product_id=` -> `{summary: [...C14 rows], replay: [...C15 rows for the product]}`
-- `GET /api/explain/{product_id}?target_week=` -> `{product_id, target_week, model_name, history_used: [12 x {week_start, units}], features: [{name, group, value, contribution}], base_value, model_output, calendar: {...}, prior_year: [...] , interval: {p10, p90}}`
+- `GET /api/explain/{product_id}?target_week=` -> `{product_id, target_week, model_name, history_used: [12 x {week_start, units}], features: [{name, group, value, contribution}], base_value, model_output, calendar: {...}, prior_year: [...] , interval: {p10, p90}}`; `prior_year` lists the last-year weeks the features used, including the added weeks of C10; `interval` is stretched to include `max(model_output, 0)` by the C4 range rule (CR-003, CR-018).
 - `GET /api/data/transactions?product_id=&week_start=` -> `{lines: [{invoice_no, invoice_date, quantity, unit_price, country, is_cancelled}]}` (at most 200; no customer fields)
 - `GET /api/predictions/history?limit=` -> saved `prediction_log` rows.
 - `GET /api/logs?limit=50&offset=0` -> `[{id, request_id, method, path, status, duration_ms, created_at}]`, newest first.
@@ -295,6 +295,7 @@ Rules:
 - Only weeks before `2010-12-06`.
 - Zero-filled from each product's first prior-year sale; products with no prior-year sales have no rows (missing, not zero).
 - Closure week `2009-12-28` has no rows.
+- Serving addition (CR-003); the file itself is unchanged. When features are built, each product that has at least one row in this file also gets the weeks `2010-12-06`, `2010-12-13` and `2010-12-20` from C1: its C1 units, or 0 where C1 has no row (the zero-fill above). Products with no rows get nothing. These weeks are used in the window look-up only; the product mean behind `yoy_seasonal_index` uses the rows of this file alone. Only target weeks from `2011-11-21` have them in their window, so no training row uses them.
 
 ### C11. `data/processed/product_intelligence.csv`
 **Producer:** M1 | **Consumers:** M3 (API), M4 (pages)

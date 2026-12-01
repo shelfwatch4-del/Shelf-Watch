@@ -431,7 +431,7 @@
       check("ablation: all_groups rows have readable labels", /All groups, without month and week of year/.test(ft.textContent) && rows().some(function (r) { return /^All groups(?!,)/.test(r.textContent); }));
       check("ablation: second run switches table", /lightgbm \(raw\) run/.test(ft.textContent) && /54\.56%/.test(ft.textContent));
       var info = (await api.getModelInfo()).data;
-      bandCheck("features", 2, ["16", String(info.feature_groups.length), "20.4%"]);
+      bandCheck("features", 2, ["16", String(info.feature_groups.length), "20.5%"]);
 
       var realTuning = api.getTuning;
       api.getTuning = function () { return Promise.resolve({ ok: false, error: "Stubbed failure." }); };

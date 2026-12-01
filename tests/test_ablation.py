@@ -313,10 +313,11 @@ def test_g3_window_audit_sample() -> None:
     assert "2011-11-21" in audit_results
     assert "2011-11-28" in audit_results
     assert "2011-12-05" in audit_results
-    # Forecast week must have NaN for yoy_mean_5w
+    # Forecast week has the last-year signal for products with last-year history (CR-003)
+    assert audit_results["2011-12-05"]
     for rec in audit_results["2011-12-05"]:
-        assert rec["yoy_available"] == 0.0
-        assert np.isnan(rec["yoy_mean_5w"])
+        assert rec["yoy_available"] == 1.0
+        assert not np.isnan(rec["yoy_mean_5w"])
 
 
 def test_train_module_reexport() -> None:
