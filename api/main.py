@@ -533,30 +533,8 @@ def get_model_info(db: Session = Depends(get_db)) -> Dict[str, Any]:
             type(exc).__name__,
         )
 
-    # Extract headline metrics from metrics.csv for winning model on test split
-    headline_metrics: Dict[str, float] = {}
-    if data_store.metrics is not None and not data_store.metrics.empty:
-        df_m = data_store.metrics
-        matching = df_m[(df_m["model_name"] == model_name) & (df_m["split"] == "test")]
-        if not matching.empty:
-            row = matching.iloc[0]
-            headline_metrics = {
-                "MAE": float(row["MAE"]),
-                "RMSE": float(row["RMSE"]),
-                "WAPE": float(row["WAPE"]),
-                "bias": float(row["bias"]),
-            }
-        else:
-            # Fallback to first test row or validation metrics
-            test_rows = df_m[df_m["split"] == "test"]
-            if not test_rows.empty:
-                row = test_rows.iloc[0]
-                headline_metrics = {
-                    "MAE": float(row["MAE"]),
-                    "RMSE": float(row["RMSE"]),
-                    "WAPE": float(row["WAPE"]),
-                    "bias": float(row["bias"]),
-                }
+    # Stored values only: null when a file does not hold them, never another row or a default
+    headline_metrics = model_info.headline_metrics(data_store.metrics, model_name)
 
     # Format ablation entries: list of {groups, val_wape, val_bias}
     ablation_list: List[Dict[str, Any]] = []
@@ -571,12 +549,7 @@ def get_model_info(db: Session = Depends(get_db)) -> Dict[str, Any]:
                     }
                 )
 
-    # Format interval coverage: {val, test}
-    cov = data_store.interval_coverage or {}
-    interval_cov = {
-        "val": float(cov.get("val", 0.80)),
-        "test": float(cov.get("test", 0.80)),
-    }
+    interval_cov = model_info.interval_coverage(data_store.interval_coverage)
 
     # Format policy_backtest: list of {policy, lead_time_weeks, fill_rate, stockout_weeks, avg_on_hand, unmet_units}
     policy_backtest_list: List[Dict[str, Any]] = []

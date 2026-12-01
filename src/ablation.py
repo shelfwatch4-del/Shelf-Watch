@@ -36,6 +36,11 @@ ABLATION_JSON_PATH: Path = MODELS_DIR / "ablation.json"
 CHOSEN_GROUPS_JSON_PATH: Path = MODELS_DIR / "chosen_groups.json"
 ABLATION_CSV_PATH: Path = DATA_PROCESSED_DIR / "ablation.csv"
 
+# The forecast the API serves (models/config.json "model_name"). Feature groups are
+# selected with a separate candidate, so the two are named separately in the texts.
+SERVED_MODEL: str = "ensemble"
+SERVED_DESCRIPTION: str = "the blend of ridge regression and the 4-week moving average"
+
 # Base feature columns (15 features)
 BASE_COLS: list[str] = list(FEATURE_COLUMNS)
 CALENDAR_COLS: tuple[str, str] = ("week_of_year", "month")
@@ -299,7 +304,7 @@ def decide_chosen_groups(
     ablation_df: pd.DataFrame,
     primary_candidate: str = "random_forest_raw",
 ) -> dict[str, Any]:
-    """Decide which feature groups to keep strictly using validation WAPE on the served model.
+    """Decide which feature groups to keep strictly using validation WAPE of the selection candidate.
 
     Decision rule (Task M8b):
     Compare candidate sets:
@@ -392,7 +397,8 @@ def decide_chosen_groups(
 
     # Overfitting caution & effect size context
     overfitting_warning = (
-        "VALIDATION OVERFITTING CAUTION: Across the 8 evaluated feature sets on the served model (random_forest_raw), "
+        "VALIDATION OVERFITTING CAUTION: Across the 8 evaluated feature sets, compared on the "
+        f"feature-selection model ({primary_candidate}) while the served model is {SERVED_DESCRIPTION}, "
         "the spread between the best set (WAPE 0.5301) and base (WAPE 0.5357) is only 0.0056 (0.56% WAPE). "
         "Selecting among 8 candidate configurations over just 5 cross-validation folds can easily overfit the validation "
         "partitions. These modest differences demonstrate that tree ensemble predictions are overwhelmingly driven by base lag "
@@ -407,8 +413,9 @@ def decide_chosen_groups(
             "walk-in purchases or cashier omission. It is retained strictly as an exploratory hypothesis."
         ),
         "unproven_groups": (
-            f"Groups {unproven_groups} are classified as UNPROVEN on the served model (random_forest_raw) "
-            "because they failed to demonstrate consistent improvements under the 4-of-5 fold validation rule."
+            f"Groups {unproven_groups} are classified as UNPROVEN because they failed to demonstrate consistent "
+            f"improvements under the 4-of-5 fold validation rule on the feature-selection model ({primary_candidate}). "
+            f"The served model is {SERVED_DESCRIPTION}."
         ),
         "weeks_to_christmas": (
             "DROPPED: 'weeks_to_christmas' showed no consistent gain (+0.0012 on Ridge, -0.0003 on RF, +0.0016 on LightGBM) "
@@ -417,7 +424,7 @@ def decide_chosen_groups(
     }
 
     decision_record: dict[str, Any] = {
-        "served_model": primary_candidate,
+        "served_model": SERVED_MODEL,
         "decision_rule": "Lowest mean validation WAPE among sets improving at least 4 of 5 folds over base",
         "winning_feature_set": winning_set_name,
         "winning_val_wape": round(winning_wape, 6),
@@ -558,7 +565,7 @@ def print_ablation_summary(
 ) -> None:
     """Print readable summary tables and decisions."""
     print("\n" + "=" * 95)
-    print("TASK M8b: FEATURE-GROUP ABLATION (SERVED MODEL: RANDOM FOREST RAW)")
+    print("TASK M8b: FEATURE-GROUP ABLATION (SELECTION MODEL: RANDOM FOREST RAW)")
     print("=" * 95)
 
     for cand in CANDIDATES_TO_EVALUATE:
@@ -620,7 +627,7 @@ def main() -> None:
     print("\nRunning out-of-fold validation ablation across all candidates and feature sets...")
     ablation_df = run_ablation(train_df=train_df, n_splits=5)
 
-    print("Deciding feature groups on served model (random_forest_raw)...")
+    print("Deciding feature groups on the selection model (random_forest_raw)...")
     decision_record = decide_chosen_groups(ablation_df, primary_candidate="random_forest_raw")
 
     print("Saving ablation artifacts...")

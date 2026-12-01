@@ -529,3 +529,26 @@ Without safety stock the blend is slightly worse than the old rows: 6 and 7 more
 2. The SRS interface list for `run_policy_backtest` does not list the new `oof_val` and `segments` arguments.
 
 - Later note (Task M17, 2026-12-02): follow-up 2 is done: the SRS interface list now has both arguments. Follow-up 1 is still open.
+
+---
+
+## CR-020: model-info says "not available" instead of showing made-up values
+
+- **Date:** 2026-12-02
+- **Status:** Proposed (code done, Task B4; team agreement open)
+- **Affected Spec:** `GET /api/model-info` in `CONTRACTS.md`, `CONTRACTS_ADDENDUM.md` and their `docs/` copies. No field is added or removed.
+
+### Problem
+Without a test row for the served model in `metrics.csv`, `headline_metrics` showed another model's test row. A missing value in `models/interval_coverage.json` was answered as 0.80, which looks like a met target.
+
+### Decision
+- `headline_metrics` is `null` unless the served model's test row holds all of MAE, RMSE, WAPE and bias as finite numbers.
+- `interval_coverage.val` and `.test` are each `null` unless the file holds a finite number from 0 to 1.
+- The endpoint still answers 200 and logs a warning naming the file.
+
+### Effects
+With the committed files the response is unchanged. No dashboard script reads either field.
+
+### Follow-ups
+1. A client that reads these fields must accept `null`.
+

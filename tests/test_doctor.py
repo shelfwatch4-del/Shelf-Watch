@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 from collections import namedtuple
 from pathlib import Path
 from types import ModuleType
@@ -177,3 +178,94 @@ def test_versions_only_skips_env_database_and_server(doc, monkeypatch, capsys) -
     assert doc.main(["--versions-only"]) == 0
     out = capsys.readouterr().out
     assert "OS: " in out and "lightgbm" in out and "Summary" not in out
+
+
+def test_model_list_covers_api_required_files(doc) -> None:
+    from api.main import REQUIRED_DATA_FILES
+
+    required = {Path(p).name for p in REQUIRED_DATA_FILES if p.startswith("models/")}
+    assert "tuned_params.json" in required
+    assert required <= set(doc.MODEL_FILES)
+
+
+@pytest.mark.parametrize("damage", ["missing", "empty"])
+@pytest.mark.parametrize(
+    "name",
+    ["best_model.joblib", "q10.joblib", "q90.joblib", "config.json", "feature_list.json",
+     "tuned_params.json", "ablation.json", "interval_coverage.json"],
+)
+def test_each_missing_or_empty_model_file_is_named(doc, monkeypatch, tmp_path, name, damage) -> None:
+    _fill_project(doc, tmp_path)
+    target = tmp_path / "models" / name
+    target.unlink(missing_ok=True)
+    if damage == "empty":
+        _write(target, "")
+    monkeypatch.setattr(doc, "ROOT", tmp_path)
+    doc.check_models()
+    named = [m for m in doc.FAILS if m.startswith("models/ files missing or empty: ")]
+    assert named == [f"models/ files missing or empty: {name}"]
+
+
+class _Result:
+    def __init__(self, value) -> None:
+        self.value = value
+
+    def scalar(self):
+        return self.value
+
+    def __iter__(self):
+        return iter(self.value)
+
+
+class _FakeMySql:
+    """Stands in for the SQLAlchemy engine and connection: every table exists, counts are given."""
+
+    def __init__(self, tables, counts) -> None:
+        self.tables, self.counts = tables, counts
+
+    def connect(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> None:
+        return None
+
+    def execute(self, statement):
+        sql = str(statement)
+        if sql == "SHOW TABLES":
+            return _Result([(t,) for t in self.tables])
+        if "DISTINCT product_id" in sql:
+            return _Result(100)
+        return _Result(self.counts.get(sql.split("`")[1], 1))
+
+
+def _check_fake_database(doc, monkeypatch, capsys, counts, absent=()) -> str:
+    import sqlalchemy
+
+    schema = (ROOT / "sql" / "schema.sql").read_text(encoding="utf-8")
+    tables = [t for t in re.findall(r"CREATE TABLE IF NOT EXISTS\s+(\w+)", schema) if t not in absent]
+    monkeypatch.setattr(sqlalchemy, "create_engine", lambda *a, **k: _FakeMySql(tables, counts))
+    doc.check_mysql({"DATABASE_URL": "mysql+pymysql://u:p@localhost/x"})
+    return capsys.readouterr().out
+
+
+def test_empty_inventory_prints_how_to_load_it_and_does_not_fail(doc, monkeypatch, capsys) -> None:
+    out = _check_fake_database(doc, monkeypatch, capsys, {"inventory_levels": 0})
+    hints = [line for line in out.splitlines() if line.startswith("[HINT]")]
+    assert len(hints) == 1
+    assert r"venv\Scripts\python.exe scripts\reset_demo.py" in hints[0]
+    for word in ("stock", "plans", "orders", "logs"):
+        assert word in hints[0]
+    assert doc.FAILS == []
+
+
+@pytest.mark.parametrize("counts, absent", [({"inventory_levels": 5}, ()), ({"purchase_orders": 0}, ()),
+                                            ({}, ("inventory_levels",))])
+def test_no_inventory_hint_otherwise(doc, monkeypatch, capsys, counts, absent) -> None:
+    assert "[HINT]" not in _check_fake_database(doc, monkeypatch, capsys, counts, absent)
+
+
+def test_the_hint_command_exists(doc) -> None:
+    assert (ROOT / "scripts" / "reset_demo.py").is_file()

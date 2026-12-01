@@ -182,3 +182,37 @@ def test_init_db_creates_only_the_missing_tables_and_keeps_rows():
     with engine.connect() as conn:
         rows = conn.execute(text("SELECT product_id FROM products")).fetchall()
     assert [r[0] for r in rows] == ["KEEP"]
+
+
+# ---------------------------------------------------------------- week index on the backtest replay
+
+INDEX_NAME = "idx_pbw_product_week"
+INDEX_COLUMNS = ["product_id", "week_start"]
+INDEX_FILE = SCHEMA_PATH.parent / "add_index_pbw_product_week.sql"
+
+
+def test_schema_has_the_product_week_index_on_the_weekly_backtest():
+    statements = split(SCHEMA_PATH.read_text(encoding="utf-8"))
+    (table,) = [s for s in statements if re.match(r"CREATE TABLE IF NOT EXISTS\s+policy_backtest_weekly\b", s)]
+    assert re.search(rf"\bINDEX\s+{INDEX_NAME}\s*\(\s*product_id\s*,\s*week_start\s*\)", table)
+
+
+def test_sqlite_tables_get_the_same_index():
+    engine = create_engine("sqlite:///:memory:", poolclass=StaticPool)
+    api.db.init_db(engine)
+    indexes = {i["name"]: i["column_names"] for i in inspect(engine).get_indexes("policy_backtest_weekly")}
+    assert indexes[INDEX_NAME] == INDEX_COLUMNS
+
+
+def test_the_file_for_an_existing_database_adds_only_that_index():
+    statements = split(INDEX_FILE.read_text(encoding="utf-8"))
+    assert [" ".join(s.split()) for s in statements] == [
+        "USE shelfwatch",
+        f"CREATE INDEX {INDEX_NAME} ON policy_backtest_weekly (product_id, week_start)",
+    ]
+    # it runs on the tables as they were before the index
+    engine = create_engine("sqlite:///:memory:", poolclass=StaticPool)
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE policy_backtest_weekly (product_id TEXT, week_start DATE)"))
+        conn.execute(text(statements[1]))
+    assert [i["column_names"] for i in inspect(engine).get_indexes("policy_backtest_weekly")] == [INDEX_COLUMNS]

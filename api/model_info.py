@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import math
+import numbers
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import numpy as np
@@ -20,6 +21,10 @@ logger = logging.getLogger(__name__)
 CONFIG_FILE = "models/config.json"
 FEATURE_FILE = "models/feature_list.json"
 TUNED_FILE = "models/tuned_params.json"
+COVERAGE_FILE = "models/interval_coverage.json"
+METRICS_FILE = "data/processed/metrics.csv"
+
+HEADLINE_KEYS = ("MAE", "RMSE", "WAPE", "bias")
 
 REQUIRED_CONFIG_KEYS = (
     "model_name",
@@ -93,6 +98,42 @@ def served_candidate(config: Mapping[str, Any]) -> str:
     if config["model_name"] == ENSEMBLE:
         return ENSEMBLE
     return f"{config['model_name']}_{config['target_mode']}"
+
+
+def _finite(value: Any) -> bool:
+    """A finite real number, numpy scalars included; text and booleans do not count."""
+    return isinstance(value, numbers.Real) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def headline_metrics(metrics: Optional[pd.DataFrame], model_name: str) -> Optional[Dict[str, float]]:
+    """MAE, RMSE, WAPE and bias of the served model's test row; None if they are not all stored."""
+    needed = {"model_name", "split", *HEADLINE_KEYS}
+    if metrics is not None and needed <= set(metrics.columns):
+        rows = metrics[(metrics["model_name"] == model_name) & (metrics["split"] == "test")]
+        if len(rows):
+            row = rows.iloc[0]
+            if all(_finite(row[key]) for key in HEADLINE_KEYS):
+                return {key: float(row[key]) for key in HEADLINE_KEYS}
+    logger.warning(
+        "model-info: headline_metrics not available: '%s' lacks a complete test row for '%s'.",
+        METRICS_FILE, model_name,
+    )
+    return None
+
+
+def interval_coverage(stored: Any) -> Dict[str, Optional[float]]:
+    """{val, test} coverage from the saved file; None for a value that is not a number from 0 to 1."""
+    coverage: Dict[str, Optional[float]] = {}
+    for key in ("val", "test"):
+        value = stored.get(key) if isinstance(stored, Mapping) else None
+        if _finite(value) and 0 <= value <= 1:
+            coverage[key] = float(value)
+        else:
+            coverage[key] = None
+            logger.warning(
+                "model-info: interval_coverage not available: '%s' lacks a usable '%s'.", COVERAGE_FILE, key
+            )
+    return coverage
 
 
 def _stored_folds(tuned_params: Any) -> Dict[str, List[float]]:

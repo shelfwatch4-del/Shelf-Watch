@@ -215,7 +215,8 @@ CREATE TABLE IF NOT EXISTS policy_backtest_weekly ( -- C15
   week_start      DATE NOT NULL,
   on_hand_start DOUBLE, order_qty DOUBLE, arrived_qty DOUBLE,
   demand DOUBLE, sold DOUBLE, unmet DOUBLE, on_hand_end DOUBLE,
-  INDEX idx_pbw_product_policy (product_id, policy)
+  INDEX idx_pbw_product_policy (product_id, policy),
+  INDEX idx_pbw_product_week (product_id, week_start)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------- system tables (written by the API)

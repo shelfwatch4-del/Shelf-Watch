@@ -348,6 +348,7 @@ class PolicyBacktestWeekly(Base):
 
     __table_args__ = (
         Index("idx_pbw_product_policy", "product_id", "policy"),
+        Index("idx_pbw_product_week", "product_id", "week_start"),
     )
 
 

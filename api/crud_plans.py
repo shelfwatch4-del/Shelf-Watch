@@ -70,21 +70,38 @@ def get_plan(db: Session, plan_id: int) -> ReplenishmentPlan:
     return plan
 
 
+def _invalid_transition(old: str, new: str) -> ConflictError:
+    return ConflictError(
+        f"Invalid plan status transition from '{old}' to '{new}'. "
+        "Only a Draft plan can become Approved or Cancelled."
+    )
+
+
 def update_plan_status(db: Session, plan_id: int, status: str) -> ReplenishmentPlan:
     """Draft -> Approved (creates Approved orders) or Draft -> Cancelled (creates none).
 
-    The orders, approved_at and the plan status are committed together; if anything
-    fails, all of it is rolled back and the plan stays Draft.
+    The status changes through one UPDATE that matches only a Draft row, so of two
+    simultaneous requests only one changes it and creates orders. The orders,
+    approved_at and the plan status are committed together; if anything fails, all
+    of it is rolled back and the plan stays Draft.
     """
     from datetime import datetime
 
     plan = get_plan(db, plan_id)
-    if plan.status != "Draft" or status not in ("Approved", "Cancelled"):
-        raise ConflictError(
-            f"Invalid plan status transition from '{plan.status}' to '{status}'. "
-            "Only a Draft plan can become Approved or Cancelled."
-        )
+    if status not in ("Approved", "Cancelled"):
+        raise _invalid_transition(plan.status, status)
+    changes: Dict[str, Any] = {"status": status}
+    if status == "Approved":
+        changes["approved_at"] = datetime.utcnow()
     try:
+        claimed = (
+            db.query(ReplenishmentPlan)
+            .filter(ReplenishmentPlan.id == plan_id, ReplenishmentPlan.status == "Draft")
+            .update(changes, synchronize_session=False)
+        )
+        if claimed != 1:
+            db.rollback()  # ends the transaction, so the status is read afresh
+            raise _invalid_transition(get_plan(db, plan_id).status, status)
         if status == "Approved":
             for line in plan.lines:
                 db.add(
@@ -95,8 +112,6 @@ def update_plan_status(db: Session, plan_id: int, status: str) -> ReplenishmentP
                         status="Approved",
                     )
                 )
-            plan.approved_at = datetime.utcnow()
-        plan.status = status
         db.commit()
     except Exception:
         db.rollback()

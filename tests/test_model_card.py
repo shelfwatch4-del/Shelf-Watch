@@ -137,6 +137,8 @@ pair("group decision", "models/chosen_groups.json", "improved at least {} of {} 
      lambda: _find("models/chosen_groups.json", r"improving at least (\d) of (\d) folds"))
 pair("group decision WAPE", "models/chosen_groups.json", "Its WAPE was {:.4f}, against {:.4f}",
      lambda: (_json("models/chosen_groups.json")["winning_val_wape"], _json("models/chosen_groups.json")["base_val_wape"]))
+pair("group file served model", "models/chosen_groups.json", "That file names `{}` as the served model.",
+     lambda: (_json("models/chosen_groups.json")["served_model"],))
 
 # 4: model
 pair("blend weights", CONFIG, "= {} x ridge regression + {} x four-week moving average",
@@ -366,8 +368,6 @@ pair("trial requirement", CHANGES, "so {} is not met", lambda: _find(CHANGES, r"
 pair("stale ridge score", CONFIG, "ridge validation WAPE of {}, while tuning records a mean of folds of {:.4f}",
      lambda: (_json(CONFIG)["metrics_validation"]["ridge_raw_val_wape"],
               _json(TUNED)["candidates"]["ridge_raw"]["mean_val_wape"]))
-pair("stale served model", "models/chosen_groups.json", "names `{}` as the served model",
-     lambda: (_json("models/chosen_groups.json")["served_model"],))
 pair("old Python wording", CHANGES, "still allow Python {}", lambda: _find(CHANGES, r"documents say Python (3\.10) or"))
 pair("python only", CHANGES, "to Python {} only", lambda: _find(CHANGES, r"CR-011: Python (3\.11) only"))
 pair("missing model status", CHANGES, "do not list the {} error", lambda: _find(CHANGES, r"CR-012: HTTP (503)"))

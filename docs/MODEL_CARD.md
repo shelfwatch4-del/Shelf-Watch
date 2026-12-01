@@ -90,6 +90,7 @@ The product's last-year average in `yoy_seasonal_index` comes from the last-year
 How the groups were chosen (`models/chosen_groups.json`): lowest mean validation WAPE among
 sets that improved at least 4 of 5 folds over `base`. The winner dropped week-of-year and month.
 Its WAPE was 0.5301, against 0.5357 for the first base set. This comparison used a random forest.
+That file names `ensemble` as the served model.
 
 ## 4. The model
 
@@ -257,7 +258,7 @@ Products 22961 and 79321 have an index of 7.92 and 3.64, above the training maxi
 What we would do next: score the signal on a second holiday season, and decide on a cap using validation data.
 
 **Blend weights are typed into the code.**
-They appear in `src/train.py` (lines 423, 424 and 587) and `src/results.py` (lines 173 and 257).
+They appear in `src/train.py` (lines 423, 424 and 587) and `src/results.py` (lines 182 and 278).
 `src/train.py` also types the blend's validation score into `config.json`, and `src/explain.py` types a fallback `alpha`.
 What we would do next: read every one of these values from one file.
 
@@ -289,9 +290,8 @@ The result files do not name their model.
 What we would do next: replay a second season, try other service levels and add a model column to the file.
 
 **Some older text is out of date.**
-`models/chosen_groups.json` names `random_forest_raw` as the served model.
 `config.json` holds a ridge validation WAPE of 0.52797, while tuning records a mean of folds of 0.5271.
-What we would do next: correct these texts from the current files, with the served model text of `models/chosen_groups.json` in a later task.
+What we would do next: correct this value from the current files.
 
 **Only one year of main data.**
 One year cannot separate season from trend.
@@ -321,6 +321,7 @@ The "open point" follows `CHANGE_REQUESTS.md`. There is no entry numbered CR-014
 | CR-017 | The dashboard part is done (Task F17). A database reload and team agreement are open | Reload the table and agree the change |
 | CR-018 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
 | CR-019 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
+| CR-020 | Code is done. Team agreement is open | Agree the change |
 
 ## 9. Privacy
 
@@ -358,7 +359,7 @@ python -m src.ablation
 python -m src.tune
 python -m src.train
 python -m src.quantiles
-python -m src.results
+python -m src.results --write-oof
 python -m src.explain
 python -m src.error_analysis
 python -m src.backtest
@@ -366,6 +367,8 @@ python -m src.backtest
 
 - The full chain was not run when this card was written, so an exact rebuild is not confirmed.
 - The last command also rewrites `docs/BACKTEST.md`. Its default model is the served blend.
+- `src.tune` saves `models/oof_val_predictions.csv` without the blend rows. `--write-oof` adds them.
+- Without that flag, `src.results` writes nothing under `models/`.
 
 Tests that guard the files:
 

@@ -6,12 +6,17 @@ import csv
 import io
 import math
 import os
+import threading
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import sessionmaker
 
-from api.db import SessionLocal
+from api.crud_orders import ConflictError
+from api.crud_plans import create_draft_plan, get_plan, update_plan_status
+from api.db import SessionLocal, init_db
 from api.main import _invalidate_risk_cache, app
 from api.models import InventoryLevel, PlanLine, PurchaseOrder, ReplenishmentPlan
 
@@ -326,3 +331,86 @@ def test_receive_without_record_adds_to_the_listed_simulated_stock(client):
         finally:
             s.close()
         _invalidate_risk_cache()
+
+
+# ---------------------------------------------------------------- two approvals of one plan
+
+
+def test_approving_twice_creates_the_orders_once(client):
+    plan = _generate(client)
+    url, body = f"/api/plans/{plan['id']}", {"status": "Approved"}
+    first = client.patch(url, json=body, headers=HEADERS)
+    second = client.patch(url, json=body, headers=HEADERS)
+    assert (first.status_code, second.status_code) == (200, 409), second.text
+    assert "from 'Approved' to 'Approved'" in second.text
+    assert len(_plan_orders(plan["id"])) == len(plan["orders"])
+
+
+@pytest.fixture
+def file_db(tmp_path):
+    """A file database, so that two sessions use two connections as on a server."""
+    engine = create_engine(f"sqlite:///{(tmp_path / 'plans.db').as_posix()}", connect_args={"timeout": 30})
+    init_db(engine)
+    sessions = sessionmaker(bind=engine, autoflush=False)
+    with sessions() as s:
+        lines = [{"product_id": "A", "quantity": 3}, {"product_id": "B", "quantity": 4}]
+        plan_id = create_draft_plan(s, date(2011, 12, 5), lines).id
+    yield sessions, plan_id
+    engine.dispose()
+
+
+def _state(sessions, plan_id):
+    with sessions() as s:
+        plan = get_plan(s, plan_id)
+        return plan.status, plan.approved_at is not None, sorted((o.product_id, o.quantity) for o in plan.orders)
+
+
+@pytest.mark.parametrize(
+    "first, second", [("Approved", "Approved"), ("Approved", "Cancelled"), ("Cancelled", "Approved")]
+)
+def test_a_request_that_read_the_plan_before_it_changed_is_refused(file_db, first, second):
+    sessions, plan_id = file_db
+    with sessions() as early, sessions() as late:
+        seen = [get_plan(early, plan_id), get_plan(late, plan_id)]  # held, so both sessions still say Draft
+        assert [p.status for p in seen] == ["Draft", "Draft"]
+        update_plan_status(early, plan_id, first)
+        with pytest.raises(ConflictError, match=f"from '{first}' to '{second}'"):
+            update_plan_status(late, plan_id, second)
+    orders = [("A", 3), ("B", 4)] if first == "Approved" else []
+    assert _state(sessions, plan_id) == (first, first == "Approved", orders)
+
+
+def test_two_threads_approving_at_once_create_the_orders_once(file_db):
+    sessions, plan_id = file_db
+    both_read = threading.Barrier(2, timeout=20)
+    results = []
+
+    def approve():
+        with sessions() as s:
+            try:
+                seen = get_plan(s, plan_id)
+                assert seen.status == "Draft"
+                both_read.wait()
+                update_plan_status(s, plan_id, "Approved")
+                results.append("approved")
+            except ConflictError:
+                results.append("refused")
+            except Exception as exc:  # reported by the assertion below
+                results.append(repr(exc))
+
+    threads = [threading.Thread(target=approve) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    assert sorted(results) == ["approved", "refused"]
+    assert _state(sessions, plan_id) == ("Approved", True, [("A", 3), ("B", 4)])
+
+
+@pytest.mark.parametrize("status", ["Draft", "Received", ""])
+def test_a_draft_plan_can_only_become_approved_or_cancelled(file_db, status):
+    sessions, plan_id = file_db
+    with sessions() as s:
+        with pytest.raises(ConflictError, match=f"from 'Draft' to '{status}'"):
+            update_plan_status(s, plan_id, status)
+    assert _state(sessions, plan_id) == ("Draft", False, [])

@@ -22,6 +22,7 @@ from sqlalchemy import Engine, inspect, text
 from sqlalchemy.orm import Session
 
 from api.db import create_target_engine, describe_target, init_db
+from api.model_info import validate_model_metadata
 from api.models import (
     Ablation,
     BasketPair,
@@ -337,8 +338,49 @@ def load_transactions_top100(engine: Engine, raw_path: Path, data_dir: Path) -> 
         return len(df_to_insert)
 
 
+def _read_json(path: Path) -> Any:
+    """The parsed JSON file; RuntimeError naming it if it is missing or unreadable."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"cannot read '{path.as_posix()}' ({type(exc).__name__}).") from None
+
+
+def build_model_registry_rows(models_dir: Path) -> List[Dict[str, Any]]:
+    """The model_registry row of the served model, every value taken from the saved files.
+
+    RuntimeError naming the file (and the key) if anything is missing; no value is defaulted.
+    """
+    config_path = models_dir / "config.json"
+    model_path = models_dir / "best_model.joblib"
+    config = _read_json(config_path)
+    feature_list = _read_json(models_dir / "feature_list.json")
+    try:
+        validate_model_metadata(config, feature_list)
+    except RuntimeError as exc:
+        raise RuntimeError(f"model files in '{models_dir.as_posix()}': {exc}") from None
+    groups = config["groups"]
+    if not isinstance(groups, list) or not all(isinstance(g, str) and g for g in groups):
+        raise RuntimeError(f"'{config_path.as_posix()}' key 'groups' must be a list of group names.")
+    if not isinstance(config["library_versions"], dict):
+        raise RuntimeError(f"'{config_path.as_posix()}' key 'library_versions' must be a JSON object.")
+    if not model_path.is_file() or model_path.stat().st_size == 0:
+        raise RuntimeError(f"saved model '{model_path.as_posix()}' is missing or empty.")
+    return [
+        {
+            "model_name": config["model_name"],
+            "target_mode": config["target_mode"],
+            "feature_groups": "+".join(groups),
+            "trained_on": config["train_end"],
+            "file_path": model_path.as_posix(),
+            "library_versions": json.dumps(config["library_versions"]),
+            "is_active": 1,
+        }
+    ]
+
+
 def load_modelling_tables(
-    engine: Engine, data_dir: Path, mock_dir: Path
+    engine: Engine, data_dir: Path, mock_dir: Path, registry_rows: List[Dict[str, Any]]
 ) -> Dict[str, int]:
     """Populate predictions, metrics, next_week_forecast, model_registry, error_analysis."""
     counts = {}
@@ -386,16 +428,9 @@ def load_modelling_tables(
     df_fore.to_sql("next_week_forecast", con=engine, if_exists="append", index=False)
     counts["next_week_forecast"] = len(df_fore)
 
-    # Model registry
-    models_reg = [
-        {"model_name": "naive", "target_mode": "raw", "feature_groups": "base", "trained_on": "train", "file_path": None, "library_versions": json.dumps({"numpy": "2.1.3"}), "is_active": 0},
-        {"model_name": "moving_avg_4", "target_mode": "raw", "feature_groups": "base", "trained_on": "train", "file_path": None, "library_versions": json.dumps({"numpy": "2.1.3"}), "is_active": 0},
-        {"model_name": "ridge", "target_mode": "raw", "feature_groups": "base+g1+g2+g3", "trained_on": "train", "file_path": "models/ridge.joblib", "library_versions": json.dumps({"scikit-learn": "1.6.1"}), "is_active": 0},
-        {"model_name": "random_forest", "target_mode": "raw", "feature_groups": "base+g1+g2+g3", "trained_on": "train", "file_path": "models/rf.joblib", "library_versions": json.dumps({"scikit-learn": "1.6.1"}), "is_active": 0},
-        {"model_name": "lightgbm", "target_mode": "raw", "feature_groups": "base+g1+g2+g3+g4", "trained_on": "train", "file_path": "models/best_model.joblib", "library_versions": json.dumps({"lightgbm": "4.6.0"}), "is_active": 1},
-    ]
-    pd.DataFrame(models_reg).to_sql("model_registry", con=engine, if_exists="append", index=False)
-    counts["model_registry"] = len(models_reg)
+    # Model registry (rows read from the saved model files before any table was cleared)
+    pd.DataFrame(registry_rows).to_sql("model_registry", con=engine, if_exists="append", index=False)
+    counts["model_registry"] = len(registry_rows)
 
     # Tuning trials
     p_trials = data_dir / "tuning_trials.csv"
@@ -555,12 +590,16 @@ def load_mysql(
     data_dir_path: str = "data/processed",
     mock_dir_path: str = "data/mock",
     raw_path_str: str = "data/raw/Online Retail.parquet",
+    models_dir_path: str = "models",
 ) -> Dict[str, int]:
     """Execute complete idempotent loading pipeline for MySQL reference tables."""
     eng = engine_instance or create_target_engine()
     data_dir = Path(data_dir_path)
     mock_dir = Path(mock_dir_path)
     raw_path = Path(raw_path_str)
+
+    # Read the saved model files first: if one is unusable, the database is left as it was
+    registry_rows = build_model_registry_rows(Path(models_dir_path))
 
     # Ensure schema exists
     init_db(eng)
@@ -586,7 +625,7 @@ def load_mysql(
     row_counts["transactions_top100"] = load_transactions_top100(eng, raw_path, data_dir)
 
     # Modelling tables
-    mod_counts = load_modelling_tables(eng, data_dir, mock_dir)
+    mod_counts = load_modelling_tables(eng, data_dir, mock_dir, registry_rows)
     row_counts.update(mod_counts)
 
     # Intelligence & backtest
@@ -616,16 +655,21 @@ def main() -> None:
     parser.add_argument("--data-dir", type=str, default="data/processed", help="Processed data directory.")
     parser.add_argument("--mock-dir", type=str, default="data/mock", help="Mock data directory fallback.")
     parser.add_argument("--raw-path", type=str, default="data/raw/Online Retail.parquet", help="Raw dataset file.")
+    parser.add_argument("--models-dir", type=str, default="models", help="Saved model files.")
 
     args = parser.parse_args()
     eng = create_target_engine(args.url)
     print(f"Loading data. Target: {describe_target(eng)}")
-    counts = load_mysql(
-        engine_instance=eng,
-        data_dir_path=args.data_dir,
-        mock_dir_path=args.mock_dir,
-        raw_path_str=args.raw_path,
-    )
+    try:
+        counts = load_mysql(
+            engine_instance=eng,
+            data_dir_path=args.data_dir,
+            mock_dir_path=args.mock_dir,
+            raw_path_str=args.raw_path,
+            models_dir_path=args.models_dir,
+        )
+    except RuntimeError as exc:
+        raise SystemExit(f"Data not loaded: {exc}") from None
     print_row_count_table(counts)
     print("Successfully completed data loading.")
 

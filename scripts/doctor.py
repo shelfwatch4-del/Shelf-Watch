@@ -19,8 +19,18 @@ ROOT = Path(__file__).resolve().parent.parent
 FAILS: list[str] = []
 
 # Tables the system fills at run time; they may legitimately be empty.
-RUNTIME_TABLES = {"replenishment_plans", "plan_lines", "purchase_orders", "prediction_log", "api_logs"}
-MODEL_FILES = ["best_model.joblib", "q10.joblib", "q90.joblib", "config.json", "feature_list.json"]
+RUNTIME_TABLES = {
+    "inventory_levels", "replenishment_plans", "plan_lines", "purchase_orders", "prediction_log", "api_logs",
+}
+# Every models/ file the API needs at start-up or to give a prediction range.
+MODEL_FILES = [
+    "best_model.joblib", "q10.joblib", "q90.joblib", "config.json", "feature_list.json",
+    "tuned_params.json", "ablation.json", "interval_coverage.json",
+]
+INVENTORY_HINT = (
+    r"Inventory is empty. To load the demo inventory run: venv\Scripts\python.exe scripts\reset_demo.py "
+    "(macOS/Linux: venv/bin/python scripts/reset_demo.py). It also clears all stock, plans, orders and logs."
+)
 
 
 def ok(msg: str) -> None:
@@ -155,6 +165,8 @@ def check_mysql(env: dict) -> None:
             n = conn.execute(text(f"SELECT COUNT(*) FROM `{t}`")).scalar()
             if n == 0 and t not in RUNTIME_TABLES:
                 empty.append(t)
+            if n == 0 and t == "inventory_levels":
+                print(f"[HINT] {INVENTORY_HINT}")
         if missing:
             fail("Tables missing: " + ", ".join(missing) + " (run scripts\\load_mysql.py)")
         if empty:
@@ -198,9 +210,9 @@ def check_processed() -> None:
 
 def check_models() -> None:
     mdir = ROOT / "models"
-    miss = [f for f in MODEL_FILES if not (mdir / f).is_file()]
+    miss = [f for f in MODEL_FILES if not _has_content(mdir / f)]
     if miss:
-        fail("models/ files missing: " + ", ".join(miss))
+        fail("models/ files missing or empty: " + ", ".join(miss))
     else:
         ok("models/ files present: " + ", ".join(MODEL_FILES))
     try:

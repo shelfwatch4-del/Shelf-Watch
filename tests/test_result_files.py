@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 from typing import Any
 
 import numpy as np
@@ -13,6 +17,7 @@ import pytest
 from src.results import (
     compute_product_sigma_error,
     generate_all_m12_results,
+    generate_predictions_and_metrics,
 )
 
 
@@ -178,3 +183,101 @@ def test_sigma_error_fallback_logic() -> None:
     # P2 error std: predicted - actual = [0, -2, 1, -1, 0, -3, 2], std(ddof=1) is approx 1.73
     p2_err = np.array([0.0, -2.0, 1.0, -1.0, 0.0, -3.0, 2.0])
     assert sigma_map["P2"] == pytest.approx(float(np.std(p2_err, ddof=1)))
+
+
+# ---------------------------------------------------------------- nothing under models/ is written by default
+
+ROOT = Path(__file__).resolve().parent.parent
+OOF_NAME = "oof_val_predictions.csv"
+NOTE = "--write-oof"
+
+
+def _project(root: Path, blend_rows: str) -> Path:
+    """A private project: every models/ file and the processed inputs. blend_rows: stored, absent or changed."""
+    shutil.copytree(ROOT / "models", root / "models")
+    (root / "data" / "processed").mkdir(parents=True)
+    for name in ("weekly_demand.parquet", "closed_weeks.csv", "product_segments.csv"):
+        shutil.copy(ROOT / "data" / "processed" / name, root / "data" / "processed" / name)
+    if blend_rows != "stored":
+        path = root / "models" / OOF_NAME
+        oof = pd.read_csv(path, dtype={"product_id": str})
+        blend = oof["candidate"] == "ensemble"
+        if blend_rows == "absent":
+            oof = oof[~blend]
+        else:
+            oof.loc[blend, "predicted"] += 1.0
+        oof.to_csv(path, index=False)
+    return root
+
+
+def _models_state(root: Path) -> dict[str, tuple[str, int]]:
+    return {
+        p.relative_to(root).as_posix(): (hashlib.sha256(p.read_bytes()).hexdigest(), p.stat().st_mtime_ns)
+        for p in (root / "models").rglob("*")
+        if p.is_file()
+    }
+
+
+def _run_results(root: Path, *args: str) -> str:
+    done = subprocess.run(
+        [sys.executable, "-B", "-m", "src.results", *args],
+        cwd=root, env={**os.environ, "PYTHONPATH": str(ROOT)}, capture_output=True, text=True,
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout
+
+
+@pytest.fixture(scope="module")
+def runs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """The command line run without the flag on three kinds of stored file, and once with it."""
+    done: dict[str, Any] = {}
+    for name, blend_rows, args in (
+        ("stored", "stored", ()), ("absent", "absent", ()), ("changed", "changed", ()),
+        ("written", "absent", (NOTE,)),
+    ):
+        root = _project(tmp_path_factory.mktemp(name), blend_rows)
+        before = _models_state(root)
+        output = _run_results(root, *args)
+        done[name] = {"root": root, "before": before, "after": _models_state(root), "output": output}
+    return done
+
+
+@pytest.mark.parametrize("name", ["stored", "absent", "changed"])
+def test_normal_run_leaves_every_model_file_byte_identical(runs, name) -> None:
+    run = runs[name]
+    assert len(run["before"]) >= 12
+    assert run["after"] == run["before"]
+    for csv_name in ("predictions.csv", "metrics.csv", "next_week_forecast.csv"):
+        assert (run["root"] / "data" / "processed" / csv_name).is_file()
+
+
+@pytest.mark.parametrize("name", ["absent", "changed"])
+def test_normal_run_says_when_the_stored_blend_rows_are_not_current(runs, name) -> None:
+    assert NOTE in runs[name]["output"]
+    assert NOTE not in runs["stored"]["output"]
+
+
+def test_flag_writes_only_the_validation_predictions(runs) -> None:
+    run = runs["written"]
+    changed = {k for k in run["before"].keys() | run["after"].keys() if run["before"].get(k) != run["after"].get(k)}
+    assert changed == {f"models/{OOF_NAME}"}
+    written = pd.read_csv(run["root"] / "models" / OOF_NAME, dtype={"product_id": str})
+    committed = pd.read_csv(ROOT / "models" / OOF_NAME, dtype={"product_id": str})
+    pd.testing.assert_frame_equal(written, committed, check_exact=False, rtol=0, atol=1e-6)
+    assert NOTE not in run["output"]
+
+
+@pytest.mark.parametrize("name", ["stored", "absent", "changed"])
+@pytest.mark.parametrize("csv_name", ["predictions.csv", "metrics.csv", "next_week_forecast.csv"])
+def test_results_do_not_depend_on_the_flag(runs, name, csv_name) -> None:
+    """The forecast's sigma_error uses the blend rows built in this run, not the stored ones."""
+    read = lambda run: pd.read_csv(runs[run]["root"] / "data" / "processed" / csv_name)
+    pd.testing.assert_frame_equal(read(name), read("written"))
+
+
+@pytest.mark.parametrize("generate", [generate_all_m12_results, generate_predictions_and_metrics])
+def test_the_functions_write_nothing_under_models_by_default(tmp_path, generate) -> None:
+    root = _project(tmp_path, "absent")
+    before = _models_state(root)
+    generate(data_dir=root / "data" / "processed", models_dir=root / "models")
+    assert _models_state(root) == before

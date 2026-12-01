@@ -116,8 +116,10 @@ class AblationEntry(BaseSchema):
 
 class IntervalCoverage(BaseSchema):
     """Coverage rate of 80% prediction intervals on validation and test sets."""
-    val: float = Field(..., description="Validation set interval coverage rate (target 0.80)")
-    test: float = Field(..., description="Test set interval coverage rate")
+    val: Optional[float] = Field(
+        ..., description="Validation set interval coverage rate (target 0.80); null if not stored"
+    )
+    test: Optional[float] = Field(..., description="Test set interval coverage rate; null if not stored")
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -210,7 +212,9 @@ class ModelInfoResponse(BaseSchema):
         None, description="week_start being forecast (Monday); null if it cannot be read"
     )
     fold_scores: FoldScores = Field(..., description="Cross-validation scores per candidate")
-    headline_metrics: Dict[str, float] = Field(..., description="MAE, RMSE, WAPE, and bias on test split")
+    headline_metrics: Optional[Dict[str, float]] = Field(
+        ..., description="MAE, RMSE, WAPE, and bias of the served model on the test split; null if not stored"
+    )
     ablation: List[AblationEntry] = Field(default_factory=list, description="Ablation experiment results")
     interval_coverage: IntervalCoverage = Field(..., description="Interval coverage metrics")
     policy_backtest: List[PolicyBacktestEntry] = Field(default_factory=list, description="Policy backtest metrics")

@@ -1,5 +1,9 @@
 """tests/test_load_mysql.py - Tests for scripts/load_mysql.py and scripts/reset_demo.py."""
 
+import json
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, inspect, text
@@ -155,3 +159,123 @@ def test_reset_demo_clears_and_reseeds(sqlite_engine):
         statuses = conn.execute(text("SELECT status FROM purchase_orders;")).fetchall()
         status_set = {s[0] for s in statuses}
         assert status_set == {"Pending", "Approved", "Received", "Cancelled"}
+
+
+# ---------------------------------------------------------------- model_registry comes from the saved files
+
+ROOT = Path(__file__).resolve().parent.parent
+REGISTRY_FILES = ("config.json", "feature_list.json", "best_model.joblib")
+
+
+@pytest.fixture
+def models_dir(tmp_path):
+    """A private copy of the files the registry row is read from."""
+    target = tmp_path / "models"
+    target.mkdir()
+    for name in REGISTRY_FILES:
+        shutil.copy(ROOT / "models" / name, target / name)
+    return target
+
+
+def _load(engine, models_dir):
+    return load_mysql(
+        engine_instance=engine,
+        raw_path_str="data/raw/__absent__.parquet",
+        models_dir_path=str(models_dir),
+    )
+
+
+def _registry(engine):
+    with engine.connect() as conn:
+        rows = conn.execute(text(
+            "SELECT model_name, target_mode, feature_groups, trained_on, file_path, library_versions, is_active"
+            " FROM model_registry"
+        )).mappings().all()
+    return [dict(r, library_versions=json.loads(r["library_versions"])) for r in rows]
+
+
+def _edit_config(models_dir, change):
+    path = models_dir / "config.json"
+    config = json.loads(path.read_text(encoding="utf-8"))
+    change(config)
+    path.write_text(json.dumps(config), encoding="utf-8")
+
+
+def test_registry_is_the_one_served_model_of_the_saved_files(sqlite_engine):
+    config = json.loads((ROOT / "models" / "config.json").read_text(encoding="utf-8"))
+    counts = load_mysql(engine_instance=sqlite_engine, raw_path_str="data/raw/__absent__.parquet")
+    assert counts["model_registry"] == 1
+    assert _registry(sqlite_engine) == [{
+        "model_name": config["model_name"],
+        "target_mode": config["target_mode"],
+        "feature_groups": "+".join(config["groups"]),
+        "trained_on": config["train_end"],
+        "file_path": "models/best_model.joblib",
+        "library_versions": config["library_versions"],
+        "is_active": 1,
+    }]
+
+
+def test_registry_follows_the_files(sqlite_engine, models_dir):
+    _edit_config(models_dir, lambda c: c.update(
+        target_mode="changed_mode", groups=["base", "g9"], train_end="2001-01-01", library_versions={"numpy": "0.1"}
+    ))
+    _load(sqlite_engine, models_dir)
+    (row,) = _registry(sqlite_engine)
+    assert (row["target_mode"], row["feature_groups"], row["trained_on"], row["library_versions"]) == (
+        "changed_mode", "base+g9", "2001-01-01", {"numpy": "0.1"}
+    )
+    assert row["file_path"] == (models_dir / "best_model.joblib").as_posix()
+
+
+@pytest.mark.parametrize("name", REGISTRY_FILES)
+@pytest.mark.parametrize("damage", ["missing", "empty"])
+def test_registry_names_a_missing_or_empty_file(sqlite_engine, models_dir, name, damage):
+    if damage == "missing":
+        (models_dir / name).unlink()
+    else:
+        (models_dir / name).write_bytes(b"")
+    with pytest.raises(RuntimeError, match=name):
+        _load(sqlite_engine, models_dir)
+
+
+@pytest.mark.parametrize(
+    "key", ["model_name", "target_mode", "groups", "train_end", "library_versions", "n_features", "components"]
+)
+def test_registry_names_a_missing_config_value(sqlite_engine, models_dir, key):
+    _edit_config(models_dir, lambda c: c.pop(key))
+    with pytest.raises(RuntimeError, match=key):
+        _load(sqlite_engine, models_dir)
+
+
+@pytest.mark.parametrize(
+    "key, value", [("groups", "base+g3"), ("groups", ["base", 3]), ("library_versions", "numpy 2")]
+)
+def test_registry_rejects_a_value_of_the_wrong_shape(sqlite_engine, models_dir, key, value):
+    _edit_config(models_dir, lambda c: c.update({key: value}))
+    with pytest.raises(RuntimeError, match=key):
+        _load(sqlite_engine, models_dir)
+
+
+def test_a_failed_registry_read_leaves_the_database_untouched(sqlite_engine, models_dir):
+    _load(sqlite_engine, models_dir)
+    with sqlite_engine.begin() as conn:
+        conn.execute(text("UPDATE model_registry SET model_name = 'kept'"))
+    (models_dir / "config.json").unlink()
+    with pytest.raises(RuntimeError, match="config.json"):
+        _load(sqlite_engine, models_dir)
+    assert [r["model_name"] for r in _registry(sqlite_engine)] == ["kept"]
+    with sqlite_engine.connect() as conn:
+        assert conn.execute(text("SELECT COUNT(*) FROM products")).scalar() == 100
+
+
+def test_command_line_stops_with_the_message_and_no_traceback(tmp_path, models_dir):
+    (models_dir / "config.json").unlink()
+    database = tmp_path / "loader.db"
+    done = subprocess.run(
+        [sys.executable, "-B", str(ROOT / "scripts" / "load_mysql.py"),
+         "--url", f"sqlite:///{database.as_posix()}", "--models-dir", str(models_dir)],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    assert done.returncode != 0
+    assert "config.json" in done.stderr and "Traceback" not in done.stderr

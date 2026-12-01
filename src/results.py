@@ -5,11 +5,16 @@ Produces:
 - data/processed/predictions.csv (C2)
 - data/processed/metrics.csv (C3)
 - data/processed/next_week_forecast.csv (C4)
+
+Nothing under models/ is written unless --write-oof is given; with it, the blend rows of
+models/oof_val_predictions.csv are rewritten (src.tune saves that file without them).
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -109,6 +114,7 @@ def generate_next_week_forecast(
     models_dir: Path | str = MODELS_DIR,
     target_week: str = FORECAST_TARGET_WEEK,
     output_path: Path | str | None = None,
+    oof_val: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Generate and write next_week_forecast.csv (Contract C4 & Addendum C4).
 
@@ -126,6 +132,8 @@ def generate_next_week_forecast(
         Target forecast Monday date (default '2011-12-05').
     output_path:
         Optional custom save destination.
+    oof_val:
+        Validation predictions for sigma_error; read from models_dir if None.
 
     Returns
     -------
@@ -140,7 +148,8 @@ def generate_next_week_forecast(
     weekly = pd.read_parquet(d_dir / "weekly_demand.parquet")
     closed = pd.read_csv(d_dir / "closed_weeks.csv")
     segments = pd.read_csv(d_dir / "product_segments.csv")
-    oof_val = pd.read_csv(m_dir / "oof_val_predictions.csv")
+    if oof_val is None:
+        oof_val = pd.read_csv(m_dir / "oof_val_predictions.csv")
 
     with open(m_dir / "chosen_groups.json", encoding="utf-8") as f:
         chosen_meta = json.load(f)
@@ -250,6 +259,18 @@ def generate_next_week_forecast(
     return c4_df
 
 
+def _stores_blend_rows(stored: pd.DataFrame, blend: pd.DataFrame, tolerance: float = 1e-6) -> bool:
+    """True if the stored 'ensemble' rows are the rows just built."""
+    rows = stored[stored["candidate"] == "ensemble"]
+    if len(rows) != len(blend):
+        return False
+    keys = ["product_id", "week_start"]
+    same_keys = (rows[keys].astype(str).to_numpy() == blend[keys].astype(str).to_numpy()).all()
+    return bool(same_keys) and bool(
+        np.allclose(rows["predicted"].to_numpy(dtype=np.float64), blend["predicted"], rtol=0.0, atol=tolerance)
+    )
+
+
 def generate_predictions_and_metrics(
     data_dir: Path | str = DATA_PROCESSED_DIR,
     models_dir: Path | str = MODELS_DIR,
@@ -257,7 +278,9 @@ def generate_predictions_and_metrics(
     ensemble_w: float = 0.8,
     predictions_path: Path | str | None = None,
     metrics_path: Path | str | None = None,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+    update_oof: bool = False,
+    return_oof: bool = False,
+) -> tuple[pd.DataFrame, ...]:
     """Generate predictions.csv (C2) and metrics.csv (C3) across all candidates.
 
     SRS: FR-M-5 | Contracts: C2, C3
@@ -273,10 +296,19 @@ def generate_predictions_and_metrics(
     - lightgbm_scale_aware
     - ensemble
 
+    Parameters
+    ----------
+    update_oof:
+        Also rewrite the 'ensemble' rows of models_dir/oof_val_predictions.csv.
+        False (default) writes nothing under models_dir.
+    return_oof:
+        Also return the validation frame with the blend rows built here.
+
     Returns
     -------
-    tuple[pd.DataFrame, pd.DataFrame]
-        (predictions_df, metrics_df) matching C2 and C3 contracts.
+    tuple[pd.DataFrame, ...]
+        (predictions_df, metrics_df) matching C2 and C3 contracts, then the
+        validation frame if return_oof is True.
     """
     d_dir = Path(data_dir)
     m_dir = Path(models_dir)
@@ -353,7 +385,7 @@ def generate_predictions_and_metrics(
         None,
     )
 
-    # Ensure ensemble is recorded in oof_val_predictions.csv
+    # The validation frame with the blend rows built here; saved only on request
     ens_oof = ref_oof.copy()
     ens_oof["predicted"] = val_preds_map["ensemble"]
     ens_oof["candidate"] = "ensemble"
@@ -361,7 +393,14 @@ def generate_predictions_and_metrics(
         [oof_val_df[oof_val_df["candidate"] != "ensemble"], ens_oof],
         ignore_index=True,
     )
-    updated_oof.to_csv(m_dir / "oof_val_predictions.csv", index=False)
+    if update_oof:
+        updated_oof.to_csv(m_dir / "oof_val_predictions.csv", index=False)
+    elif not _stores_blend_rows(oof_val_df, ens_oof):
+        print(
+            "NOTE: models/oof_val_predictions.csv does not hold the current 'ensemble' rows. "
+            "The backtest and the API read them from that file; to save them run: "
+            "python -m src.results --write-oof"
+        )
 
     # 3. Compute test predictions for each candidate (fit on train_df, predict on test_df)
     test_preds_map: dict[str, np.ndarray] = {
@@ -485,20 +524,26 @@ def generate_predictions_and_metrics(
     )
     c3_df.to_csv(met_file, index=False)
 
-    return c2_df, c3_df
+    return (c2_df, c3_df, updated_oof) if return_oof else (c2_df, c3_df)
 
 
 def generate_all_m12_results(
     data_dir: Path | str = DATA_PROCESSED_DIR,
     models_dir: Path | str = MODELS_DIR,
+    update_oof: bool = False,
 ) -> dict[str, Any]:
-    """Execute complete Task M12 pipeline and produce C2, C3, and C4 files."""
+    """Execute complete Task M12 pipeline and produce C2, C3, and C4 files.
+
+    Nothing under models_dir is written unless update_oof is True.
+    """
     print("=" * 85)
     print("TASK M12: RESULT FILES GENERATION (CONTRACTS C2, C3, C4)")
     print("=" * 85)
 
-    c2_df, c3_df = generate_predictions_and_metrics(data_dir=data_dir, models_dir=models_dir)
-    c4_df = generate_next_week_forecast(data_dir=data_dir, models_dir=models_dir)
+    c2_df, c3_df, oof_val = generate_predictions_and_metrics(
+        data_dir=data_dir, models_dir=models_dir, update_oof=update_oof, return_oof=True
+    )
+    c4_df = generate_next_week_forecast(data_dir=data_dir, models_dir=models_dir, oof_val=oof_val)
 
     print(f"Generated predictions.csv: {len(c2_df)} rows across {c2_df['model_name'].nunique()} candidates")
     print(f"Generated metrics.csv    : {len(c3_df)} rows across {c3_df['model_name'].nunique()} candidates and 2 splits")
@@ -514,5 +559,16 @@ def generate_all_m12_results(
     }
 
 
+def main(argv: Sequence[str] | None = None) -> None:
+    """Command line: write C2, C3 and C4; models/ only with --write-oof."""
+    parser = argparse.ArgumentParser(description="Write predictions, metrics and next-week forecast files.")
+    parser.add_argument(
+        "--write-oof", action="store_true",
+        help="also rewrite the blend rows of models/oof_val_predictions.csv",
+    )
+    args = parser.parse_args(argv)
+    generate_all_m12_results(update_oof=args.write_oof)
+
+
 if __name__ == "__main__":
-    generate_all_m12_results()
+    main()

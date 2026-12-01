@@ -56,6 +56,8 @@ returns `{product_id, week_start, forecast_weekly, forecast_p10, forecast_p90, r
 - `features`: the served feature names in model input order, from `models/feature_list.json`.
 - `components`: `{component: weight}` of the served ensemble, from `models/config.json` (today `ridge_raw` and `moving_avg_4`); `null` if the served model is not an ensemble.
 - `data_version`: from `models/config.json`.
+- `headline_metrics`: `{MAE, RMSE, WAPE, bias}` of the served model's test row in `data/processed/metrics.csv`; `null` if that row or one of the four numbers is not stored. Another model's row is never used (CR-020).
+- `interval_coverage`: `val` and `test` from `models/interval_coverage.json`; each is `null` if the file holds no number from 0 to 1 for it. No default is given (CR-020). In both cases the endpoint answers 200 and logs a warning.
 - `trained_on`: the last training `week_start` (Monday), inclusive (`train_end` in `models/config.json`).
 - `data_to`: latest `week_start` in table `weekly_demand`. `forecast_week`: latest `week_start` in table `next_week_forecast`. Both are Monday dates, and `null` if the table is empty or cannot be read (the endpoint still answers 200 and logs a warning).
 - `fold_scores`: `{metric: "WAPE", split: "validation", note, candidates: [{candidate, served, source, folds, fold_mean_wape, pooled_wape}]}`. `folds` is oldest first. `source` is `stored` (`models/tuned_params.json`) or `rebuilt` (the ensemble, from `models/oof_val_predictions.csv`). `fold_mean_wape` averages the folds; `pooled_wape` is the WAPE over all validation rows. The ensemble is given only if the saved predictions reproduce every stored set of fold scores; otherwise only the stored sets are given, `pooled_wape` is `null` and `note` says why. Scores of individual tuning trials are not stored (CR-016).
@@ -177,3 +179,4 @@ Base value plus contributions equals `w_ridge x Ridge + w_ma x roll_mean_4` (bef
 | 1 Dec 2026 | CR-006: model-info gains `features`, `components`, `data_version`, `data_to`, `forecast_week`, `fold_scores`; `trained_on` defined | Proposed (Task B3a) |
 | 1 Dec 2026 | CR-017: C17 describes the served blend; `gain_importance` is a share; moving-average term centred on the training mean | Proposed (Task B3c) |
 | 1 Dec 2026 | CR-019: C14 states the model behind `best_model` and the source of its safety-stock sigma; columns unchanged | Proposed (Task M16) |
+| 2 Dec 2026 | CR-020: model-info `headline_metrics` and `interval_coverage.val`/`.test` are `null` when not stored | Proposed (Task B4) |

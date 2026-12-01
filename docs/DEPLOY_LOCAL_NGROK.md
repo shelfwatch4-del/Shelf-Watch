@@ -44,7 +44,7 @@ venv\Scripts\python -m src.results
 venv\Scripts\python -m src.backtest
 venv\Scripts\python scripts\load_mysql.py
 ```
-`src.results` writes the result files that the backtest, the API and the loader read: `data\processed\predictions.csv`, `metrics.csv` and `next_week_forecast.csv`. Validation predictions come from `models\oof_val_predictions.csv` (it rewrites the blend rows of that file), test predictions come from candidates fitted in memory on the training weeks, and the next-week forecast comes from the saved models.
+`src.results` writes the result files that the backtest, the API and the loader read: `data\processed\predictions.csv`, `metrics.csv` and `next_week_forecast.csv`. Validation predictions come from `models\oof_val_predictions.csv`, test predictions come from candidates fitted in memory on the training weeks, and the next-week forecast comes from the saved models. It writes nothing under `models\`. Only after a new tuning run (`src.tune`, which saves that file without the blend rows) run `venv\Scripts\python -m src.results --write-oof`, which also rewrites the blend rows of `models\oof_val_predictions.csv`. Without the flag the command prints a note when the stored rows are not current.
 
 `load_mysql.py` creates the tables from `sql/schema.sql` and loads every output. It prints the row count per table. Open Workbench and look at the tables: this is part of the evaluation demo.
 

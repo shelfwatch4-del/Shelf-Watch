@@ -323,3 +323,46 @@ def test_g3_window_audit_sample() -> None:
 def test_train_module_reexport() -> None:
     """train.py must expose run_ablation per SRS Section 14."""
     assert callable(train_run_ablation)
+
+
+# ---------------------------------------------------------------- the stored decision file names the served model
+
+ROOT = Path(__file__).resolve().parent.parent
+TEXT_NOTES = ("overfitting_caution", "unproven_groups")
+
+
+def _stored_decision() -> dict:
+    return json.loads((ROOT / "models" / "chosen_groups.json").read_text(encoding="utf-8"))
+
+
+def _decide_from_stored_summary() -> dict:
+    """decide_chosen_groups on the scores the stored file records (no model is fitted)."""
+    rows = []
+    for name, entry in _stored_decision()["evaluated_sets_summary"].items():
+        won, total = (int(v) for v in entry["folds_improved"].split("/"))
+        rows.append({
+            "candidate": "random_forest_raw", "groups": name, "val_wape": entry["val_wape"],
+            "val_bias": entry["val_bias"], "diff_vs_base": entry["diff_vs_base"],
+            "paired_diff_per_fold": entry["paired_diff_per_fold"], "folds_improved": won, "total_folds": total,
+        })
+    return decide_chosen_groups(pd.DataFrame(rows))
+
+
+def test_the_stored_decision_file_is_what_the_code_writes() -> None:
+    assert _decide_from_stored_summary() == _stored_decision()
+
+
+@pytest.mark.parametrize("read", [_stored_decision, _decide_from_stored_summary], ids=["file", "code"])
+def test_served_model_is_the_one_in_config(read) -> None:
+    config = json.loads((ROOT / "models" / "config.json").read_text(encoding="utf-8"))
+    assert set(config["components"]) == {"ridge_raw", "moving_avg_4"}
+    assert read()["served_model"] == config["model_name"]
+
+
+@pytest.mark.parametrize("note", TEXT_NOTES)
+@pytest.mark.parametrize("read", [_stored_decision, _decide_from_stored_summary], ids=["file", "code"])
+def test_notes_name_the_blend_as_served_and_the_random_forest_as_selector(read, note) -> None:
+    text = read()["hypotheses_and_warnings"][note]
+    assert "served model is the blend of ridge regression and the 4-week moving average" in text
+    assert "feature-selection model (random_forest_raw)" in text
+    assert "served model (random_forest_raw)" not in text

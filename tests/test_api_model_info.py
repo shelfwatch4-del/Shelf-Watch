@@ -303,3 +303,85 @@ def test_model_info_answers_when_the_lookup_fails(client, caplog, factory):
     assert body["data_to"] is None and body["forecast_week"] is None
     assert body["components"] and body["features"] and body["fold_scores"]["candidates"]
     assert "data week lookup failed" in caplog.text
+
+
+# ---------------------------------------------------------------- headline metrics and coverage: stored or null
+
+KEYS = ("MAE", "RMSE", "WAPE", "bias")
+
+
+def _stored_metrics() -> pd.DataFrame:
+    return pd.read_csv(ROOT / "data" / "processed" / "metrics.csv")
+
+
+def _served_test(frame: pd.DataFrame) -> pd.Series:
+    return (frame["model_name"] == _read("models/config.json")["model_name"]) & (frame["split"] == "test")
+
+
+def _get_info(client, caplog, monkeypatch, **store) -> dict:
+    for name, value in store.items():
+        monkeypatch.setattr(data_store, name, value)
+    _use_db(_sqlite())
+    with caplog.at_level(logging.WARNING, logger="api.main"):
+        response = client.get("/api/model-info")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_headline_metrics_and_coverage_are_the_stored_values(client, caplog, monkeypatch):
+    body = _get_info(client, caplog, monkeypatch)
+    frame = _stored_metrics()
+    row = frame[_served_test(frame)].iloc[0]
+    stored = _read("models/interval_coverage.json")
+    assert body["headline_metrics"] == {k: float(row[k]) for k in KEYS}
+    assert body["interval_coverage"] == {"val": stored["val"], "test": stored["test"]}
+    assert "not available" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        lambda m: m[~_served_test(m)],                       # other models' test rows remain
+        lambda m: m[m["split"] != "test"],
+        lambda m: m.iloc[0:0],
+        lambda m: None,
+        lambda m: m.drop(columns=["WAPE"]),
+        lambda m: m.drop(columns=["model_name"]),
+        lambda m: m.assign(MAE=m["MAE"].mask(_served_test(m))),
+        lambda m: m.assign(bias=np.where(_served_test(m), np.inf, m["bias"])),
+        lambda m: m.assign(RMSE=m["RMSE"].astype(object).mask(_served_test(m), "unknown")),
+    ],
+    ids=["no-served-row", "no-test-rows", "empty", "no-table", "no-column", "no-name-column", "nan", "inf", "text"],
+)
+def test_headline_metrics_are_null_when_not_stored(client, caplog, monkeypatch, broken):
+    body = _get_info(client, caplog, monkeypatch, metrics=broken(_stored_metrics()))
+    assert body["headline_metrics"] is None
+    assert "data/processed/metrics.csv" in caplog.text and "not available" in caplog.text
+    assert body["interval_coverage"]["test"] is not None
+
+
+@pytest.mark.parametrize("key", ["val", "test"])
+@pytest.mark.parametrize("bad", ["absent", None, "0.8", True, float("nan"), -0.1, 1.5])
+def test_a_missing_or_unusable_coverage_is_null(client, caplog, monkeypatch, key, bad):
+    coverage = _read("models/interval_coverage.json")
+    if bad == "absent":
+        del coverage[key]
+    else:
+        coverage[key] = bad
+    body = _get_info(client, caplog, monkeypatch, interval_coverage=coverage)
+    other = "test" if key == "val" else "val"
+    assert body["interval_coverage"] == {key: None, other: coverage[other]}
+    assert "models/interval_coverage.json" in caplog.text and f"'{key}'" in caplog.text
+    assert body["headline_metrics"] is not None
+
+
+@pytest.mark.parametrize("content", [{}, [], None])
+def test_coverage_is_null_for_an_empty_file(client, caplog, monkeypatch, content):
+    body = _get_info(client, caplog, monkeypatch, interval_coverage=content)
+    assert body["interval_coverage"] == {"val": None, "test": None}
+
+
+@pytest.mark.parametrize("value", [0, 1])
+def test_coverage_limits_are_accepted(client, caplog, monkeypatch, value):
+    body = _get_info(client, caplog, monkeypatch, interval_coverage={"val": value, "test": value})
+    assert body["interval_coverage"] == {"val": value, "test": value}
