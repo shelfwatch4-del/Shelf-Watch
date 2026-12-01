@@ -88,7 +88,9 @@ Rules:
 
 - `best_model.joblib`: the trained model (a full sklearn Pipeline if scaling or encoding is used)
 - `feature_list.json`: ordered list of feature names exactly as used in training
-- `config.json`: `{"model_name": "...", "horizon_weeks": 1, "train_end": "...", "seed": 42, "library_versions": {...}}`
+- `config.json`: `{"model_name": "...", "target_mode": "...", "components": {"ridge_raw": w, "moving_avg_4": w}, "groups": [...], "n_features": n, "horizon_weeks": 1, "train_end": "...", "test_start": "...", "seed": 42, "data_version": "...", "library_versions": {...}}`. The API does not start if `model_name`, `target_mode`, `groups`, `n_features`, `train_end`, `test_start`, `data_version` or `library_versions` is missing, if an ensemble lacks `components` (two weights of 0 or more that sum to 1), or if `feature_list.json` does not hold `n_features` different names
+- `tuned_params.json`: `{"candidates": {name: {..., "fold_scores": [...]}}}`. Read by the API for `fold_scores`; every candidate except `ensemble` must have them
+- `oof_val_predictions.csv`: `product_id, week_start, actual, predicted, candidate`. Optional for the API; used for the ensemble fold scores
 
 ---
 
@@ -193,7 +195,14 @@ Response: list of `{lead_time_weeks, service_level, n_high, n_medium, n_low}`
 ```
 
 ### `GET /api/model-info`
-Returns `{model_name, target_mode, feature_groups, trained_on, test_start, headline_metrics, ablation: [{groups, val_wape, val_bias}], interval_coverage: {val, test}, policy_backtest: [{policy, lead_time_weeks, fill_rate, stockout_weeks, avg_on_hand, unmet_units}], library_versions, kaggle: {dataset_url, notebook_url, model_url}}`. `policy_backtest` is an empty list if `policy_backtest.csv` does not exist yet.
+Returns `{model_name, target_mode, feature_groups, features, components, data_version, trained_on, test_start, data_to, forecast_week, fold_scores, headline_metrics, ablation: [{groups, val_wape, val_bias}], interval_coverage: {val, test}, policy_backtest: [{policy, lead_time_weeks, fill_rate, stockout_weeks, avg_on_hand, unmet_units}], library_versions, kaggle: {dataset_url, notebook_url, model_url}}`. `policy_backtest` is an empty list if `policy_backtest.csv` does not exist yet.
+
+- `features`: the served feature names in model input order, from `models/feature_list.json`.
+- `components`: `{component: weight}` of the served ensemble, from `models/config.json` (today `ridge_raw` and `moving_avg_4`); `null` if the served model is not an ensemble.
+- `data_version`: from `models/config.json`.
+- `trained_on`: the last training `week_start` (Monday), inclusive (`train_end` in `models/config.json`).
+- `data_to`: latest `week_start` in table `weekly_demand`. `forecast_week`: latest `week_start` in table `next_week_forecast`. Both are Monday dates, and `null` if the table is empty or cannot be read (the endpoint still answers 200 and logs a warning).
+- `fold_scores`: `{metric: "WAPE", split: "validation", note, candidates: [{candidate, served, source, folds, fold_mean_wape, pooled_wape}]}`. `folds` is oldest first. `source` is `stored` (`models/tuned_params.json`) or `rebuilt` (the ensemble, from `models/oof_val_predictions.csv`). `fold_mean_wape` averages the folds; `pooled_wape` is the WAPE over all validation rows. The ensemble is given only if the saved predictions reproduce every stored set of fold scores; otherwise only the stored sets are given, `pooled_wape` is `null` and `note` says why. Scores of individual tuning trials are not stored (CR-016).
 
 ### `GET /api/intelligence` & `GET /api/intelligence/{product_id}`
 - `GET /api/intelligence` -> list of C11 rows.
@@ -383,3 +392,4 @@ Rules:
 | 20 Nov 2026 | MySQL replaces SQLite; plans, analysis, explain, transactions, root aliases, C15 added | Team |
 | 20 Nov 2026 | Single stakeholder decided: risk items gain `action`; model-info gains `policy_backtest`; C14 added | Team |
 | 21 Nov 2026 | Task E7: Formally merged CONTRACTS_ADDENDUM.md into CONTRACTS.md; added C8–C12 mock generators and schema verification tests in test_contracts.py | Team (Task E7) |
+| 1 Dec 2026 | CR-006: model-info gains `features`, `components`, `data_version`, `data_to`, `forecast_week`, `fold_scores`; `trained_on` defined; C5 lists the keys and files the API reads | Proposed (Task B3a) |

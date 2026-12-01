@@ -20,6 +20,7 @@ import pandas as pd
 from sqlalchemy.orm import Session
 
 from api.crud_analysis import UnknownProduct, require_product, source_caption
+from api.model_info import ensemble_weights
 from api.models import (
     CalendarWeekly,
     ClosedWeek,
@@ -69,7 +70,14 @@ def _frame(rows: List[Any], cols: List[str]) -> pd.DataFrame:
     return pd.DataFrame([{c: getattr(r, c) for c in cols} for r in rows], columns=cols)
 
 
-def _scaling_caption(model: Any, model_name: str, target_mode: str, scale_col: Optional[str], scale: float) -> Tuple[str, Dict[str, Any]]:
+def _scaling_caption(
+    model: Any,
+    model_name: str,
+    target_mode: str,
+    scale_col: Optional[str],
+    scale: float,
+    weights: Optional[Tuple[float, float]] = None,
+) -> Tuple[str, Dict[str, Any]]:
     from sklearn.pipeline import Pipeline
 
     info: Dict[str, Any] = {"target_mode": target_mode, "scale_col": None, "scale_factor": 1.0, "inputs": "none"}
@@ -86,10 +94,11 @@ def _scaling_caption(model: Any, model_name: str, target_mode: str, scale_col: O
         parts.append(
             "Contributions are exact tree attributions (LightGBM pred_contrib); trees need no feature scaling."
         )
-    if model_name == "ensemble":
+    if weights is not None:
+        w_ridge, w_ma4 = (f"{w:g}" for w in weights)
         parts.append(
-            "The served output is 0.8 x Ridge + 0.2 x roll_mean_4, so every Ridge contribution and the base "
-            "value are multiplied by 0.8 and roll_mean_4 also receives 0.2 x its raw value."
+            f"The served output is {w_ridge} x Ridge + {w_ma4} x roll_mean_4, so every Ridge contribution and the base "
+            f"value are multiplied by {w_ridge} and roll_mean_4 also receives {w_ma4} x its raw value."
         )
     if target_mode == "scale_aware" and scale_col:
         info.update(scale_col=scale_col, scale_factor=scale)
@@ -173,7 +182,9 @@ def build_explanation(
     if target_mode == "scale_aware" and scale_col and not is_ensemble:
         scale = float(row[scale_col])
 
-    exp = explain_row(model, row[cols], feature_names=cols, is_ensemble=is_ensemble)
+    weights = ensemble_weights(config) if is_ensemble else None
+    blend = {"ensemble_weights": weights} if weights is not None else {}
+    exp = explain_row(model, row[cols], feature_names=cols, is_ensemble=is_ensemble, **blend)
     base_value = exp["base_value"] * scale
     contributions = {k: v * scale for k, v in exp["contributions"].items()}
     model_output = exp["model_output"] * scale
@@ -181,7 +192,7 @@ def build_explanation(
     if abs(total - model_output) > IDENTITY_TOL:
         raise AssertionError(f"explain identity failed: {total} vs {model_output}")
 
-    caption, scaling = _scaling_caption(model, model_name, target_mode, scale_col, scale)
+    caption, scaling = _scaling_caption(model, model_name, target_mode, scale_col, scale, weights)
 
     # history_used: the 12 calendar weeks before the target (closed weeks have no units)
     hist_start = target - timedelta(weeks=HISTORY_WEEKS)

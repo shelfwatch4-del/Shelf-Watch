@@ -590,7 +590,8 @@ def test_a1_metrics_disclaimer_model_info(client):
     mi = _json(client.get("/api/model-info"))
     assert {"model_name", "target_mode", "feature_groups", "trained_on", "test_start",
             "headline_metrics", "ablation", "interval_coverage", "policy_backtest",
-            "library_versions", "kaggle"} <= set(mi)
+            "library_versions", "kaggle", "features", "components", "data_version",
+            "data_to", "forecast_week", "fold_scores"} <= set(mi)
     assert set(mi["kaggle"]) == {"dataset_url", "notebook_url", "model_url"}
 
 

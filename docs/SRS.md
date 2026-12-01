@@ -523,7 +523,7 @@ Base URL locally: `http://localhost:8000`. Interactive documentation is generate
 | GET `/docs` | Interactive Swagger documentation | 200 | n/a |
 | GET `/api/health` | Liveness, database status and row counts of key tables | 200 | n/a |
 | GET `/api/disclaimer` | Simulated-inventory text | 200 | n/a |
-| GET `/api/model-info` | Model name, versions, headline metrics, data version, Kaggle links | 200 | 500 |
+| GET `/api/model-info` | Model name, versions, headline metrics, data version, last data week and forecast week, served features, blend weights, validation fold scores, Kaggle links | 200 | 500 |
 | GET `/api/products` | Products with `total_units` and demand pattern class | 200 | 500 |
 | GET `/api/forecast/{product_id}` | History (52 weeks, closure week null), test predictions, next-week forecast with p10 and p90 | 200 | 404 |
 | POST `/api/predict` | Forecast, range, risk, action and advice for a product, with optional stock, lead time and service level overrides | 200 | 404, 422 |

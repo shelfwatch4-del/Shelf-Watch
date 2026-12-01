@@ -171,13 +171,45 @@ class KaggleUrls(BaseSchema):
     )
 
 
+class FoldScoreEntry(BaseSchema):
+    """Validation scores of one tuning candidate."""
+    candidate: str = Field(..., description="Candidate name, e.g. 'ridge_raw' or 'ensemble'")
+    served: bool = Field(..., description="True for the model the API serves")
+    source: Literal["stored", "rebuilt"] = Field(
+        ..., description="'stored' in models/tuned_params.json, or 'rebuilt' from the saved validation predictions"
+    )
+    folds: List[float] = Field(..., description="WAPE of each cross-validation fold, oldest first")
+    fold_mean_wape: float = Field(..., description="Average of the fold WAPEs")
+    pooled_wape: Optional[float] = Field(None, description="WAPE over all validation rows together")
+
+
+class FoldScores(BaseSchema):
+    """Cross-validation scores per candidate."""
+    metric: str = Field(..., description="Score name")
+    split: str = Field(..., description="Data split the scores come from")
+    note: str = Field(..., description="Why the two averages differ, or why some scores are not given")
+    candidates: List[FoldScoreEntry] = Field(..., description="One entry per candidate")
+
+
 class ModelInfoResponse(BaseSchema):
     """GET /api/model-info response (contract C7 / CONTRACTS_ADDENDUM.md)."""
     model_name: str = Field(..., description="Winning production model name")
     target_mode: str = Field(..., description="Target modeling approach (e.g. 'raw')")
     feature_groups: List[str] = Field(..., description="Active feature groups used in winning model")
-    trained_on: str = Field(..., description="End date of training period (YYYY-MM-DD)")
+    features: List[str] = Field(..., description="Served feature names, in model input order")
+    components: Optional[Dict[str, float]] = Field(
+        None, description="Blend weight per ensemble component; null if the served model is not an ensemble"
+    )
+    data_version: str = Field(..., description="Data version the model was built on")
+    trained_on: str = Field(..., description="Last training week_start (Monday), inclusive (YYYY-MM-DD)")
     test_start: str = Field(..., description="Start date of held-out test period (YYYY-MM-DD)")
+    data_to: Optional[str] = Field(
+        None, description="Latest week_start of the sales data (Monday); null if it cannot be read"
+    )
+    forecast_week: Optional[str] = Field(
+        None, description="week_start being forecast (Monday); null if it cannot be read"
+    )
+    fold_scores: FoldScores = Field(..., description="Cross-validation scores per candidate")
     headline_metrics: Dict[str, float] = Field(..., description="MAE, RMSE, WAPE, and bias on test split")
     ablation: List[AblationEntry] = Field(default_factory=list, description="Ablation experiment results")
     interval_coverage: IntervalCoverage = Field(..., description="Interval coverage metrics")
@@ -191,7 +223,35 @@ class ModelInfoResponse(BaseSchema):
                 "model_name": "ensemble",
                 "target_mode": "raw",
                 "feature_groups": ["base", "g3"],
+                "features": [
+                    "lag_1", "lag_2", "lag_3", "lag_4", "roll_mean_4", "roll_std_4",
+                    "roll_mean_8", "roll_std_8", "prev_avg_price", "prev_orders",
+                    "prev_customers", "prod_past_mean", "prod_past_std", "yoy_mean_5w",
+                    "yoy_seasonal_index", "yoy_available",
+                ],
+                "components": {"ridge_raw": 0.8, "moving_avg_4": 0.2},
+                "data_version": "3.2",
                 "trained_on": "2011-10-03",
+                "data_to": "2011-11-28",
+                "forecast_week": "2011-12-05",
+                "fold_scores": {
+                    "metric": "WAPE",
+                    "split": "validation",
+                    "note": (
+                        "fold_mean_wape and pooled_wape differ because one averages the "
+                        "5 folds and the other pools all rows."
+                    ),
+                    "candidates": [
+                        {
+                            "candidate": "ensemble",
+                            "served": True,
+                            "source": "rebuilt",
+                            "folds": [0.5641, 0.5289, 0.5257, 0.5427, 0.4677],
+                            "fold_mean_wape": 0.5259,
+                            "pooled_wape": 0.5238,
+                        }
+                    ],
+                },
                 "test_start": "2011-10-10",
                 "headline_metrics": {
                     "MAE": 141.3968,

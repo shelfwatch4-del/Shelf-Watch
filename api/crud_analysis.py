@@ -19,6 +19,7 @@ from api.models import (
     ErrorAnalysis,
     FeatureImportance,
     Metric,
+    NextWeekForecast,
     PipelineLog,
     PolicyBacktest,
     PolicyBacktestWeekly,
@@ -69,6 +70,17 @@ def require_product(db: Session, product_id: str) -> str:
     if db.query(Product.product_id).filter(Product.product_id == pid).first() is None:
         raise UnknownProduct(pid)
     return pid
+
+
+# ---------------------------------------------------------------- data weeks
+
+
+def get_data_weeks(db: Session) -> Dict[str, Optional[str]]:
+    """Latest week of sales and the week being forecast (Mondays); None where a table is empty."""
+    return {
+        "data_to": _iso(db.query(func.max(WeeklyDemand.week_start)).scalar()),
+        "forecast_week": _iso(db.query(func.max(NextWeekForecast.week_start)).scalar()),
+    }
 
 
 # ---------------------------------------------------------------- lineage

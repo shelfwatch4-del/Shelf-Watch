@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
-from api import crud_analysis, explain_service
+from api import crud_analysis, explain_service, model_info
 from api.crud_inventory import NotFound, ValidationError, delete_stock, list_stock, upsert_stock
 from api.crud_orders import (
     ConflictError,
@@ -92,6 +92,8 @@ REQUIRED_DATA_FILES: Dict[str, str] = {
     "data/processed/product_intelligence.csv": "python -m src.intelligence",
     "data/processed/basket_pairs.csv": "python -m src.intelligence",
     "models/config.json": "python -m src.train",
+    "models/feature_list.json": "python -m src.train",
+    "models/tuned_params.json": "python -m src.tune",
     "models/ablation.json": "python -m src.ablation",
     "models/interval_coverage.json": "python -m src.quantiles",
 }
@@ -188,6 +190,8 @@ class AppDataStore:
         self.product_intelligence: Optional[pd.DataFrame] = None
         self.basket_pairs: Optional[pd.DataFrame] = None
         self.config: Dict[str, Any] = {}
+        self.feature_list: List[str] = []
+        self.fold_scores: Dict[str, Any] = {}
         self.ablation: List[Dict[str, Any]] = []
         self.interval_coverage: Dict[str, Any] = {}
         self.policy_backtest: Optional[pd.DataFrame] = None
@@ -276,6 +280,22 @@ def load_application_data(base_dir: Optional[Path] = None) -> AppDataStore:
 
     with open(root / "models/config.json", "r", encoding="utf-8") as f:
         store.config = json.load(f)
+
+    # Stop here, naming the file and key, if the served model is not fully described (FR-A-1)
+    with open(root / "models/feature_list.json", "r", encoding="utf-8") as f:
+        store.feature_list = json.load(f)
+    model_info.validate_model_metadata(store.config, store.feature_list)
+
+    with open(root / "models/tuned_params.json", "r", encoding="utf-8") as f:
+        tuned_params = json.load(f)
+    # Optional: without it, model-info gives the stored fold scores only and says why
+    try:
+        oof = pd.read_csv(root / "models/oof_val_predictions.csv", dtype={"product_id": str})
+    except (OSError, ValueError):
+        oof = None
+    store.fold_scores = model_info.build_fold_scores(
+        tuned_params, oof, model_info.served_candidate(store.config)
+    )
 
     with open(root / "models/ablation.json", "r", encoding="utf-8") as f:
         store.ablation = json.load(f)
@@ -497,14 +517,21 @@ def get_disclaimer() -> Dict[str, str]:
     response_model=ModelInfoResponse,
     summary="Model metadata, performance metrics, and ablation results",
 )
-def get_model_info() -> Dict[str, Any]:
+def get_model_info(db: Session = Depends(get_db)) -> Dict[str, Any]:
     """Return winning model metadata, headline metrics, ablation and backtest results."""
-    config = data_store.config or {}
-    model_name = config.get("model_name", "ensemble")
-    target_mode = config.get("target_mode", "raw")
-    feature_groups = config.get("groups", ["base", "g3"])
-    trained_on = config.get("train_end", "2011-10-03")
-    test_start = config.get("test_start", "2011-10-10")
+    config = data_store.config  # validated at start-up
+    model_name = config["model_name"]
+    components = config["components"] if model_name == model_info.ENSEMBLE else None
+
+    # The two data weeks come from the database; without it the rest is still answered
+    data_weeks: Dict[str, Optional[str]] = {"data_to": None, "forecast_week": None}
+    try:
+        data_weeks = crud_analysis.get_data_weeks(db)
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "model-info: data week lookup failed (%s); data_to and forecast_week are null",
+            type(exc).__name__,
+        )
 
     # Extract headline metrics from metrics.csv for winning model on test split
     headline_metrics: Dict[str, float] = {}
@@ -575,19 +602,23 @@ def get_model_info() -> Dict[str, Any]:
         "model_url": os.getenv("KAGGLE_MODEL_URL", ""),
     }
 
-    library_versions = config.get("library_versions", {})
-
     return {
         "model_name": model_name,
-        "target_mode": target_mode,
-        "feature_groups": feature_groups,
-        "trained_on": trained_on,
-        "test_start": test_start,
+        "target_mode": config["target_mode"],
+        "feature_groups": config["groups"],
+        "features": data_store.feature_list,
+        "components": components,
+        "data_version": config["data_version"],
+        "trained_on": config["train_end"],
+        "test_start": config["test_start"],
+        "data_to": data_weeks["data_to"],
+        "forecast_week": data_weeks["forecast_week"],
+        "fold_scores": data_store.fold_scores,
         "headline_metrics": headline_metrics,
         "ablation": ablation_list,
         "interval_coverage": interval_cov,
         "policy_backtest": policy_backtest_list,
-        "library_versions": library_versions,
+        "library_versions": config["library_versions"],
         "kaggle": kaggle_urls,
     }
 

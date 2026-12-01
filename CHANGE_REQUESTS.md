@@ -7,13 +7,14 @@
 | CR | Subject | Status | In the dashboard | Still open |
 |---|---|---|---|---|
 | CR-005 | Stockroom v2 design system and size guideline (600,000 raw / 175,000 gzip) | Proposed | Done: all five pages and the kit | SRS Section 8.4 still holds the first design system's tokens |
-| CR-006 | `data_to` and `forecast_week` in `GET /api/model-info` | Proposed | Not possible without the API: the footer shows the fields the contract has | Contract and API |
+| CR-006 | `data_to` and `forecast_week` in `GET /api/model-info` | Proposed (API done) | Not done: the footer still shows the older fields | Team to agree; dashboard follow-up |
 | CR-007 | `forecast_lead_time` in `POST /api/predict` | Proposed | The Predict gauge leaves out the "needed before delivery" mark | Contract and API |
 | CR-008 | What-if compares with the default settings | Proposed (team decided the dashboard change) | Done | `baseline` object in `/api/simulate`; SRS and contract text |
 | CR-009 | Product intelligence also reads `GET /api/forecast/{id}` | Proposed (team decided the dashboard change) | Done | SRS page table |
 | CR-010 | Design rules clarified in the final audit | Proposed | Done | Team to confirm |
 | CR-013 | Accessibility and motion (Task F8, rounds 1 and 2) | Proposed | Done | Nothing on size: see the CR-005 guideline |
 | CR-015 | Approving a plan creates Approved orders; `plan_id` on orders | Proposed (API and dashboard done) | Done: API and dashboard | Team to agree; line editing (agreed gap) |
+| CR-016 | Fold scores of individual tuning trials are not saved | Proposed (known gap) | Not shown | FR-M-16 is not met for fold scores |
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
@@ -179,7 +180,7 @@ The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does no
 ## CR-006: Build stamp fields in `GET /api/model-info`
 
 - **Date:** 2026-11-25
-- **Status:** Proposed (Task R1). Nothing is changed by this entry.
+- **Status:** Proposed (Task R1). The API, its tests, the contracts and the SRS follow it (Task B3a, 2026-12-01); the dashboard does not yet.
 - **Affected Spec:** `CONTRACTS.md` and `CONTRACTS_ADDENDUM.md` Section C7 (`GET /api/model-info`); `dashboard/DESIGN.md` Section 5 (footer build stamp)
 
 ### Problem
@@ -192,6 +193,17 @@ The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does no
 
 ### Until Agreed
 The footer shows only fields the contract has: "Model <model_name> · Training data: ends <trained_on> · Test data: from <test_start>".
+
+### Done in the API (Task B3a)
+1. `data_to` and `forecast_week` are read from the database; both are null if that fails, and the endpoint still answers.
+2. `trained_on` is defined as proposed.
+3. The same task added `features`, `components`, `data_version` and `fold_scores`, read from the files in `models/`.
+
+### Dashboard follow-up (not done)
+1. `dashboard/js/common.js` `buildStampText`: use `data_to` and `forecast_week`.
+2. `dashboard/js/predict.js`: replace the `BLEND` constant with `components`.
+3. `dashboard/js/analysis.js` `servedFeatures`: read `features` instead of asking for an explanation.
+4. `dashboard/mock/model-info.json`, the dashboard tests and `docs/JS_GUIDE.md` (the `BLEND` question).
 
 ---
 
@@ -384,3 +396,21 @@ Line editing (edit quantities or remove lines of a Draft plan) is **not implemen
 5. `dashboard/tests/inventory_smoke.html` (plan approval checks): message, status, column, actions `receive,cancel`, no note, focus, no approve step.
 6. `dashboard/tests/api_smoke.js` (plan approval checks): expect Approved; the "receiving a Pending order is 409" step needs an order created by hand.
 7. `docs/JS_GUIDE.md` (approve trace table): "one Pending order per line".
+
+---
+
+## CR-016: Fold scores of individual tuning trials are not saved
+
+- **Date:** 2026-12-01
+- **Status:** Proposed (known gap, recorded in Task B3a). Nothing is changed by this entry.
+- **Affected Spec:** `docs/SRS.md` FR-M-16; contract C16 (`tuning_trials.csv`)
+
+### Problem
+FR-M-16 requires every tuning trial to be saved with its fold scores. `src/tune.py` has never written them: each trial record holds `candidate, trial_no, params, mean_val_wape, is_best`, in both copies of `tuning_trials.csv` (180 trials). The `fold_scores` column of table `tuning_trials` therefore stays empty. Only the best trial of each candidate has fold scores, in `models/tuned_params.json`; the ensemble's can be rebuilt from `models/oof_val_predictions.csv`. The scores of the other trials cannot be rebuilt from any saved file.
+
+### Options
+1. Make `src/tune.py` write `fold_scores` per trial, add the column to C16, and re-run tuning into a temporary folder. Compare the mean scores with the stored file before replacing anything.
+2. Amend FR-M-16 to require fold scores for the best trial of each candidate only.
+
+### Until Agreed
+`GET /api/model-info` gives fold scores per candidate (best trial). No file under `models/` and not `src/tune.py` is changed.
