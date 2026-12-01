@@ -182,7 +182,11 @@ def explain_row(
 
         x_proc = vals_1d.copy().reshape(1, -1)
         if imputer is not None:
-            x_proc = imputer.transform(x_proc)
+            # an imputer fitted on named columns gets them back (same float64 values)
+            if hasattr(imputer, "feature_names_in_"):
+                x_proc = imputer.transform(pd.DataFrame(x_proc, columns=cols))
+            else:
+                x_proc = imputer.transform(x_proc)
         if scaler is not None:
             x_proc = scaler.transform(x_proc)
 
@@ -357,7 +361,11 @@ def compute_feature_importance(
         estimator = model.named_steps.get("model")
         X_proc = X_test.to_numpy(dtype=np.float64)
         if imputer is not None:
-            X_proc = imputer.transform(X_proc)
+            # an imputer fitted on named columns gets them back (same float64 values)
+            if hasattr(imputer, "feature_names_in_"):
+                X_proc = imputer.transform(pd.DataFrame(X_proc, columns=feature_cols))
+            else:
+                X_proc = imputer.transform(X_proc)
 
         if isinstance(estimator, RandomForestRegressor) or hasattr(estimator, "estimators_"):
             gain_values = [float(v) for v in estimator.feature_importances_]
