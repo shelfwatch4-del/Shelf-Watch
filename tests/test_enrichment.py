@@ -210,7 +210,7 @@ def test_prior_year_missing_file_handling(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_enrichment_weekly_signals() -> None:
+def test_enrichment_weekly_signals(tmp_path: Path) -> None:
     """Test C8 enrichment_weekly: grid matches C1, gross_units == C1 units, C1 hash unchanged."""
     if not RAW_MAIN_PATH.exists():
         pytest.skip(
@@ -225,8 +225,8 @@ def test_enrichment_weekly_signals() -> None:
 
     demand_df = pd.read_parquet(WEEKLY_DEMAND_PATH)
 
-    # Build C8 table
-    df = build_enrichment_weekly()
+    # Build C8 table (into tmp_path: tests never rewrite the committed files)
+    df = build_enrichment_weekly(out_path=tmp_path / "enrichment_weekly.parquet")
 
     # 1. Grid matches C1 exactly
     assert len(df) == len(demand_df), f"Row count mismatch: {len(df)} vs {len(demand_df)}"

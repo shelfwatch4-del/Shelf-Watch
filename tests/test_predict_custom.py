@@ -29,17 +29,20 @@ from src.train import (
 
 
 @pytest.fixture(scope="module")
-def model_artifacts() -> dict[str, object]:
-    """Ensure best_model artifacts are generated and return summary dictionary."""
-    return select_and_save_best_model()
+def model_artifacts(tmp_path_factory: pytest.TempPathFactory) -> dict[str, object]:
+    """Generate best_model artifacts into a temporary folder and return the summary dictionary."""
+    models = tmp_path_factory.mktemp("models")
+    # the generator falls back silently when these are absent, so a missing one must fail here
+    for name in ("chosen_groups.json", "ablation.json", "tuned_params.json"):
+        shutil.copy(MODELS_DIR / name, models / name)
+    return select_and_save_best_model(models_dir=models)
 
 
 def test_contract_c5_artifacts_exist_and_conform(model_artifacts: dict[str, object]) -> None:
     """Validate Contract C5 artifact schemas, required keys, and types."""
-    m_dir = Path("models")
-    best_model_path = m_dir / "best_model.joblib"
-    feature_list_path = m_dir / "feature_list.json"
-    config_path = m_dir / "config.json"
+    best_model_path = model_artifacts["best_model_path"]
+    feature_list_path = model_artifacts["feature_list_path"]
+    config_path = model_artifacts["config_path"]
 
     assert best_model_path.exists(), "models/best_model.joblib must exist."
     assert feature_list_path.exists(), "models/feature_list.json must exist."
@@ -94,7 +97,7 @@ def test_contract_c5_artifacts_exist_and_conform(model_artifacts: dict[str, obje
         assert lib in lib_vers, f"library_versions missing {lib}"
 
 
-def test_saved_model_fresh_process_exact_reproduction(model_artifacts: dict[str, object]) -> None:
+def test_saved_model_fresh_process_exact_reproduction(tmp_path: Path) -> None:
     """The saved model must reload in a fresh Python process and reproduce test predictions exactly (T-M-3)."""
     # 1. In-process test predictions
     weekly = pd.read_parquet("data/processed/weekly_demand.parquet")
@@ -113,6 +116,7 @@ def test_saved_model_fresh_process_exact_reproduction(model_artifacts: dict[str,
     # 2. Fresh Python process prediction via subprocess
     sub_code = """
 import json
+import sys
 import joblib
 import numpy as np
 import pandas as pd
@@ -129,18 +133,17 @@ with open("models/feature_list.json", encoding="utf-8") as f:
 
 model = joblib.load("models/best_model.joblib")
 preds = np.clip(np.asarray(model.predict(test_df[features]), dtype=np.float64), 0.0, None)
-np.save("data/mock/subprocess_preds.npy", preds)
+np.save(sys.argv[1], preds)
 """
+    fresh_preds_path = tmp_path / "subprocess_preds.npy"
     run_res = subprocess.run(
-        [sys.executable, "-c", sub_code],
+        [sys.executable, "-c", sub_code, str(fresh_preds_path)],
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=True,
     )
     assert run_res.returncode == 0, f"Subprocess failed: {run_res.stderr}"
 
-    fresh_preds_path = Path("data/mock/subprocess_preds.npy")
     assert fresh_preds_path.exists(), "Subprocess did not save prediction array."
     fresh_preds = np.load(fresh_preds_path)
-    fresh_preds_path.unlink()
 
     # Predictions must match exactly
     np.testing.assert_allclose(
@@ -152,7 +155,7 @@ np.save("data/mock/subprocess_preds.npy", preds)
     )
 
 
-def test_predict_custom_reproduces_table_for_shared_features(model_artifacts: dict[str, object]) -> None:
+def test_predict_custom_reproduces_table_for_shared_features() -> None:
     """predict_custom for a series taken from the table equals table-based prediction for shared features (T-M-5)."""
     weekly = pd.read_parquet("data/processed/weekly_demand.parquet")
     closed = pd.read_csv("data/processed/closed_weeks.csv")
@@ -258,7 +261,7 @@ def test_predict_custom_bad_payloads_rejected() -> None:
         )
 
 
-def test_predict_custom_ordering_and_notes(model_artifacts: dict[str, object]) -> None:
+def test_predict_custom_ordering_and_notes() -> None:
     """predict_custom outputs must satisfy 0 <= p10 <= forecast_weekly <= p90 and document missing groups."""
     payload = {
         "recent_units": [15.0, 22.0, 19.0, 30.0, 25.0, 28.0, 35.0, 40.0],

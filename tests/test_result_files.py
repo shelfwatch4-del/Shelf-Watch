@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -15,20 +17,38 @@ from src.results import (
 
 
 @pytest.fixture(scope="module")
-def result_files() -> dict[str, pd.DataFrame]:
-    """Ensure all M12 result files are generated and return their DataFrames."""
+def result_files(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """Generate all M12 result files into temporary folders.
+
+    Returns their DataFrames, plus the folder holding the CSVs under ``data_dir``.
+    """
     missing = [p for p in (Path("models/q10.joblib"), Path("models/q90.joblib")) if not p.exists()]
     if missing:
         pytest.skip(
             "needs " + " and ".join(p.as_posix() for p in missing)
             + " (restore from Git, or build with: python -m src.quantiles)"
         )
-    return generate_all_m12_results()
+    root = tmp_path_factory.mktemp("m12")
+    inputs = {
+        "data/processed": ("weekly_demand.parquet", "closed_weeks.csv", "product_segments.csv"),
+        # interval_coverage.json is optional to the generator, so a missing copy must fail here
+        "models": (
+            "oof_val_predictions.csv", "chosen_groups.json", "tuned_params.json", "feature_list.json",
+            "best_model.joblib", "q10.joblib", "q90.joblib", "interval_coverage.json",
+        ),
+    }
+    for folder, names in inputs.items():
+        (root / folder).mkdir(parents=True)
+        for name in names:
+            shutil.copy(Path(folder) / name, root / folder / name)
+    data_dir = root / "data" / "processed"
+    results = generate_all_m12_results(data_dir=data_dir, models_dir=root / "models")
+    return {**results, "data_dir": data_dir}
 
 
-def test_predictions_csv_schema_and_integrity(result_files: dict[str, pd.DataFrame]) -> None:
+def test_predictions_csv_schema_and_integrity(result_files: dict[str, Any]) -> None:
     """Validate data/processed/predictions.csv schema, candidate row counts, and non-negativity (C2)."""
-    p_path = Path("data/processed/predictions.csv")
+    p_path = result_files["data_dir"] / "predictions.csv"
     assert p_path.exists(), "data/processed/predictions.csv must exist."
 
     df = pd.read_csv(p_path, dtype={"product_id": str, "model_name": str, "split": str})
@@ -68,9 +88,9 @@ def test_predictions_csv_schema_and_integrity(result_files: dict[str, pd.DataFra
     assert (df["actual"] >= 0.0).all(), "Found negative actual values."
 
 
-def test_metrics_csv_schema_and_integrity(result_files: dict[str, pd.DataFrame]) -> None:
+def test_metrics_csv_schema_and_integrity(result_files: dict[str, Any]) -> None:
     """Validate data/processed/metrics.csv schema, absence of MAPE, and finite values (C3)."""
-    m_path = Path("data/processed/metrics.csv")
+    m_path = result_files["data_dir"] / "metrics.csv"
     assert m_path.exists(), "data/processed/metrics.csv must exist."
 
     df = pd.read_csv(m_path, dtype={"model_name": str, "split": str})
@@ -91,9 +111,9 @@ def test_metrics_csv_schema_and_integrity(result_files: dict[str, pd.DataFrame])
         assert (df[col] >= 0.0).all(), f"Column {col} must be non-negative."
 
 
-def test_next_week_forecast_csv_schema_and_constraints(result_files: dict[str, pd.DataFrame]) -> None:
+def test_next_week_forecast_csv_schema_and_constraints(result_files: dict[str, Any]) -> None:
     """Validate data/processed/next_week_forecast.csv against Contract C4 & Addendum C4."""
-    f_path = Path("data/processed/next_week_forecast.csv")
+    f_path = result_files["data_dir"] / "next_week_forecast.csv"
     assert f_path.exists(), "data/processed/next_week_forecast.csv must exist."
 
     df = pd.read_csv(f_path, dtype={"product_id": str})
