@@ -180,21 +180,16 @@
   function groupText(g) { return LB.groupMeaning(g) || String(g); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
-  // The served model's feature list ({name, group}), read from one explain response. null if unavailable.
-  function servedFeatures() {
-    return products().then(function (r) {
-      var list = r.ok ? arr(r.data) : [];
-      if (!list.length) return null;
-      return ShelfApi.getExplain(list[0].product_id).then(function (x) {
-        return x.ok && arr(x.data.features).length ? arr(x.data.features).map(function (f) { return { name: f.name, group: f.group || "base" }; }) : null;
-      });
-    }).catch(function () { return null; });
+  // The served model's feature list ({name, group}) from /api/model-info "features". null if unavailable.
+  function servedFeatures(info) {
+    var names = arr(info && info.features);
+    return names.length ? names.map(function (n) { return { name: n, group: LB.featureGroup(n) }; }) : null;
   }
 
   function features(body) {
     loadInto(body, "Loading the feature analysis...", function () {
-      return Promise.all([ShelfApi.getFeatureAnalysis(), ShelfApi.getModelInfo(), servedFeatures()]).then(function (res) {
-        var d = need(res[0]), info = res[1].ok ? res[1].data : null, servedList = res[2];
+      return Promise.all([ShelfApi.getFeatureAnalysis(), ShelfApi.getModelInfo()]).then(function (res) {
+        var d = need(res[0]), info = res[1].ok ? res[1].data : null, servedList = servedFeatures(info);
         var served = servedList ? servedList.map(function (f) { return f.name; }) : null;
         var servedGroups = info && Array.isArray(info.feature_groups) ? info.feature_groups : null;
         var imp = byKey(d.importance, "gain_importance");
@@ -202,7 +197,7 @@
         function total(list) { return list.reduce(function (t, i) { return t + (Number(i.gain_importance) || 0); }, 0); }
         var offShare = total(imp) > 0 ? total(offRows) / total(imp) : 0;
 
-        // Chip counts come from the served feature list (feature_list.json, via explain) when it is available;
+        // Chip counts come from the served feature list (model-info features) when it is available;
         // the importance file only covers the features it happened to score, so it is the fallback.
         var chipGroups = arr(d.groups).map(function (g) { return { group: g.group, count: arr(g.features).length }; });
         if (servedList) {
@@ -420,7 +415,8 @@
               var p = bp[c] && typeof bp[c] === "object" ? bp[c] : {};
               return sheet(c, null, Object.keys(p).filter(function (k) { return !missing(p[k]); }).map(function (k) { return [k, typeof p[k] === "number" ? fmt(p[k], Number.isInteger(p[k]) ? 0 : 4) : p[k]]; }), "param-sheet");
             }))
-          ] : empty("No best parameters are stored."))
+          ] : empty("No best parameters are stored.")),
+          foldCard(info)
         ];
       });
     });
@@ -437,6 +433,31 @@
     return headline("The served model is " + name + (parts ? " (" + parts + ")" : "") + ". " +
       (lowest ? "It has the lowest validation WAPE of the " + val.length + " models compared (" + pct(mine.WAPE, 2) + (others.length ? ", against " + pct(others[0].WAPE, 2) + " for " + others[0].model_name : "") + "), which is how the best model is chosen (FR-M-7)."
         : "Its validation WAPE is " + pct(mine.WAPE, 2) + ", not the lowest of the " + val.length + " models compared (" + others[0].model_name + " has " + pct(others[0].WAPE, 2) + ")."));
+  }
+
+  // The validation fold scores of /api/model-info. The API sends no source field, so the endpoint is the stamp.
+  function foldCard(info) {
+    var f = (info && info.fold_scores) || {}, rows = arr(f.candidates);
+    return U.card({ loc: "A3-03", title: "Validation fold scores", level: 3, source: rows.length ? "GET /api/model-info" : false,
+      body: rows.length ? foldLedger(rows, f.note) : empty("Fold scores are not available.") });
+  }
+
+  function foldLedger(rows, note) {
+    function score(key, label) { return { key: key, label: label, type: "num", format: function (v) { return pct(v, 2); } }; }
+    return [
+      headline("Fold mean and pooled WAPE are different measures."),
+      hint("The mean of fold WAPEs averages the scores of the separate folds. The pooled WAPE is one score over all validation rows. Lower is better."),
+      el("div", { class: "an-folds", "data-test": "fold-ledger" }, U.ledger({
+        rows: rows, rowKey: "candidate", countLabel: "candidates", caption: "Validation WAPE of each candidate by fold",
+        columns: [
+          { key: "candidate", label: "Candidate", type: "name", render: function (v, r) { return v + (r.served ? " (served model)" : ""); } },
+          { key: "folds", label: "Folds, oldest first", sort: false, render: function (v) { return arr(v).map(function (x) { return pct(x, 2); }).join(" · ") || "n/a"; } },
+          score("fold_mean_wape", "Mean of fold WAPEs"),
+          score("pooled_wape", "Pooled WAPE (all rows)")
+        ]
+      })),
+      note ? hint("Note from the API: " + note) : null
+    ];
   }
 
   function tuneChart(trials) {

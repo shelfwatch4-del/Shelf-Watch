@@ -218,6 +218,8 @@
 .an-sheets { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s4); }
 .an-sheets .ocard { align-content: start; }
 .an-params .ocard dl div { grid-column: 1 / -1; }
+/* Fold ledger: headers and the five fold scores wrap, so the table fits its card at large text. */
+.an-folds .ledger :is(th, td) { white-space: normal; }
 .an-tag { display: inline-block; padding: 1px 6px; border: 1px solid var(--ink); font: 700 10.5px/1.5 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; }
 .an-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s5); padding: 4px; }
 .an-check .headline { flex: 1 1 18em; margin: 0; }

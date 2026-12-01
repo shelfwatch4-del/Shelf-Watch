@@ -83,7 +83,7 @@
     await until(function () { return q(T("disclaimer-text")).textContent === api[0].data.text; }, 2000);
     check("disclaimer text comes from the API" + tag, q(T("disclaimer-text")).textContent === api[0].data.text && q(T("disclaimer-why") + " summary").textContent === "Why?");
     var info = api[1].data, stamp = q(T("build-stamp")).textContent;
-    check("build stamp is built from model-info" + tag, stamp.indexOf("Model " + info.model_name) === 0 && stamp.indexOf(w.Shelf.formatDate(info.trained_on)) > 0 && stamp.indexOf(w.Shelf.formatDate(info.test_start)) > 0, stamp);
+    check("build stamp is built from model-info" + tag, stamp.indexOf("Model " + info.model_name) === 0 && stamp === "Model " + info.model_name + " · data to " + w.Shelf.formatDate(info.data_to) + " · forecast week " + w.Shelf.formatDate(info.forecast_week), stamp);
     check("placeholder Kaggle addresses are not linked" + tag, all(T("kaggle") + " a").length === 0 && q(T("kaggle")).textContent === "Kaggle links appear once published");
     check("design kit link" + tag, q(T("design-kit-link")).getAttribute("href") === "design-kit.html");
     return f;
@@ -309,7 +309,7 @@
     await until(function () { return settled.test(f.contentDocument.querySelector(T("health-led")).textContent); });
     return function (hook) { return f.contentDocument.querySelector(T(hook)); };
   }
-  var INFO = '{model_name:"m1",trained_on:"2001-02-03",test_start:"2001-02-10",kaggle:{model_url:"https://www.kaggle.com/models/team/shelf",notebook_url:"",dataset_url:"javascript:alert(1)"}}';
+  var INFO = '{model_name:"m1",trained_on:"2001-02-03",test_start:"2001-02-10",data_to:"2001-03-05",forecast_week:"2001-03-12",kaggle:{model_url:"https://www.kaggle.com/models/team/shelf",notebook_url:"",dataset_url:"javascript:alert(1)"}}';
 
   (async function () {
     for (var i = 0; i < PAGES.length; i++) { await page(PAGES[i], 1100); await page(PAGES[i], 390); }
@@ -357,9 +357,18 @@
     check("live: data LED says Live", q("led").textContent === "Live" && /\blive\b/.test(q("led").className));
     check("live: health LED is green and says API healthy, with a measured time", q("health-led").textContent === "API healthy" && /\blive\b/.test(q("health-led").className) && /\d+ ms$/.test(q("health-detail").textContent), q("health-detail").textContent);
     check("live: static disclaimer when the API does not answer", /Inventory levels are simulated/.test(q("disclaimer-text").textContent));
-    check("live: build stamp", q("build-stamp").textContent === "Model m1 · Training data: ends 3 Feb 2001 · Test data: from 10 Feb 2001", q("build-stamp").textContent);
+    check("live: build stamp", q("build-stamp").textContent === "Model m1 · data to 5 Mar 2001 · forecast week 12 Mar 2001", q("build-stamp").textContent);
     var links = q("kaggle").querySelectorAll("a");
     check("live: only a real Kaggle address is linked, the rest is pending", links.length === 1 && links[0].getAttribute("href") === "https://www.kaggle.com/models/team/shelf" && /appear once published/.test(q("kaggle").textContent));
+    var stamps = [
+      ["both dates null", "data_to:null,forecast_week:null", "Model m1"],
+      ["data_to null", 'data_to:null,forecast_week:"2001-03-12"', "Model m1 · forecast week 12 Mar 2001"],
+      ["forecast_week null", 'data_to:"2001-03-05",forecast_week:null', "Model m1 · data to 5 Mar 2001"]
+    ];
+    for (var n = 0; n < stamps.length; n++) {
+      q = await live("stamp" + n, 'getHealth:function(){return ok({status:"ok",database:{connected:true}})},getModelInfo:function(){return ok({model_name:"m1",' + stamps[n][1] + '})},getDisclaimer:no', /healthy/);
+      check("live: build stamp with " + stamps[n][0], q("build-stamp").textContent === stamps[n][2], q("build-stamp").textContent);
+    }
     q = await live("degraded", 'getHealth:function(){return ok({status:"degraded",database:{connected:false}})},getModelInfo:no,getDisclaimer:no', /database/);
     check("live: degraded health is amber and says why", q("health-led").textContent === "API up, database not connected" && !/live|down/.test(q("health-led").className));
     check("live: build stamp says so when model-info fails", /could not be loaded/.test(q("build-stamp").textContent));

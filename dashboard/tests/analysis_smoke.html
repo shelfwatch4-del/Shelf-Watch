@@ -73,8 +73,9 @@
     await fresh("tuning");
     var trials = (await w.ShelfApi.getTuning()).data.trials.filter(function (t) { return t.mean_val_wape !== null; });
     await until(function () { return $(T("as-table"), pane("tuning")); }, "tuning");
-    $(T("as-table"), pane("tuning")).click();
-    check("A5 the tuning table lists every trial plotted", trials.length > 6 && $$(T("row"), pane("tuning")).length === trials.length && !!$(T("th") + '[data-key="trial_no"]', pane("tuning")), $$(T("row"), pane("tuning")).length + " rows, " + trials.length + " trials");
+    var swarm = $(T("as-table"), pane("tuning")).closest(T("card"));
+    $(T("as-table"), swarm).click();
+    check("A5 the tuning table lists every trial plotted", trials.length > 6 && $$(T("row"), swarm).length === trials.length && !!$(T("th") + '[data-key="trial_no"]', swarm), $$(T("row"), swarm).length + " rows, " + trials.length + " trials");
     check("A5 the chart's sentence says so", /Show as table lists every trial/.test($(T("chart"), pane("tuning")).getAttribute("aria-label")), $(T("chart"), pane("tuning")).getAttribute("aria-label"));
 
     var weeks = stub("getForecast"); weeks.mode = "wait";
@@ -91,6 +92,44 @@
     weeks.mode = "wait"; pick.selectedIndex = 1; pick.dispatchEvent(new w.Event("change")); await wait(50);
     slow.release(); await wait(400);
     check("A1 a new product drops the older explanation", of("explain", "loading").length === 1 && !$(T("waterfall"), pane("explain")), of("explain", "loading").length);
+
+    // Served features and fold scores come from model-info; 'change' bends its answer before the section opens.
+    async function withInfo(section, change) {
+      await fresh("lineage");
+      var real = w.ShelfApi.getModelInfo, asked = { explain: 0 }, explainCall = w.ShelfApi.getExplain;
+      w.ShelfApi.getExplain = function (id, week) { asked.explain++; return explainCall(id, week); };
+      w.ShelfApi.getModelInfo = function () { return change === "down" ? Promise.resolve(NO) : real().then(function (r) { if (change) change(r.data); return r; }); };
+      go(section);
+      await until(function () { return $$(T("card"), pane(section)).length === 3; }, section + " with model-info");
+      return asked;
+    }
+    var asked = await withInfo("features", function (x) { x.features = ["lag_1", "yoy_mean_5w", "month"]; });
+    var chipText = $$(T("group-chip"), pane("features")).map(function (c) { return c.textContent; });
+    check("features: the served list is model-info's, grouped by name", $(T("stat-value"), pane("features")).textContent === "3" && /base.*2 features in the served set/.test(chipText[0]) && /g3.*1 feature in the served set/.test(chipText[1]), chipText.join(" | "));
+    check("features: no explain call is made", asked.explain === 0, asked.explain);
+    var noList = [["features missing", function (x) { delete x.features; }], ["features empty", function (x) { x.features = []; }], ["model-info failed", "down"]];
+    for (var n = 0; n < noList.length; n++) {
+      asked = await withInfo("features", noList[n][1]);
+      var seen = pane("features").textContent;
+      check("features, " + noList[n][0] + ": says the served list is not available", /The served feature list is not available/.test(seen) && !/in the served set/.test(seen) && !$(T("banner"), pane("features")) && asked.explain === 0, seen.slice(0, 160));
+    }
+    var folds = function () { return $(T("fold-ledger"), pane("tuning")); };
+    var cell = function (id, key) { return $(T("row") + '[data-id="' + id + '"] ' + T("cell") + '[data-key="' + key + '"]', folds()).textContent; };
+    await withInfo("tuning");
+    check("tuning: one fold-score row per candidate, the served one marked", $$(T("row"), folds()).length === 7 && /ensemble \(served model\)/.test(cell("ensemble", "candidate")) && !/served/.test(cell("ridge_raw", "candidate")), $$(T("row"), folds()).length);
+    check("tuning: five folds, fold mean and pooled WAPE as sent", cell("ensemble", "folds") === "56.41% · 52.89% · 52.57% · 54.27% · 46.77%" && cell("ensemble", "fold_mean_wape") === "52.59%" && cell("ensemble", "pooled_wape") === "52.38%", cell("ensemble", "folds") + " | " + cell("ensemble", "fold_mean_wape") + " | " + cell("ensemble", "pooled_wape"));
+    var foldBox = folds().closest(T("card")), foldText = foldBox.textContent;
+    check("tuning: fold mean and pooled WAPE are labelled as different, with the note", /Fold mean and pooled WAPE are different measures/.test(foldText) && /Mean of fold WAPEs/.test(foldText) && /Pooled WAPE \(all rows\)/.test(foldText) && /one averages the 5 folds and the other pools all rows/.test(foldText) && /Sample data · mock mode/.test(foldText), foldText.slice(0, 200));
+    check("tuning: the fold ledger does not overflow its card", foldBox.scrollWidth <= foldBox.clientWidth + 1, foldBox.scrollWidth + " of " + foldBox.clientWidth);
+    f.style.width = "390px"; await wait(300);
+    check("tuning at 390px: no sideways scrolling in the fold card", foldBox.scrollWidth <= foldBox.clientWidth + 1 && d.documentElement.scrollWidth <= w.innerWidth + 1, foldBox.scrollWidth + " of " + foldBox.clientWidth);
+    await withInfo("tuning", function (x) { x.fold_scores.candidates.pop(); x.fold_scores.note = "Only the stored fold scores are given."; x.fold_scores.candidates.forEach(function (c) { c.pooled_wape = null; }); });
+    check("tuning: a null pooled WAPE reads n/a and the note says why", $$(T("row"), folds()).length === 6 && cell("ridge_raw", "pooled_wape") === "n/a" && cell("ridge_raw", "fold_mean_wape") === "52.71%" && /Only the stored fold scores are given/.test(pane("tuning").textContent), cell("ridge_raw", "pooled_wape"));
+    var none = [["fold_scores missing", function (x) { delete x.fold_scores; }], ["no candidates", function (x) { x.fold_scores.candidates = []; }], ["model-info failed", "down"]];
+    for (var m = 0; m < none.length; m++) {
+      await withInfo("tuning", none[m][1]);
+      check("tuning, " + none[m][0] + ": an empty state, no ledger", !folds() && /Fold scores are not available/.test(pane("tuning").textContent) && !!$(T("chart"), pane("tuning")), pane("tuning").textContent.slice(-160));
+    }
 
     await fresh("output");
     var list = stub("getProducts"); list.mode = "down";

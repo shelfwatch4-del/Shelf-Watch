@@ -42,8 +42,28 @@
     await check("getModelInfo", async function () {
       return need(await A.getModelInfo(), function (d) {
         return !keys(d, ["model_name", "target_mode", "feature_groups", "trained_on", "test_start", "headline_metrics", "ablation",
-          "interval_coverage", "policy_backtest", "library_versions", "kaggle"]).length && !!d.kaggle.model_url;
+          "interval_coverage", "policy_backtest", "library_versions", "kaggle", "features", "components", "data_version",
+          "data_to", "forecast_week", "fold_scores"]).length && !!d.kaggle.model_url;
       }, "missing model-info fields");
+    });
+    await check("getModelInfo (features, weights, data dates)", async function () {
+      return need(await A.getModelInfo(), function (d) {
+        var w = Object.keys(d.components).map(function (k) { return d.components[k]; });
+        return d.features.length === 16 && d.features[0] === "lag_1" && d.features[15] === "yoy_available" &&
+          d.components.ridge_raw === 0.8 && d.components.moving_avg_4 === 0.2 && Math.abs(w[0] + w[1] - 1) < 1e-9 &&
+          d.data_version === "3.2" && d.trained_on === "2011-10-03" && d.data_to === "2011-11-28" && d.forecast_week === "2011-12-05";
+      }, "wrong features, weights or dates");
+    });
+    await check("getModelInfo (fold scores)", async function () {
+      return need(await A.getModelInfo(), function (d) {
+        var f = d.fold_scores, served = f.candidates.filter(function (c) { return c.served; });
+        return f.metric === "WAPE" && f.split === "validation" && !!f.note && f.candidates.length === 7 &&
+          served.length === 1 && served[0].candidate === "ensemble" && served[0].source === "rebuilt" &&
+          f.candidates.every(function (c) {
+            var mean = c.folds.reduce(function (a, b) { return a + b; }, 0) / c.folds.length;
+            return c.folds.length === 5 && Math.abs(c.fold_mean_wape - mean) < 1e-9 && Math.abs(c.pooled_wape - c.fold_mean_wape) > 1e-4;
+          });
+      }, "wrong fold scores");
     });
     await check("getProducts (30, ordered by total_units)", async function () {
       return need(await A.getProducts(), function (d) {

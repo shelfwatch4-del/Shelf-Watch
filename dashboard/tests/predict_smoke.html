@@ -118,8 +118,8 @@
   // A product-mode page with the panel opened. The stub can bend the three panel answers through window.__mode.
   async function howPage(width) {
     var f = await stubbedPage(function () {
-      var explain = ShelfApi.getExplain, past = ShelfApi.getPredictionHistory, lines = ShelfApi.getTransactions, custom = ShelfApi.predictCustom;
-      window.__mode = {}; window.__asked = { explain: [], past: [], lines: [] };
+      var explain = ShelfApi.getExplain, past = ShelfApi.getPredictionHistory, lines = ShelfApi.getTransactions, custom = ShelfApi.predictCustom, info = ShelfApi.getModelInfo;
+      window.__mode = {}; window.__asked = { explain: [], past: [], lines: [], info: [] };
       function bend(kind, real) {
         return async function (a, b) {
           window.__asked[kind].push([a, b]);
@@ -131,6 +131,7 @@
         };
       }
       ShelfApi.getExplain = bend("explain", explain); ShelfApi.getPredictionHistory = bend("past", past); ShelfApi.getTransactions = bend("lines", lines);
+      ShelfApi.getModelInfo = bend("info", info);
       ShelfApi.predictCustom = function (b) { return window.__mode.custom ? Promise.resolve(window.__mode.custom) : custom(b); };
     }, width);
     var p = { f: f, w: f.contentWindow, d: f.contentDocument };
@@ -202,6 +203,24 @@
     w.__mode.explain = null; p.$(T("retry"), box).click();
     await until(function () { return p.$(T("how-belt")); }, "explain after retry");
     check("panel 422: Retry loads the explanation, and the focus stays in the panel", !p.state(box, "error") && p.d.activeElement === box, p.d.activeElement.tagName);
+
+    var said = async function (mode) { w.__mode.info = mode; await p.load(); return p.$(T("how-covers")).textContent; };
+    var other = await said({ change: function (d) { d.components = { ridge_raw: 0.7, moving_avg_4: 0.3 }; } });
+    check("panel: the weights are the ones model-info sends", /: 0\.7 × the ridge model \+ 0\.3 × the 4-week moving average \(roll_mean_4\)\./.test(other) && !/0\.8|0\.2 ×/.test(other), other.slice(0, 160));
+    var unknown = await said({ change: function (d) { d.components = { new_part: 1 }; } });
+    check("panel: an unknown component is named as sent", /: 1 × new_part\./.test(unknown), unknown.slice(0, 160));
+    var gone = [
+      ["components null", { change: function (d) { d.components = null; } }],
+      ["components missing", { change: function (d) { delete d.components; } }],
+      ["components empty", { change: function (d) { d.components = {}; } }],
+      ["a weight that is not a number", { change: function (d) { d.components = { ridge_raw: null, moving_avg_4: 0.2 }; } }],
+      ["model-info failed", { refuse: { status: 500, error: "Stubbed outage.", detail: null } }]
+    ];
+    for (var g = 0; g < gone.length; g++) {
+      var text = await said(gone[g][1]);
+      check("panel, " + gone[g][0] + ": says the weights are not available, with no weight, and keeps the explanation", /week of [^:]+\. The blend weights are not available\. It does not explain/.test(text) && !/×|ridge|moving average/.test(text.split("It does not explain")[0]) && !!p.$(T("how-belt")), text.slice(0, 200));
+    }
+    w.__mode.info = null;
 
     var down = "Quantile model file missing: <i>models/q10.joblib</i>.";
     w.__mode.explain = { refuse: { status: 503, error: down, detail: down } }; w.__mode.past = { refuse: { status: 503, error: down, detail: down } };

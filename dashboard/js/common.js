@@ -399,11 +399,11 @@
     return /^https:\/\/(www\.)?kaggle\.com\/\S+$/.test(String(url || "")) && !/\/example\//.test(url);
   }
 
-  // Uses only what /api/model-info holds. It has no last data week or forecast week (CR-006).
+  // data_to and forecast_week are null when the server cannot read them; that part is then left out.
   function buildStampText(info) {
     var parts = ["Model " + (info.model_name || "n/a")];
-    if (formatDate(info.trained_on) !== "n/a") parts.push("Training data: ends " + formatDate(info.trained_on));
-    if (formatDate(info.test_start) !== "n/a") parts.push("Test data: from " + formatDate(info.test_start));
+    if (formatDate(info.data_to) !== "n/a") parts.push("data to " + formatDate(info.data_to));
+    if (formatDate(info.forecast_week) !== "n/a") parts.push("forecast week " + formatDate(info.forecast_week));
     return parts.join(" · ");
   }
 

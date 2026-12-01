@@ -62,6 +62,15 @@
   }
 };
 
+  // Features outside the core group (src/features.py FEATURE_GROUPS; is_christmas_week as api/explain_service.py files it).
+  var MEMBERS = {
+    g1: ["order_size_lag1", "trend_ratio", "price_index", "cv_4", "zero_streak"],
+    g2: ["uk_bank_holiday_count", "trading_days_expected", "is_christmas_week"],
+    g3: ["yoy_mean_5w", "yoy_seasonal_index", "yoy_available"],
+    g4: ["return_rate_4w", "export_share_4w", "guest_share_4w"]
+  };
+  function featureGroup(name) { return Object.keys(MEMBERS).filter(function (g) { return MEMBERS[g].indexOf(name) >= 0; })[0] || "base"; }
+
   function feature(name) { return Object.prototype.hasOwnProperty.call(FEATURES, name) ? FEATURES[name] : null; }
   function group(code) { return Object.prototype.hasOwnProperty.call(GROUPS, code) ? GROUPS[code] : null; }
   function groupShort(code) { var g = group(code); return g && g.short ? g.short : null; }
@@ -84,5 +93,5 @@
     return s;
   }
 
-  root.ShelfLabels = { FEATURES: FEATURES, GROUPS: GROUPS, feature: feature, group: group, groupMeaning: groupMeaning, groupShort: groupShort, setName: setName, featureNode: featureNode };
+  root.ShelfLabels = { FEATURES: FEATURES, GROUPS: GROUPS, feature: feature, featureGroup: featureGroup, group: group, groupMeaning: groupMeaning, groupShort: groupShort, setName: setName, featureNode: featureNode };
 })(typeof window !== "undefined" ? window : this);

@@ -9,9 +9,8 @@
   var DEFAULT_TARGET = "2011-12-05";
   var MIN_WEEKS = 8, MAX_WEEKS = 12;
   var LAST_KEY = "shelfwatch-last-prediction";   // read by the Analysis page ("How to get an output")
-  // The served model's blend (models/config.json "components"), for the words of "How this forecast was made".
-  // The backend should expose these weights in /api/model-info, so that this page reads them instead of repeating them.
-  var BLEND = { ridge: 0.8, movingAverage: 0.2 };
+  // Plain words for the parts of the served blend. The weights come from /api/model-info "components".
+  var PART_WORDS = { ridge_raw: "the ridge model", moving_avg_4: "the 4-week moving average (roll_mean_4)" };
   var SUM_TOLERANCE = 0.5;   // units: base value plus contributions should reach the explained forecast
   var TOP_FEATURES = 5;      // waterfall steps; the other features are one further step
 
@@ -125,10 +124,17 @@
 
   function section(title, test, kids) { return el("div", { "data-test": test }, [sub(title)].concat(kids)); }
 
-  function coverage(d, r) {
-    var week = Shelf.formatDate(d.target_week);
+  // "0.8 × the ridge model + ..." from {component: weight}, or null when no usable weights were sent.
+  function blendWords(components) {
+    var names = Object.keys(components || {});
+    if (!names.length || !names.every(function (n) { return Number.isFinite(components[n]); })) return null;
+    return names.map(function (n) { return components[n] + " × " + (PART_WORDS[n] || n); }).join(" + ");
+  }
+
+  function coverage(d, r, components) {
+    var week = Shelf.formatDate(d.target_week), blend = blendWords(components);
     var what = d.model_name === "ensemble"
-      ? "This explains the served forecast for the week of " + week + ": " + BLEND.ridge + " × the ridge model + " + BLEND.movingAverage + " × the 4-week moving average (roll_mean_4)."
+      ? "This explains the served forecast for the week of " + week + (blend ? ": " + blend + "." : ". The blend weights are not available.")
       : "This explains the " + d.model_name + " forecast for the week of " + week + ".";
     var differs = !missing(d.prediction) && Math.abs(d.prediction - r.forecast_weekly) > SUM_TOLERANCE;
     return section("What this explains", "how-covers", [
@@ -285,8 +291,14 @@
     function load() {
       if (loaded) return;
       loaded = true;
-      part(explained, "Loading the explanation...", function () { return ShelfApi.getExplain(r.product_id, r.week_start); }, function (d, reload) {
-        return [coverage(d, r), historyPart(d, r, explained, reload), priorPart(d, explained, reload), contributionPart(d, explained, reload), rangePart(d, explained, reload), beltPart(d, r)];
+      var components = null;   // the blend weights; they stay null when model-info cannot be read
+      part(explained, "Loading the explanation...", function () {
+        return Promise.all([ShelfApi.getExplain(r.product_id, r.week_start), ShelfApi.getModelInfo()]).then(function (res) {
+          components = res[1].ok && res[1].data ? res[1].data.components : null;
+          return res[0];
+        });
+      }, function (d, reload) {
+        return [coverage(d, r, components), historyPart(d, r, explained, reload), priorPart(d, explained, reload), contributionPart(d, explained, reload), rangePart(d, explained, reload), beltPart(d, r)];
       }, "This forecast cannot be explained for this product and week.");
       ledgerOfPast(r, past);
     }

@@ -169,11 +169,11 @@ JSON is a text format for objects, lists, strings, numbers, true, false and null
 
 **Why we did it this way:** The API sends and receives JSON, and JavaScript reads it without extra code. We did not use form-encoded bodies or XML.
 
-**Follow-up question:** `BLEND` is typed into [dashboard/js/predict.js](../dashboard/js/predict.js). Why is it not read from the API's JSON?
+**Follow-up question:** Where does the Predict page get the blend weights in "How this forecast was made", and what happens if they are missing?
 
-**Model answer:** The code comment says `/api/model-info` should expose the weights, but the page does not get them from it, so they are copied from `models/config.json`. If the served model changes, `coverage` will describe the old blend until `BLEND` is edited.
+**Model answer:** `howCard` asks for the explanation and `/api/model-info` together, and keeps the `components` object of the model-info answer. `coverage` puts it into words. If `components` is missing or cannot be read, the sentence says that the blend weights are not available, and no number is made up.
 
-**Common wrong answer:** "The browser uses `BLEND` to compute the forecast." It is only used in the sentence that explains the forecast.
+**Common wrong answer:** "The browser uses the weights to compute the forecast." They are only used in the sentence that explains the forecast.
 
 ## 4. try/catch and response.ok
 
@@ -851,7 +851,7 @@ Try each one in the editor before reading the answer.
 1. Find where Tab is kept inside a drawer or dialog. **Answer:** `keepTab` in [dashboard/js/ui.js](../dashboard/js/ui.js)
 2. Find where the focus returns when a drawer closes. **Answer:** `drawer` in [dashboard/js/ui.js](../dashboard/js/ui.js)
 3. Find where the explanation is requested only when its panel is first opened. **Answer:** `howCard` in [dashboard/js/predict.js](../dashboard/js/predict.js)
-4. Find where the `BLEND` weights are put into words. **Answer:** `coverage` in [dashboard/js/predict.js](../dashboard/js/predict.js)
+4. Find where the blend weights from model-info are put into words. **Answer:** `blendWords` in [dashboard/js/predict.js](../dashboard/js/predict.js)
 5. Find where the API key header is added to a request. **Answer:** `network` in [dashboard/js/api.js](../dashboard/js/api.js)
 6. Find where a second write is blocked while one is running. **Answer:** `write` in [dashboard/js/inventory.js](../dashboard/js/inventory.js)
 7. Find where a CSV cell that looks like a formula is made harmless. **Answer:** `csvCell` in [dashboard/js/inventory.js](../dashboard/js/inventory.js)

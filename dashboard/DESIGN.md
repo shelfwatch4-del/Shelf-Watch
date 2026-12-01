@@ -384,7 +384,7 @@ Layout: aisle index (sticky, numbered, with a status dot per section: loaded, em
 |---|---|---|
 | 1 Data and lineage | raw rows, modelling rows, products, weeks | datasets as two file dockets (role tag, rows, period); **cleaning funnel**; split timeline (train / validation / test as a track, test hatched); overlap check as a pass/fail stamp |
 | 2 Features | served features, groups, share of importance outside the served set | group totes (chips with counts and "used by served model"); importance bars (8 cols) + reading guide (4); ablation **diverging bars** with run segmented control, served flag, selection rule sentence, "Show as table" |
-| 3 Tuning | trials, candidates, best validation WAPE | beeswarm per candidate with best flag; best parameters as spec sheets; sentence linking to the served model |
+| 3 Tuning | trials, candidates, best validation WAPE | beeswarm per candidate with best flag; best parameters as spec sheets; fold-score ledger (folds, mean of folds, pooled) with the API's note; sentence linking to the served model |
 | 4 Evaluation | served test WAPE, best baseline, gap ("tied" when < 0.5 pts), coverage | Validation / Test segmented; **scoreboard** with tie bracket; metrics ledger with "lowest" markers; WAPE per week columns + bias diverging; segment small multiples on one scale; coverage bullet; **balance scale** |
 | 5 Business backtest | fill rate, stockout weeks, average on-hand | policy comparison bullets; product replay chart; stockout calendar strip |
 | 6 Explain a forecast | base, output, interval | product and week pickers; history chart; **waterfall** (8 cols) + reading guide (4); feature ledger with contribution mini-diverging bars; calendar and last-year docket; interval bar with pin |
