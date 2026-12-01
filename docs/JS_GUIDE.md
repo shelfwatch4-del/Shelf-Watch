@@ -817,7 +817,14 @@ grep -rnE "innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment|DOMPa
 - It counts the HTML, CSS, JavaScript and config that the product ships. `design-kit.html`, `tests/`, `prototype/`, fonts and `mock/` are left out.
 - Two totals are reported: raw bytes with LF line endings, and the sum of the files gzipped one by one at level 9. 1 KB is 1,000 bytes.
 - Run the measurement with the project's own Python (`venv`), because another Python version can give a different gzip size.
-- The method is written down in those two documents; the repository has no script for it.
+- [scripts/dashboard_size.py](../scripts/dashboard_size.py) does the measurement. It prints each file, the two totals and the headroom, and returns a failing exit code if either limit is exceeded. It warns when the Python is not 3.11 or uses zlib-ng. (`measure`, `main` in [scripts/dashboard_size.py](../scripts/dashboard_size.py))
+- A test runs the same measurement on the real dashboard, so `pytest` fails if it grows past a limit. ([tests/test_dashboard_size.py](../tests/test_dashboard_size.py))
+
+Run it from the project root (on macOS or Linux, use `venv/bin/python`):
+
+```bash
+venv/Scripts/python.exe scripts/dashboard_size.py
+```
 
 ### How is the dashboard tested?
 
