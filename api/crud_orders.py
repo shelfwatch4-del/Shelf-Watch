@@ -108,14 +108,16 @@ def list_orders(
     db: Session,
     status: Optional[str] = None,
     product_id: Optional[str] = None,
+    plan_id: Optional[int] = None,
 ) -> List[PurchaseOrder]:
     """
-    List purchase orders with optional filtering by status and product_id.
+    List purchase orders with optional filtering by status, product_id and plan_id.
 
     Args:
         db: Active SQLAlchemy database session.
         status: Optional status filter ('Pending', 'Approved', 'Received', 'Cancelled').
         product_id: Optional product SKU filter.
+        plan_id: Optional filter: only the orders created by this replenishment plan.
 
     Returns:
         List of matching PurchaseOrder records ordered by id.
@@ -125,6 +127,8 @@ def list_orders(
         query = query.filter(PurchaseOrder.status == status)
     if product_id is not None:
         query = query.filter(PurchaseOrder.product_id == product_id)
+    if plan_id is not None:
+        query = query.filter(PurchaseOrder.plan_id == plan_id)
     return query.order_by(PurchaseOrder.id.asc()).all()
 
 

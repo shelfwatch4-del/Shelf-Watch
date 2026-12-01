@@ -1378,15 +1378,16 @@ def create_purchase_order(
 @api_router.get(
     "/orders",
     response_model=List[OrderResponse],
-    summary="List purchase orders with optional status and product_id filters",
+    summary="List purchase orders with optional status, product_id and plan_id filters",
 )
 def list_purchase_orders(
     status: Optional[str] = None,
     product_id: Optional[str] = None,
+    plan_id: Optional[int] = None,
     db: Session = Depends(get_db),
 ) -> List[Dict[str, Any]]:
-    """Return purchase orders, optionally filtered by status and/or product_id."""
-    orders = list_orders(db, status=status, product_id=product_id)
+    """Return purchase orders, optionally filtered by status, product_id and/or plan_id."""
+    orders = list_orders(db, status=status, product_id=product_id, plan_id=plan_id)
     return [_order_to_dict(o) for o in orders]
 
 
@@ -1470,6 +1471,7 @@ def _order_to_dict(order: PurchaseOrder) -> Dict[str, Any]:
     """Serialize a PurchaseOrder ORM row to a plain dict."""
     return {
         "id": order.id,
+        "plan_id": order.plan_id,
         "product_id": order.product_id,
         "quantity": order.quantity,
         "supplier_note": order.supplier_note,
@@ -1574,7 +1576,7 @@ def get_replenishment_plan(plan_id: int, db: Session = Depends(get_db)) -> Dict[
 @api_router.patch(
     "/plans/{plan_id}",
     response_model=PlanGenerateResponse,
-    summary="Approve (creates Pending orders) or cancel a Draft plan (needs X-API-Key)",
+    summary="Approve (creates Approved orders) or cancel a Draft plan (needs X-API-Key)",
 )
 def patch_replenishment_plan(
     plan_id: int,

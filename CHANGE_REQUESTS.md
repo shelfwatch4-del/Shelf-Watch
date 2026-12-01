@@ -13,6 +13,7 @@
 | CR-009 | Product intelligence also reads `GET /api/forecast/{id}` | Proposed (team decided the dashboard change) | Done | SRS page table |
 | CR-010 | Design rules clarified in the final audit | Proposed | Done | Team to confirm |
 | CR-013 | Accessibility and motion (Task F8, rounds 1 and 2) | Proposed | Done | Nothing on size: see the CR-005 guideline |
+| CR-015 | Approving a plan creates Approved orders; `plan_id` on orders | Proposed (API done) | Not yet: mock and status line still say Pending | Team to agree; dashboard follow-up; line editing (agreed gap) |
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
@@ -351,3 +352,35 @@ The documents do not list 503: the SRS lists only 422 for this endpoint, and the
 5. The tuning table lists every trial; the funnel's label names every step.
 6. Dimmed items are at full opacity on hover and focus; the selected matrix cell in Day shift has one ink outline.
 7. Size (same method as CR-005): before 472,076 raw / 145,821 gzip, after 480,031 raw / 148,203 gzip. Inside the caps.
+
+---
+
+## CR-015: Approving a plan creates Approved orders; orders show their plan
+
+- **Date:** 2026-12-01
+- **Status:** Proposed (Task B1). The API, its tests, the contracts and the SRS already say this; the dashboard does not yet.
+- **Affected Spec:** `CONTRACTS.md` and `docs/CONTRACTS.md` (Orders, Weekly Plans); `docs/SRS.md` Section 7.3, Section 7.6 (FR-W-1, FR-W-2, FR-W-3) and test cases T-W-1 and T-W-2. No table change.
+
+### Problem
+Approving a plan created its purchase orders as Pending, and only an Approved order can be Received, so each order needed a second approval although a person had already approved the plan. A client could not see which plan an order belonged to. The SRS also described a different design (Pending orders created at Generate).
+
+### Decision
+1. `PATCH /api/plans/{id}` with Approved creates one **Approved** order per plan line, in the same transaction as the plan's own status change (all or nothing).
+2. Order responses include `plan_id` (null for an order created by hand), and `GET /api/orders` accepts `plan_id`. It reads the existing `purchase_orders.plan_id` column; `plan_lines` holds no order id, so it cannot supply this link.
+3. `POST /api/orders` is unchanged: it creates a Pending order and ignores a `plan_id` in the body.
+
+### Effects
+- Plans approved before this change keep their Pending orders; no data is rewritten.
+- Order status transitions and the risk figure `on_order` (Pending and Approved) are unchanged.
+
+### Agreed Gap
+Line editing (edit quantities or remove lines of a Draft plan) is **not implemented in this release**. Quantity can be changed only while an order is Pending, so a plan's orders cannot be edited either; to change one, cancel it and create an order by hand.
+
+### Dashboard follow-up (not done)
+1. `dashboard/js/api.js`: the "Weekly plans" comment; `mockPatchPlan` creates Approved orders with `plan_id`; orders created by hand in the mock get `plan_id: null`; the mock `GET /api/orders` filters by `plan_id`.
+2. `dashboard/mock/orders.json` and its generator `scripts/make_mocks.py`: add `plan_id: null`.
+3. `dashboard/js/inventory.js`: `approvedMessage` (drop "created as Pending. Approve each one on the board, then receive it."); the card hint "Approving it creates one Pending order for each line."; remove `PLAN_WAIT` and the docket note that uses it; `onApproved` focuses `receive`, not `approve`; optionally read `plan_id` from the order instead of building `planOf`.
+4. `dashboard/DESIGN.md` ("After a plan is approved"): plan orders start Approved; remove the "Approve it first" sentence.
+5. `dashboard/tests/inventory_smoke.html` (plan approval checks): message, status, column, actions `receive,cancel`, no note, focus, no approve step.
+6. `dashboard/tests/api_smoke.js` (plan approval checks): expect Approved; the "receiving a Pending order is 409" step needs an order created by hand.
+7. `docs/JS_GUIDE.md` (approve trace table): "one Pending order per line".

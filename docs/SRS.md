@@ -591,7 +591,7 @@ The database is MySQL 8 (schema `shelfwatch`), accessed through SQLAlchemy 2 wit
 | `prediction_log` | `id`, `request_id`, `endpoint`, `product_id`, `inputs` (JSON), `outputs` (JSON), `model_name`, `created_at` | Every prediction made |
 | `api_logs` | `id`, `request_id`, `method`, `path`, `status`, `duration_ms`, `created_at` | Audit log written by middleware |
 
-Order status moves only Pending to Approved, Pending to Cancelled, Approved to Received, Approved to Cancelled. Only Pending or Cancelled orders can be deleted. Receiving an order adds its quantity to the product's stock record (created from the current simulated stock if none exists). Status codes: 201 create, 200 read or update, 204 delete, 404 unknown product or id, 409 invalid transition or delete, 422 invalid input.
+Order status moves only Pending to Approved, Pending to Cancelled, Approved to Received, Approved to Cancelled. An order created by hand starts as Pending; an order created by approving a weekly plan starts as Approved (7.6). Only Pending or Cancelled orders can be deleted. Receiving an order adds its quantity to the product's stock record (created from the current simulated stock if none exists). Status codes: 201 create, 200 read or update, 204 delete, 404 unknown product or id, 409 invalid transition or delete, 422 invalid input.
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
@@ -632,13 +632,13 @@ The API key is visible to anyone who inspects the page, so it protects against c
 
 ### 7.6 Replenishment workflow
 
-The manager's weekly routine is a workflow, not a form. **1 Generate:** the system turns the Action list (ORDER\_NOW and ORDER\_SOON) into a Draft plan with one Pending order per product at the recommended quantity. **2 Review:** the manager edits quantities or removes lines. **3 Approve:** approving the plan sets its Pending orders to Approved. **4 Export:** a CSV for the supplier. **5 Receive:** marking an order Received adds stock, so the next risk calculation reflects it and the loop closes.
+The manager's weekly routine is a workflow, not a form. **1 Generate:** the system turns the Action list (ORDER\_NOW and ORDER\_SOON) into a Draft plan with one proposed line per product at the recommended quantity; no purchase order exists yet. **2 Review:** the manager checks the lines, then approves or cancels the whole plan. Editing quantities or removing lines is not implemented in this release. **3 Approve:** approving the plan creates one Approved purchase order per line. **4 Export:** a CSV for the supplier. **5 Receive:** marking an order Received adds stock, so the next risk calculation reflects it and the loop closes.
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| FR-W-1 | `POST /api/plans/generate` MUST create a Draft plan for the current week with one Pending order per product whose action is ORDER\_NOW or ORDER\_SOON and whose recommended quantity is above 0; products already covered by open orders are skipped. A second call while a Draft plan exists for that week returns 409. | MUST |
-| FR-W-2 | Plan lines are purchase orders carrying `plan_id`; quantities and statuses are edited with the order endpoints. | MUST |
-| FR-W-3 | `PATCH /api/plans/{id}` with Approved sets all its Pending orders to Approved; with Cancelled it cancels them; other changes return 409. | MUST |
+| FR-W-1 | `POST /api/plans/generate` MUST create a Draft plan for the current week with one proposed line (table `plan_lines`) per product whose action is ORDER\_NOW or ORDER\_SOON and whose recommended quantity is above 0, rounded up to whole units; it MUST NOT create purchase orders. Products already covered by open orders (recommended quantity 0) are skipped. A second call while a Draft plan exists for that week returns 409. | MUST |
+| FR-W-2 | The purchase orders created from a plan MUST carry its `plan_id`; order responses MUST include `plan_id` (null for an order created by hand) and `GET /api/orders` MUST filter by it. Their statuses are changed with the order endpoints. Editing a Draft plan's lines (edit quantities or remove lines) is not implemented in this release (CR-015); an order's quantity can be changed only while Pending, so a plan's orders, which start Approved, cannot be edited. | MUST |
+| FR-W-3 | `PATCH /api/plans/{id}` with Approved on a Draft plan MUST create one Approved purchase order per plan line in the same transaction as the plan's status change: if any order cannot be created, no order is kept and the plan stays Draft. With Cancelled it MUST cancel the Draft plan and create no orders. Other changes return 409. | MUST |
 | FR-W-4 | `GET /api/plans/{id}/export` MUST return CSV (`product_id, description, quantity, status`) with the right content type. | MUST |
 | FR-W-5 | Receiving an order MUST update stock and clear the risk cache. | MUST |
 | FR-W-6 | Every plan action MUST appear in `api_logs` and in the analysis board's system log. | MUST |
@@ -888,8 +888,8 @@ The mentor asked for a board that shows the analysis and graphs of what the mode
 | T-MY-2 | The API serves reference data from MySQL; tests pass with the processed CSV files removed | FR-DB-2, FR-A-14 |
 | T-MY-3 | No table contains a customer identifier and `/api/data/transactions` returns no customer field | FR-DB-9, FR-AN-4 |
 | T-DB-4 | `/api/health` reports database status and row counts; `reset_demo.py` restores the seed state | FR-DB-10, FR-DB-11 |
-| T-W-1 | Generate plan creates Pending orders only for ORDER\_NOW and ORDER\_SOON products with quantity above 0; a second call gives 409 | FR-W-1 |
-| T-W-2 | Approving a plan approves its Pending orders; cancelling cancels them; an invalid change gives 409 | FR-W-3 |
+| T-W-1 | Generate plan creates a Draft with lines only for ORDER\_NOW and ORDER\_SOON products with quantity above 0, and no purchase orders; a second call gives 409 | FR-W-1 |
+| T-W-2 | Approving a plan creates one Approved order per line carrying `plan_id`, filterable in `GET /api/orders`; a failure while creating an order leaves no order and the plan Draft; cancelling creates no orders; an invalid change gives 409 | FR-W-2, FR-W-3 |
 | T-W-3 | Receiving an order raises stock and changes the next risk result and source label | FR-W-5, FR-DB-5 |
 | T-W-4 | Plan export returns CSV with the right header and rows | FR-W-4 |
 | T-EX-1 | Contributions plus base value equal the model output for 5 products and 3 weeks | FR-AN-3 |

@@ -206,7 +206,8 @@ Returns `{model_name, target_mode, feature_groups, trained_on, test_start, headl
 
 ### Orders (writes need `X-API-Key`)
 - `POST /api/orders` body `{product_id, quantity, supplier_note}` -> 201 `{id, status: "Pending", ...}`
-- `GET /api/orders?status=&product_id=`; `GET /api/orders/{id}`
+- `GET /api/orders?status=&product_id=&plan_id=`; `GET /api/orders/{id}`
+- Every order response is `{id, plan_id, product_id, quantity, supplier_note, status, created_at, updated_at}`; `plan_id` is the weekly plan that created the order, or `null` (always `null` for `POST /api/orders`, which ignores a `plan_id` in the body)
 - `PATCH /api/orders/{id}` body `{status}` or `{quantity}`; transitions Pending to Approved or Cancelled, Approved to Received or Cancelled; anything else 409
 - `DELETE /api/orders/{id}` only when Pending or Cancelled, else 409
 - Receiving an order (`PATCH /api/orders/{id}` status Received) adds its quantity to `inventory_levels`.
@@ -214,6 +215,7 @@ Returns `{model_name, target_mode, feature_groups, trained_on, test_start, headl
 ### Weekly Plans (writes need `X-API-Key`)
 - `POST /api/plans/generate` -> 201 `{id, week_start, status: "Draft", orders: [...]}`; 409 if a Draft plan exists for the week
 - `GET /api/plans`, `GET /api/plans/{id}` (with orders); `PATCH /api/plans/{id}` body `{status: "Approved" | "Cancelled"}`; `GET /api/plans/{id}/export` -> CSV `product_id,description,quantity,status`
+- A Draft plan holds proposed lines only (no purchase orders). Approving it creates one `Approved` order per line, carrying the plan's `plan_id`, in the same transaction as the plan's status change (all or nothing). Cancelling creates no orders. Only a Draft plan can change; anything else 409
 
 ### Analysis Endpoints (all read from MySQL; each block carries a `source` caption string)
 - `GET /api/analysis/lineage` -> `{datasets: [{name, role, rows_raw, date_min, date_max}], funnel: [{step, rows_remaining}], split: {...}, overlap_check: {...}}`

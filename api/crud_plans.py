@@ -2,7 +2,7 @@
 
 SRS: FR-W-1 to FR-W-6, 7.3.  CONTRACTS_ADDENDUM: /api/plans.
 
-A Draft plan holds proposed lines (plan_lines). Approving it creates one Pending
+A Draft plan holds proposed lines (plan_lines). Approving it creates one Approved
 purchase order per line, linked to the plan, in a single transaction. Cancelling
 creates none. All functions here commit once at the end, so a failure leaves nothing behind.
 """
@@ -72,7 +72,11 @@ def get_plan(db: Session, plan_id: int) -> ReplenishmentPlan:
 
 
 def update_plan_status(db: Session, plan_id: int, status: str) -> ReplenishmentPlan:
-    """Draft -> Approved (creates Pending orders) or Draft -> Cancelled (creates none)."""
+    """Draft -> Approved (creates Approved orders) or Draft -> Cancelled (creates none).
+
+    The orders, approved_at and the plan status are committed together; if anything
+    fails, all of it is rolled back and the plan stays Draft.
+    """
     from datetime import datetime
 
     plan = get_plan(db, plan_id)
@@ -89,7 +93,7 @@ def update_plan_status(db: Session, plan_id: int, status: str) -> ReplenishmentP
                         plan_id=plan.id,
                         product_id=line.product_id,
                         quantity=line.quantity,
-                        status="Pending",
+                        status="Approved",
                     )
                 )
             plan.approved_at = datetime.utcnow()

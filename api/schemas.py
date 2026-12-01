@@ -581,8 +581,9 @@ class OrderUpdateRequest(BaseSchema):
 
 
 class OrderResponse(BaseSchema):
-    """Purchase order response."""
+    """Purchase order response. plan_id is null for an order not created by a plan."""
     id: int
+    plan_id: Optional[int] = None
     product_id: str
     quantity: int
     supplier_note: Optional[str] = None

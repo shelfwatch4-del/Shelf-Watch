@@ -9,6 +9,7 @@ import os
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from api.db import SessionLocal
 from api.main import _invalidate_risk_cache, app
@@ -103,7 +104,7 @@ def test_list_and_get(client):
     assert client.get("/api/plans/999999").status_code == 404
 
 
-def test_approve_creates_pending_orders_linked_to_plan(client):
+def test_approve_creates_approved_orders_linked_to_plan(client):
     plan = _generate(client)
     r = client.patch(f"/api/plans/{plan['id']}", json={"status": "Approved"}, headers=HEADERS)
     assert r.status_code == 200, r.text
@@ -111,7 +112,8 @@ def test_approve_creates_pending_orders_linked_to_plan(client):
     assert body["status"] == "Approved" and body["approved_at"]
     orders = _plan_orders(plan["id"])
     assert len(orders) == len(plan["orders"])
-    assert {o.status for o in orders} == {"Pending"}
+    assert {o.status for o in orders} == {"Approved"}
+    assert {l["status"] for l in body["orders"]} == {"Approved"}
     assert {(o.product_id, o.quantity) for o in orders} == {
         (l["product_id"], l["quantity"]) for l in plan["orders"]
     }
@@ -121,6 +123,94 @@ def test_approve_creates_pending_orders_linked_to_plan(client):
         f"/api/plans/{plan['id']}", json={"status": "Cancelled"}, headers=HEADERS
     ).status_code == 409
     assert client.post("/api/plans/generate", headers=HEADERS).status_code in (201,)
+
+
+def _plan_lines(plan_id: int) -> list:
+    s = SessionLocal()
+    try:
+        lines = s.query(PlanLine).filter(PlanLine.plan_id == plan_id).order_by(PlanLine.id).all()
+        return [(l.product_id, l.quantity) for l in lines]
+    finally:
+        s.close()
+
+
+def test_approve_rolls_back_everything_if_one_order_fails(client):
+    plan = _generate(client)
+    assert len(plan["orders"]) >= 2, "the failure must come after another order was inserted"
+    lines_before = _plan_lines(plan["id"])
+    orders_before = client.get("/api/orders").json()
+    pid = plan["orders"][0]["product_id"]
+    on_order_before = _risk_item(client, pid)["on_order"]
+    inserted = []
+
+    def fail_on_second(mapper, connection, target):
+        inserted.append(target.product_id)
+        if len(inserted) == 2:
+            raise RuntimeError("simulated failure while creating an order")
+
+    event.listen(PurchaseOrder, "after_insert", fail_on_second)
+    try:
+        r = client.patch(f"/api/plans/{plan['id']}", json={"status": "Approved"}, headers=HEADERS)
+    finally:
+        event.remove(PurchaseOrder, "after_insert", fail_on_second)
+
+    assert r.status_code == 500, r.text
+    assert len(inserted) == 2
+    after = client.get(f"/api/plans/{plan['id']}").json()
+    assert after["status"] == "Draft" and after["approved_at"] is None
+    assert after["orders"] == plan["orders"]
+    assert _plan_orders(plan["id"]) == []
+    assert client.get("/api/orders").json() == orders_before
+    assert _plan_lines(plan["id"]) == lines_before
+    _invalidate_risk_cache()  # read the database again, not the cached result
+    assert _risk_item(client, pid)["on_order"] == on_order_before
+
+    # Nothing is stuck: the same plan can be approved afterwards.
+    r = client.patch(f"/api/plans/{plan['id']}", json={"status": "Approved"}, headers=HEADERS)
+    assert r.status_code == 200, r.text
+    assert len(_plan_orders(plan["id"])) == len(lines_before)
+
+
+def test_orders_expose_and_filter_by_plan_id(client):
+    first = _generate(client)
+    client.patch(f"/api/plans/{first['id']}", json={"status": "Approved"}, headers=HEADERS)
+    pid = first["orders"][0]["product_id"]
+    # A manual order has no plan, even if the client sends one.
+    r = client.post(
+        "/api/orders",
+        json={"product_id": pid, "quantity": 5, "plan_id": first["id"]},
+        headers=HEADERS,
+    )
+    assert r.status_code == 201, r.text
+    manual = r.json()
+    try:
+        assert manual["plan_id"] is None and manual["status"] == "Pending"
+
+        listed = client.get(f"/api/orders?plan_id={first['id']}").json()
+        assert {o["id"] for o in listed} == {l["id"] for l in client.get(
+            f"/api/plans/{first['id']}").json()["orders"]}
+        assert {o["plan_id"] for o in listed} == {first["id"]}
+
+        everything = {o["id"]: o for o in client.get("/api/orders").json()}
+        assert everything[manual["id"]]["plan_id"] is None
+        assert everything[listed[0]["id"]]["plan_id"] == first["id"]
+
+        order_id = listed[0]["id"]
+        assert client.get(f"/api/orders/{order_id}").json()["plan_id"] == first["id"]
+        r = client.patch(f"/api/orders/{order_id}", json={"status": "Cancelled"}, headers=HEADERS)
+        assert r.json()["plan_id"] == first["id"]
+
+        base = f"/api/orders?plan_id={first['id']}"
+        assert [o["id"] for o in client.get(f"{base}&status=Cancelled").json()] == [order_id]
+        assert len(client.get(f"{base}&status=Approved").json()) == len(listed) - 1
+        assert client.get(f"{base}&status=Pending").json() == []
+        by_product = client.get(f"{base}&product_id={pid}").json()
+        assert by_product and {o["product_id"] for o in by_product} == {pid}
+
+        assert client.get("/api/orders?plan_id=999999").json() == []
+        assert client.get("/api/orders?plan_id=abc").status_code == 422
+    finally:  # clean_plans removes only the orders that belong to a plan
+        client.delete(f"/api/orders/{manual['id']}", headers=HEADERS)
 
 
 def test_cancel_creates_no_orders(client):
@@ -154,8 +244,7 @@ def test_export_csv_columns(client):
 def test_receive_updates_stock_and_source_becomes_user(client):
     plan = _generate(client)
     client.patch(f"/api/plans/{plan['id']}", json={"status": "Approved"}, headers=HEADERS)
-    order = client.get(f"/api/orders?status=Pending").json()
-    order = next(o for o in order if o["id"] in {x.id for x in _plan_orders(plan["id"])})
+    order = client.get(f"/api/orders?plan_id={plan['id']}&status=Approved").json()[0]
     pid, qty = order["product_id"], order["quantity"]
 
     s = SessionLocal()
@@ -169,8 +258,7 @@ def test_receive_updates_stock_and_source_becomes_user(client):
         assert item_before["on_hand_source"] == "simulated"
         before_qty = math.floor(item_before["on_hand"] + 0.5)
 
-    # Pending -> Approved -> Received
-    assert client.patch(f"/api/orders/{order['id']}", json={"status": "Approved"}, headers=HEADERS).status_code == 200
+    # A plan order is already Approved, so it can be received at once.
     r = client.patch(f"/api/orders/{order['id']}", json={"status": "Received"}, headers=HEADERS)
     assert r.status_code == 200, r.text
 
