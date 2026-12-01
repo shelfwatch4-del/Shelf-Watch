@@ -31,7 +31,6 @@
   var COLUMNS = ["Pending", "Approved", "Received", "Cancelled"];
   var PLAN_EXISTS = "A draft plan already exists for this week. Approve or cancel it first.";
   var PLAN_STALE = "This plan is no longer a draft, so it cannot be changed. The latest plans are shown.";
-  var PLAN_WAIT = "Approve it first; Receive appears next."; // on a Pending order that came from a plan
 
   var root = document.getElementById("page-content");
   var cfg = window.SHELFWATCH = window.SHELFWATCH || { apiBase: "", apiKey: "" };
@@ -45,7 +44,6 @@
   var invById = {};      // the same, by product (lead time and service level for the edit form)
   var orders = [];
   var plans = [];        // newest first
-  var planOf = {};       // order id -> the plan that made it
   var busy = false;
   var refocus = null;
   var lastWrite = null;  // "14:05" of the last successful write in this tab
@@ -160,8 +158,6 @@
     inventory.forEach(function (r) { invById[r.product_id] = r; });
     orders = orderList.slice().sort(function (a, b) { return b.id - a.id; });
     plans = planList.slice().sort(function (a, b) { return b.id - a.id; });
-    planOf = {};
-    plans.forEach(function (p) { p.orders.forEach(function (line) { if (line.id !== null) planOf[line.id] = p.id; }); });
   }
 
   async function fetchAll() {
@@ -582,11 +578,9 @@
   }
 
   function orderDocket(o) {
-    var plan = planOf[o.id];
     return U.docket({
       code: o.product_id, name: names[o.product_id] || o.product_id, status: U.orderStatus(o.status),
-      facts: [["Quantity", fmt(o.quantity) + " units"], ["Order", "No. " + o.id]].concat(plan ? [["Plan", "No. " + plan]] : [], [["Note", o.supplier_note || "None"], ["Updated", updated(o)]]),
-      note: plan && o.status === "Pending" ? PLAN_WAIT : null,
+      facts: [["Quantity", fmt(o.quantity) + " units"], ["Order", "No. " + o.id]].concat(o.plan_id ? [["Plan", "No. " + o.plan_id]] : [], [["Note", o.supplier_note || "None"], ["Updated", updated(o)]]),
       actions: orderButtons(o, true),
       attrs: { "data-test": "order-row", "aria-label": "Order " + o.id + ", " + o.status, dataset: { id: o.id, sig: orderSig(o) } }
     });
@@ -819,12 +813,11 @@
     var ids = r.data.orders.map(function (l) { return l.id; });
     if (!ids.length) return;
     showBoard();
-    refocus = focusRow(ui.ordersHost, "order-row", Math.max.apply(null, ids), "approve", ui.ordersCard.title3); // the top new docket
+    refocus = focusRow(ui.ordersHost, "order-row", Math.max.apply(null, ids), "receive", ui.ordersCard.title3); // the top new docket
   }
 
   function approvedMessage(r) {
-    var made = r.data.orders, pending = made.every(function (l) { return l.status === "Pending"; });
-    return "Plan " + r.data.id + " approved: " + counted(made.length, "order") + (pending ? " created as Pending. Approve each one on the board, then receive it." : " created. They are on the board.");
+    return "Plan " + r.data.id + " approved: " + counted(r.data.orders.length, "order") + " created and approved. Receive each order when it arrives.";
   }
 
   function onPlanClick(e) {
@@ -855,7 +848,7 @@
     var card = ui.planCard = block("plan-panel", {
       loc: "V3-01", title: "Weekly plan", sourceTables: ["replenishment_plans", "plan_lines", "purchase_orders"],
       actions: [actButton("generate-plan", { kind: "small", text: "Generate plan" })],
-      body: [ui.planHeadline, el("p", { class: "hint iv-lead", text: "A plan lists every product to order now or soon. Approving it creates one Pending order for each line." }), ui.planHost]
+      body: [ui.planHeadline, el("p", { class: "hint iv-lead", text: "A plan lists every product to order now or soon. Approving it creates one approved order for each line." }), ui.planHost]
     });
     card.addEventListener("click", onPlanClick);
     drawPlan();

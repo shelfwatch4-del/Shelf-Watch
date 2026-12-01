@@ -738,7 +738,7 @@ The user clicks **Approve plan** on the Inventory manager page, for a plan that 
 | 1 | `mock` calls `mockRoute` inside `try` | `network` sets the headers and turns the body into JSON |
 | 2 | `mockRoute` refuses a write with 401 if no key is set | `network` adds `X-API-Key`, only because `opts.write` is true |
 | 3 | `mockRoute` sends the request to `mockPatchPlan` | `fetch` sends it; on the server `ApiKeyMiddleware` refuses a missing or wrong key with 401 |
-| 4 | `mockPatchPlan` answers 404 or 409, or creates one Pending order per line | The server answers with the plan, or with an error status |
+| 4 | `mockPatchPlan` answers 404 or 409, or creates one Approved order per line, with the plan's `plan_id` | The server answers with the plan, or with an error status |
 | 5 | `mock` returns `done`, or `refused` | `network` returns `done`, or `refused` with `detailOf` |
 
 **Code:** [dashboard/js/api.js](../dashboard/js/api.js), function `network`
@@ -750,7 +750,7 @@ Reads never carry the key. The server's own check is `dispatch` in [api/middlewa
 
 ### On success
 
-10. `write` records the time in `lastWrite`, then runs `opts.after`, which is `onApproved`: it shows the Board and aims the focus at the top new order.
+10. `write` records the time in `lastWrite`, then runs `opts.after`, which is `onApproved`: it shows the Board and aims the focus at the Receive button of the top new order.
 11. `refresh` calls `fetchAll` (risk, stock, orders and plans), then `setData`, `syncStats`, `syncStock`, `syncOrders` and `syncPlan` redraw in place.
 12. If that worked, `say` puts the words from `approvedMessage` in the status line, and a quiet toast shows the same words.
 13. If the reload failed, `warn` says the change was saved but the latest figures could not be loaded.

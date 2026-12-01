@@ -250,8 +250,8 @@
     } };
   }
 
-  /* Weekly plans, as api/crud_plans.py keeps them: a Draft holds proposed lines; approving it creates one Pending order
-     per line. MOCK MODE ONLY. */
+  /* Weekly plans, as api/crud_plans.py keeps them: a Draft holds proposed lines; approving it creates one Approved order
+     per line, carrying the plan's plan_id. MOCK MODE ONLY. */
 
   // A plan as the API returns it. An Approved plan lists its orders that still exist; any other lists its proposed lines.
   function planView(st, p) {
@@ -286,7 +286,7 @@
     if (plan.status !== "Draft") return fail(409, "Invalid plan status transition from '" + plan.status + "' to '" + to + "'. Only a Draft plan can become Approved or Cancelled.");
     if (to === "Approved") {
       plan.lines.forEach(function (l) {
-        var t = now(), order = { id: nextId(st.orders), product_id: l.product_id, quantity: l.quantity, supplier_note: null, status: "Pending", created_at: t, updated_at: t };
+        var t = now(), order = { id: nextId(st.orders), plan_id: plan.id, product_id: l.product_id, quantity: l.quantity, supplier_note: null, status: "Approved", created_at: t, updated_at: t };
         st.orders.push(order);
         plan.made.push(order);
       });
@@ -342,8 +342,11 @@
       }
       if (path === "/api/inventory") return { status: 200, data: clone((await state(signal)).inventory) };
       if (path === "/api/orders") {
+        var ofPlan = query.plan_id == null || query.plan_id === "" ? null : Number(query.plan_id);
+        if (ofPlan !== null && !Number.isInteger(ofPlan)) return fail(422, "Out of range");
         var orders = (await state(signal)).orders.filter(function (o) {
-          return (!query.status || o.status === query.status) && (!query.product_id || o.product_id === query.product_id);
+          return (!query.status || o.status === query.status) && (!query.product_id || o.product_id === query.product_id) &&
+            (ofPlan === null || o.plan_id === ofPlan);
         });
         return { status: 200, data: clone(orders) };
       }
@@ -439,7 +442,7 @@
       if (path === "/api/orders") {
         if (!body || !body.product_id || !Number.isInteger(body.quantity) || body.quantity <= 0) return fail(422, "Out of range");
         var st1 = await state(signal), t = now();
-        var created = { id: nextId(st1.orders), product_id: body.product_id, quantity: body.quantity, supplier_note: body.supplier_note || null, status: "Pending", created_at: t, updated_at: t };
+        var created = { id: nextId(st1.orders), plan_id: null, product_id: body.product_id, quantity: body.quantity, supplier_note: body.supplier_note || null, status: "Pending", created_at: t, updated_at: t };
         st1.orders.push(created);
         return { status: 201, data: clone(created) };
       }

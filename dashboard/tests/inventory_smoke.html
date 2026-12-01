@@ -244,6 +244,7 @@
     t.$(T("create-order")).click();
     await until(function () { return /Order 4 created/.test(t.status()) && t.where(4); }, "board create");
     check("board: a new order is a Pending docket", t.where(4) === "Pending" && t.counts() === "2,1,0,1", t.counts());
+    check("board: an order made by hand offers Approve and names no plan", t.acts(t.ord(4)) === "approve,cancel,delete" && !/Plan/.test(t.ord(4).textContent), t.acts(t.ord(4)) + " " + t.ord(4).textContent);
     await until(function () { return t.toasts().length && t.toasts()[0].textContent; }, "toast");
     var toast = t.toasts()[0];
     check("create shows a toast with the same words, announced once", toast.textContent === t.status() && !toast.hasAttribute("role") && toast.getAttribute("aria-hidden") === "true", toast.textContent);
@@ -778,25 +779,22 @@
     await until(function () { return /Plan 3 approved/.test(t.status()); }, "approve plan");
     await wait(50);
     var plan = (await api.getPlans()).data[0], ids = plan.orders.map(function (l) { return l.id; });
-    check("approve: one request, the status says what to do next", patches.calls === 1 && t.status() === "Plan 3 approved: " + count + " orders created as Pending. Approve each one on the board, then receive it.", t.status());
-    check("approve: the ticket is Approved and shows order statuses", p.stamp() === "Approved" && !p.btn("approve-plan") && p.lines().length === count && p.lines().every(function (r) { return t.cell(r, "status").textContent === "Pending"; }));
+    check("approve: one request, the status says what to do next", patches.calls === 1 && t.status() === "Plan 3 approved: " + count + " orders created and approved. Receive each order when it arrives.", t.status());
+    check("approve: the ticket is Approved and shows order statuses", p.stamp() === "Approved" && !p.btn("approve-plan") && p.lines().length === count && p.lines().every(function (r) { return t.cell(r, "status").textContent === "Approved"; }));
     check("approve: the Board is shown, the saved choice stays", !!t.$(T("board")) && localStorage.getItem(VIEW) === "table" && t.$('[data-value="board"]', t.panel()).getAttribute("aria-pressed") === "true");
-    check("approve: a Pending docket per line, with the plan, the short message and Approve", ids.length === count && ids.every(function (id) {
-      var d = t.ord(id), note = d && t.$(T("docket-note"), d);
-      return d && t.where(id) === "Pending" && t.acts(d) === "approve,cancel,delete" && /PlanNo\. 3/.test(d.textContent) && note && note.textContent === "Approve it first; Receive appears next.";
+    check("approve: an Approved docket per line, with the plan, Receive and Cancel, and no message", ids.length === count && ids.every(function (id) {
+      var d = t.ord(id);
+      return d && t.where(id) === "Approved" && t.acts(d) === "receive,cancel" && /PlanNo\. 3/.test(d.textContent) && !t.$(T("docket-note"), d);
     }), ids.join());
-    check("approve: other dockets have no message", !t.$(T("docket-note"), t.ord(2)) && !/Plan/.test(t.ord(1).textContent));
+    check("approve: orders made by hand name no plan", !/Plan/.test(t.ord(1).textContent) && !/Plan/.test(t.ord(2).textContent));
     var top = Math.max.apply(null, ids);
-    check("approve: focus on the top new docket", t.d.activeElement === t.act(t.ord(top), "approve"), t.d.activeElement.outerHTML.slice(0, 80));
+    check("approve: focus on Receive of the top new docket", t.d.activeElement === t.act(t.ord(top), "receive"), t.d.activeElement.outerHTML.slice(0, 80));
     check("history: newest first with date, stamp and line count", p.history().map(function (n) { return t.$(T("badge"), n).textContent; }).join() === "Approved,Cancelled,Cancelled" && p.history().every(function (n) { return /\d{4}/.test(n.querySelector("b").textContent) && /\d+ lines?$/.test(n.textContent); }), p.history().map(function (n) { return n.textContent; }).join(" ; "));
 
     var line = plan.orders[0], id = line.id;
     var had = (await api.getRisk({})).data.items.filter(function (i) { return i.product_id === line.product_id; })[0];
     var saved = (await api.getInventory()).data.filter(function (r) { return r.product_id === line.product_id; })[0];
     var want = (saved ? saved.on_hand : Math.round(had.on_hand)) + line.quantity;
-    t.act(t.ord(id), "approve").click();
-    await until(function () { return new RegExp("Order " + id + " approved").test(t.status()); }, "approve plan order");
-    check("an Approved plan order offers Receive, without the message", t.acts(t.ord(id)) === "receive,cancel" && !t.$(T("docket-note"), t.ord(id)), t.acts(t.ord(id)));
     t.act(t.ord(id), "receive").click();
     await until(function () { return new RegExp("Order " + id + " received").test(t.status()); }, "receive plan order");
     await wait(50);
@@ -810,7 +808,7 @@
     localStorage.setItem(VIEW, "board");
     var odd = await open({ stub: function () {
       var orders = ShelfApi.getOrders;
-      ShelfApi.getOrders = async function () { var r = await orders(); r.data.forEach(function (o) { if (o.id === 1) o.status = "Approved"; }); return r; };
+      ShelfApi.getOrders = async function () { var r = await orders(); r.data.forEach(function (o) { if (o.id === 1) { o.status = "Approved"; o.plan_id = 7; } }); return r; };
       ShelfApi.getPlans = function () {
         return Promise.resolve({ ok: true, data: [{ id: 7, week_start: "2011-12-05", status: "Approved", note: null, created_at: "2026-12-01T09:00:00", approved_at: "2026-12-01T09:05:00",
           orders: [{ id: 1, product_id: "85099B", description: "=SUM(A1), \"bag\"", quantity: 40, status: "Approved" }] }] });

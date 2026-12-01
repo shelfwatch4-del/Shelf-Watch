@@ -13,7 +13,7 @@
 | CR-009 | Product intelligence also reads `GET /api/forecast/{id}` | Proposed (team decided the dashboard change) | Done | SRS page table |
 | CR-010 | Design rules clarified in the final audit | Proposed | Done | Team to confirm |
 | CR-013 | Accessibility and motion (Task F8, rounds 1 and 2) | Proposed | Done | Nothing on size: see the CR-005 guideline |
-| CR-015 | Approving a plan creates Approved orders; `plan_id` on orders | Proposed (API done) | Not yet: mock and status line still say Pending | Team to agree; dashboard follow-up; line editing (agreed gap) |
+| CR-015 | Approving a plan creates Approved orders; `plan_id` on orders | Proposed (API and dashboard done) | Done: API and dashboard | Team to agree; line editing (agreed gap) |
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
@@ -358,7 +358,7 @@ The documents do not list 503: the SRS lists only 422 for this endpoint, and the
 ## CR-015: Approving a plan creates Approved orders; orders show their plan
 
 - **Date:** 2026-12-01
-- **Status:** Proposed (Task B1). The API, its tests, the contracts and the SRS already say this; the dashboard does not yet.
+- **Status:** Proposed (Task B1). The API, its tests, the contracts and the SRS say this; the dashboard follow-up is done (Task F15).
 - **Affected Spec:** `CONTRACTS.md` and `docs/CONTRACTS.md` (Orders, Weekly Plans); `docs/SRS.md` Section 7.3, Section 7.6 (FR-W-1, FR-W-2, FR-W-3) and test cases T-W-1 and T-W-2. No table change.
 
 ### Problem
@@ -376,9 +376,9 @@ Approving a plan created its purchase orders as Pending, and only an Approved or
 ### Agreed Gap
 Line editing (edit quantities or remove lines of a Draft plan) is **not implemented in this release**. Quantity can be changed only while an order is Pending, so a plan's orders cannot be edited either; to change one, cancel it and create an order by hand.
 
-### Dashboard follow-up (not done)
+### Dashboard follow-up (done: API and dashboard, Task F15)
 1. `dashboard/js/api.js`: the "Weekly plans" comment; `mockPatchPlan` creates Approved orders with `plan_id`; orders created by hand in the mock get `plan_id: null`; the mock `GET /api/orders` filters by `plan_id`.
-2. `dashboard/mock/orders.json` and its generator `scripts/make_mocks.py`: add `plan_id: null`.
+2. `dashboard/mock/orders.json` (hand-written; no script generates it, and `make_mocks.py` does not produce it): add `plan_id: null`.
 3. `dashboard/js/inventory.js`: `approvedMessage` (drop "created as Pending. Approve each one on the board, then receive it."); the card hint "Approving it creates one Pending order for each line."; remove `PLAN_WAIT` and the docket note that uses it; `onApproved` focuses `receive`, not `approve`; optionally read `plan_id` from the order instead of building `planOf`.
 4. `dashboard/DESIGN.md` ("After a plan is approved"): plan orders start Approved; remove the "Approve it first" sentence.
 5. `dashboard/tests/inventory_smoke.html` (plan approval checks): message, status, column, actions `receive,cancel`, no note, focus, no approve step.

@@ -374,7 +374,7 @@ Rules of this page (Task R8):
 - **Board dockets** show only the allowed actions; the Table shows all four, each disabled one with its reason.
 - **Search and risk chips** choose which stock rows are drawn, by code or description and by the API's risk class. The headline and the stats still cover every product, and the row being edited always stays, with its form.
 - **Weekly plan** (Task F13a): the ticket shows the newest plan, the timeline every plan, newest first. A Draft line shows the action from today's risk check ("Action now", because a plan line carries none); an Approved or Cancelled plan shows each line's status. Approve and Cancel are for a Draft only; the CSV is built in the page (`product_id, description, quantity, status`) with the same formula defusing as the orders export.
-- **After a plan is approved** the new orders are on the Board (shown even if the Table was chosen; the saved choice stays). A docket's buttons depend only on the order's status: Pending offers Approve, Approved offers Receive. A Pending order from a plan says "Approve it first; Receive appears next."
+- **After a plan is approved** its orders start Approved and are on the Board (shown even if the Table was chosen; the saved choice stays), with the focus on Receive of the top new docket. A docket's buttons depend only on the order's status: Pending offers Approve, Approved offers Receive.
 - **401 and 409** show in the alert line, which announces them, and as a quiet toast.
 
 ### Analysis (`analysis.html`): step 7, trust the numbers

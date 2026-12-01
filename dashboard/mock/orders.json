@@ -1,6 +1,7 @@
 [
  {
   "id": 1,
+  "plan_id": null,
   "product_id": "85099B",
   "quantity": 1200,
   "supplier_note": "Weekly top-up",
@@ -10,6 +11,7 @@
  },
  {
   "id": 2,
+  "plan_id": null,
   "product_id": "22197",
   "quantity": 600,
   "supplier_note": "Rush order",
@@ -19,6 +21,7 @@
  },
  {
   "id": 3,
+  "plan_id": null,
   "product_id": "22178",
   "quantity": 300,
   "supplier_note": null,

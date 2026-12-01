@@ -132,7 +132,7 @@
     await check("getOrders (3 orders) and filter", async function () {
       var all = await A.getOrders({});
       var one = await A.getOrders({ status: "Pending" });
-      return need(all, function (d) { return d.length === 3; }, "expected 3 orders") ||
+      return need(all, function (d) { return d.length === 3 && d.every(function (o) { return o.plan_id === null; }); }, "expected 3 orders with plan_id null") ||
         need(one, function (d) { return d.length === 1 && d[0].status === "Pending"; }, "status filter is wrong");
     });
     await check("getLogs (newest first)", async function () {
@@ -225,8 +225,9 @@
       return r.ok && r.status === 204 ? "" : "expected 204, got " + r.status + " " + r.error;
     });
     await check("createOrder, patchOrder, deleteOrder", async function () {
-      var c = await A.createOrder({ product_id: pid, quantity: 120, supplier_note: "Smoke test" });
+      var c = await A.createOrder({ product_id: pid, quantity: 120, supplier_note: "Smoke test", plan_id: 1 });
       if (c.status !== 201 || c.data.status !== "Pending") return "create did not return 201 Pending";
+      if (c.data.plan_id !== null) return "an order made by hand has plan_id " + c.data.plan_id;
       var id = c.data.id;
       var ap = await A.patchOrder(id, { status: "Approved" });
       if (!ap.ok || ap.data.status !== "Approved") return "approve failed: " + ap.error;
@@ -304,7 +305,7 @@
       if ((await A.getOrders({})).data.length !== before) return "orders changed";
       return fails(await A.patchPlan(draft.id, { status: "Approved" }), 409);
     });
-    await check("approving creates one Pending order per line, then 409", async function () {
+    await check("approving creates one Approved order per line with its plan_id, then 409", async function () {
       var before = (await A.getOrders({})).data.length;
       var g = await A.generatePlan();
       if (g.status !== 201) return "generate " + g.error;
@@ -315,19 +316,36 @@
       if (approved.status !== "Approved" || !approved.approved_at || all.length !== before + g.data.orders.length) return "status or order count";
       var bad = approved.orders.filter(function (l, i) {
         var o = all.find(function (x) { return x.id === l.id; });
-        return !o || o.status !== "Pending" || l.status !== "Pending" || o.quantity !== g.data.orders[i].quantity || o.product_id !== l.product_id;
+        return !o || o.status !== "Approved" || l.status !== "Approved" || o.plan_id !== approved.id || o.quantity !== g.data.orders[i].quantity || o.product_id !== l.product_id;
       });
       if (bad.length) return "line " + JSON.stringify(bad[0]);
       return fails(await A.patchPlan(approved.id, { status: "Cancelled" }), 409);
     });
-    await check("a plan order: Receive needs Approved, then adds its quantity to stock", async function () {
-      var line = approved.orders[0];
-      var early = fails(await A.patchOrder(line.id, { status: "Received" }), 409);
+    await check("getOrders filters by plan_id", async function () {
+      var ids = function (list) { return list.map(function (o) { return o.id; }).sort().join(); };
+      var mine = await A.getOrders({ plan_id: approved.id });
+      if (!mine.ok || ids(mine.data) !== ids(approved.orders)) return "plan's orders: " + (mine.error || ids(mine.data));
+      var open = await A.getOrders({ plan_id: approved.id, status: "Approved" }), waiting = await A.getOrders({ plan_id: approved.id, status: "Pending" });
+      if (!open.ok || open.data.length !== mine.data.length || !waiting.ok || waiting.data.length) return "with a status";
+      var none = await A.getOrders({ plan_id: 999999 });
+      if (!none.ok || none.data.length) return "an unknown plan should list nothing";
+      return fails(await A.getOrders({ plan_id: "abc" }), 422);
+    });
+    await check("an order made by hand: Receive is 409 until it is Approved", async function () {
+      var made = await A.createOrder({ product_id: pid, quantity: 5 });
+      if (!made.ok || made.data.status !== "Pending" || made.data.plan_id !== null) return "create " + JSON.stringify(made.data);
+      var early = fails(await A.patchOrder(made.data.id, { status: "Received" }), 409);
       if (early) return "receiving a Pending order: " + early;
+      var ap = await A.patchOrder(made.data.id, { status: "Approved" });
+      if (!ap.ok) return "approve " + ap.error;
+      var rec = await A.patchOrder(made.data.id, { status: "Received" });
+      return rec.ok && rec.data.status === "Received" ? "" : "receive " + rec.error;
+    });
+    await check("a plan order can be received at once and adds its quantity to stock", async function () {
+      var line = approved.orders[0];
       var saved = (await A.getInventory()).data.find(function (r) { return r.product_id === line.product_id; });
       var risk = (await A.getRisk({})).data.items.find(function (i) { return i.product_id === line.product_id; });
       var from = saved ? saved.on_hand : Math.round(risk.on_hand);
-      await A.patchOrder(line.id, { status: "Approved" });
       var rec = await A.patchOrder(line.id, { status: "Received" });
       if (!rec.ok) return "receive " + rec.error;
       var after = (await A.getInventory()).data.find(function (r) { return r.product_id === line.product_id; });
