@@ -235,7 +235,7 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 | Question | Chart |
 |---|---|
 | How did units move over time, and what is next? | Line + hatched area, forecast **pin** + hatched p10–p90 band in a shaded "Next week" column |
-| Which feature matters most? | Horizontal bars, group colour with the group's short name under each label and a swatch on its chip, not-served rows hatched and tagged |
+| Which feature matters most? | Horizontal bars, group colour with the group's short name under each label and a swatch on its chip; rows for features that are not served (old stored data only) hatched and tagged |
 | Did adding a group help? | **Diverging bars** around 0: "better →" to the right in steel, "← worse" to the left hatched red, each labelled in words ("1.19 pts better"). The longest bar leaves 118 px of its half for the label. A change under 0.10 pts is badged "No real change". WAPE in mono, gain badge, served row flagged |
 | Which model is best? | **Lollipop scoreboard** (sorted, served a yellow circle, best baseline a steel square, others small grey dots) with a **tie bracket** when the gap is under 0.5 pts |
 | How was this forecast built? | **Waterfall** with dashed connectors: base and output bars ink and yellow, raises solid steel, lowers hatched |
@@ -383,7 +383,7 @@ Layout: aisle index (sticky, numbered, with a status dot per section: loaded, em
 | Section | Band stats | Cards |
 |---|---|---|
 | 1 Data and lineage | raw rows, modelling rows, products, weeks | datasets as two file dockets (role tag, rows, period); **cleaning funnel**; split timeline (train / validation / test as a track, test hatched); overlap check as a pass/fail stamp |
-| 2 Features | served features, groups, share of importance outside the served set | group totes (chips with counts and "used by served model"); importance bars (8 cols) + reading guide (4); ablation **diverging bars** with run segmented control, served flag, selection rule sentence, "Show as table" |
+| 2 Features | served features, groups, largest importance share (share outside the served set when the stored rows do not match the served model) | group totes (chips with counts and "used by served model"); importance bars (8 cols) + reading guide (4); ablation **diverging bars** with run segmented control, served flag, selection rule sentence, "Show as table" |
 | 3 Tuning | trials, candidates, best validation WAPE | beeswarm per candidate with best flag; best parameters as spec sheets; fold-score ledger (folds, mean of folds, pooled) with the API's note; sentence linking to the served model |
 | 4 Evaluation | served test WAPE, best baseline, gap ("tied" when < 0.5 pts), coverage | Validation / Test segmented; **scoreboard** with tie bracket; metrics ledger with "lowest" markers; WAPE per week columns + bias diverging; segment small multiples on one scale; coverage bullet; **balance scale** |
 | 5 Business backtest | fill rate, stockout weeks, average on-hand | policy comparison bullets; product replay chart; stockout calendar strip |

@@ -196,6 +196,10 @@
         var offRows = served ? imp.filter(function (i) { return served.indexOf(i.feature) < 0; }) : [];
         function total(list) { return list.reduce(function (t, i) { return t + (Number(i.gain_importance) || 0); }, 0); }
         var offShare = total(imp) > 0 ? total(offRows) / total(imp) : 0;
+        // The stored rows describe the served model only when their names are exactly its features.
+        var noRow = served ? served.filter(function (f) { return !imp.some(function (i) { return i.feature === f; }); }) : [];
+        var state = !served ? "unknown" : offRows.length || noRow.length ? "old" : "current";
+        var top = imp[0];
 
         // Chip counts come from the served feature list (model-info features) when it is available;
         // the importance file only covers the features it happened to score, so it is the fallback.
@@ -210,13 +214,16 @@
         var takeaway = !imp.length ? "No feature importance is stored."
           : !served ? "The served feature list is not available, so the stored importance chart cannot be compared with it."
           : offRows.length ? pct(offShare, 1) + " of the importance in the stored chart belongs to features the served model does not use."
-          : "Every feature in the stored importance chart is in the served set.";
+          : noRow.length ? "The stored importance chart has no row for " + plural(noRow.length, "served feature", "served features") + "."
+          : "The importance chart covers all " + imp.length + " features of the served model.";
 
         return [
           band(2, "Features", takeaway, [
             { label: "Served features", value: served && served.length, note: "in the served model", accent: true },
             { label: "Served groups", value: servedGroups && servedGroups.length, note: servedGroups && servedGroups.map(function (g) { return LB.groupShort(g) || g; }).join(", ") },
-            { label: "Outside the served set", value: served && imp.length ? per(offShare) : null, decimals: 1, unit: "%", note: "of the importance shown" }
+            offRows.length
+              ? { label: "Outside the served set", value: per(offShare), decimals: 1, unit: "%", note: "of the importance shown" }
+              : { label: "Largest share", value: top && per(top.gain_importance), decimals: 1, unit: "%", note: top && (LB.feature(top.feature) || top.feature) }
           ]),
           kcard("A2-01", "Feature groups", d, "groups", chipGroups.length ? [
             headline(servedGroups ? "The served model uses " + plural(servedGroups.length, "feature group", "feature groups") + ": " + servedGroups.map(function (g) { return LB.groupShort(g) || g; }).join(", ") + "." : plural(chipGroups.length, "feature group is", "feature groups are") + " stored."),
@@ -227,35 +234,43 @@
             })),
             servedGroups ? hint("The served model (" + txt(info.model_name) + ") uses these groups: " + servedGroups.map(function (g) { return groupText(g) + " (" + g + ")"; }).join(", ") + ".") : null
           ] : empty("No feature groups are stored.")),
-          kcard("A2-02", "Feature importance (stored run)", d, "importance", imp.length ? importance(imp, served, offRows, offShare) : empty("No feature importance is stored.")),
+          kcard("A2-02", "Feature importance" + (!imp.length || state === "unknown" ? "" : state === "old" ? " (stored data)" : " (served model)"), d, "importance",
+            imp.length ? importance(imp, state, info, offRows, noRow, offShare) : empty("No feature importance is stored.")),
           kcard("A2-03", "Ablation: does adding a group help?", d, "ablation", ablation(arr(d.ablation), servedGroups, info && info.model_name, served))
         ];
       });
     });
   }
 
-  // The stored importance run: the honesty note, the bars (8 columns) and the reading guide (4).
-  function importance(imp, served, offRows, offShare) {
+  // The blend weights of /api/model-info "components" as text, in plain words where `words` names a part.
+  function blendParts(info, words) {
+    var c = info && info.components;
+    return c && typeof c === "object" ? Object.keys(c).map(function (k) { return words ? pct(c[k], 0) + " " + (words[k] || k) : k + " " + pct(c[k], 0); }).join(" + ") : "";
+  }
+  var BLEND_WORDS = { ridge_raw: "Ridge", moving_avg_4: "four-week moving average" };
+
+  // The importance rows: a note on what they describe, the bars (8 columns) and the reading guide (4).
+  // state: "current" (the served model's features), "old" (they differ) or "unknown" (no served list).
+  function importance(imp, state, info, offRows, noRow, offShare) {
     function featText(f) { var l = LB.feature(f); return l ? l + " (" + f + ")" : f; }
     function groupOf(i) { return i.group || "base"; }
-    var outside = offRows.map(function (i) { return i.feature; });
-    var noRow = served ? served.filter(function (f) { return !imp.some(function (i) { return i.feature === f; }); }) : [];
-    var kind = imp.every(function (i) { return groupOf(i) === "base"; }) ? "core features" : "features";
-    var note;
-    if (!served) note = hint("The served feature list is not available.");
-    else if (outside.length || noRow.length) {
+    var current = state === "current", outside = offRows.map(function (i) { return i.feature; });
+    var note = null;
+    if (state === "unknown") note = hint("The served feature list is not available.");
+    else if (state === "old") {
       var says = [], bits = [];
       if (outside.length) {
-        says.push("includes " + outside.join(" and ") + ", which " + (outside.length === 1 ? "is" : "are") + " not served");
-        bits.push(plural(outside.length, "of the " + imp.length + " rows here uses a feature", "of the " + imp.length + " rows here use features") + " that the served model does not use: " + outside.map(featText).join(", ") + ". Together they carry " + pct(offShare, 1) + " of the total importance shown, so this chart describes a stored run, not the served model.");
+        says.push("include " + outside.join(" and ") + ", which " + (outside.length === 1 ? "is" : "are") + " not served");
+        bits.push(plural(outside.length, "of the " + imp.length + " rows here uses a feature", "of the " + imp.length + " rows here use features") + " that the served model does not use: " + outside.map(featText).join(", ") + ". Together they carry " + pct(offShare, 1) + " of the total importance shown.");
       }
       if (noRow.length) {
         var yoy = noRow.every(function (f) { return /^yoy_/.test(f); });
-        says.push("lacks " + (yoy ? "the " + noRow.length + " yoy features" : plural(noRow.length, "served feature", "served features")) + " (" + noRow.join(", ") + ")");
+        says.push("lack " + (yoy ? "the " + noRow.length + " yoy features" : plural(noRow.length, "served feature", "served features")) + " (" + noRow.join(", ") + ")");
         bits.push(plural(noRow.length, "served feature has", "served features have") + " no importance row: " + noRow.map(featText).join(", ") + ".");
       }
-      note = U.callout({ kind: "caution", text: "Not the served model: this chart is a refit on " + imp.length + " " + kind + " that " + says.join(" and ") + ".", details: el("p", { "data-test": "banner", text: bits.join(" ") }) });
-    } else note = hint("All " + imp.length + " importance rows are in the served feature set (" + served.length + " features).");
+      bits.push("The database may still hold an older importance file; reloading it brings in the current one.");
+      note = U.callout({ kind: "caution", text: "These stored importance rows do not match the served model: they " + says.join(" and ") + ".", details: el("p", { "data-test": "banner", text: bits.join(" ") }) });
+    }
 
     var groups = GROUP_ORDER.filter(function (g) { return imp.some(function (i) { return groupOf(i) === g; }); });
     var bars = C.hbars({
@@ -266,16 +281,26 @@
         return { label: el("span", { title: featText(i.feature) + " | " + groupText(g) + " (" + g + ")", text: label || i.feature }), sub: (LB.groupShort(g) || g) + (label ? " · " + i.feature : ""), value: per(i.gain_importance), text: pct(i.gain_importance, 1), group: g, key: g, notServed: outside.indexOf(i.feature) >= 0 };
       })
     });
-    // Method text written from src/explain.py (generate_feature_importance_csv -> compute_feature_importance), the script that stores these rows.
-    var guide = U.guide({
-      shows: "Each feature's share of the average push on the forecast, in one stored run.",
-      read: "Longer bars matter more; colour is the group. Hatched, tagged bars are not served.",
-      watch: "A separate refit, so it is not the served model's own importance.",
+    // Method text of contract C17 (src/explain.py). It is claimed only for rows that match the served model.
+    var parts = blendParts(info, BLEND_WORDS);
+    var guide = U.guide(current ? {
+      shows: "Each feature's share of the average push on the saved served model's forecast.",
+      read: "Longer bars matter more; colour is the group.",
+      watch: "Correlated features share credit, and a share shows what the model leans on, not cause.",
       spec: [
-        ["Model", "A Ridge regression was refitted on the training weeks, then blended 80/20 with the 4-week moving average, the same weighting the served ensemble uses."],
-        ["Features", imp.length + " " + kind + ", not the served feature list."],
-        ["Measure", "Share of the average absolute contribution to the forecast over the held-out test weeks (coefficient times the standardised value, scaled by the blend weights). The bars add up to 100% and share one scale."],
+        ["Model", "The saved served model: " + (parts ? "a blend of " + parts + "." : "its blend weights are not available.")],
+        ["Features", "All " + imp.length + " served features."],
+        ["Moving average", "Its term is measured from the training average. The per-forecast \"How this forecast was made\" waterfall uses its raw value instead."],
+        ["Measure", "Share of the average absolute contribution to the blended forecast over the held-out test weeks. The bars share one scale."],
         ["Source file", "src/explain.py"]
+      ]
+    } : {
+      shows: "Each feature's share in the stored importance rows.",
+      read: "Longer bars matter more; colour is the group." + (outside.length ? " Hatched, tagged bars are not served." : ""),
+      watch: "These rows are not confirmed to describe the served model, and correlated features share credit.",
+      spec: [
+        ["Method", "Not confirmed for these rows."],
+        ["Measure", "The shares as stored. The bars share one scale."]
       ]
     });
     return [headline((LB.feature(imp[0].feature) || imp[0].feature) + " carries the largest share, " + pct(imp[0].gain_importance, 1) + "."), note, el("div", { class: "cols c-8-4 an-imp" }, [C.asTable(bars, imp, [
@@ -429,7 +454,7 @@
     if (!name || !mine) return null;
     var others = val.filter(function (m) { return m.model_name !== name; }).sort(function (a, b) { return a.WAPE - b.WAPE; });
     var lowest = !others.length || mine.WAPE <= others[0].WAPE;
-    var parts = info.components && typeof info.components === "object" ? Object.keys(info.components).map(function (k) { return k + " " + pct(info.components[k], 0); }).join(" + ") : null;
+    var parts = blendParts(info);
     return headline("The served model is " + name + (parts ? " (" + parts + ")" : "") + ". " +
       (lowest ? "It has the lowest validation WAPE of the " + val.length + " models compared (" + pct(mine.WAPE, 2) + (others.length ? ", against " + pct(others[0].WAPE, 2) + " for " + others[0].model_name : "") + "), which is how the best model is chosen (FR-M-7)."
         : "Its validation WAPE is " + pct(mine.WAPE, 2) + ", not the lowest of the " + val.length + " models compared (" + others[0].model_name + " has " + pct(others[0].WAPE, 2) + ")."));

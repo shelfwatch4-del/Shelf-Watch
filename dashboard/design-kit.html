@@ -1058,18 +1058,18 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
           <div class="cols c-8-4">
             <div class="stack">
               <div class="callout reveal"><span class="badge"><svg class="ic"><use href="#i-flag"/></svg></span><p>On test data the served model and the 4-week average are <mark>effectively tied</mark>: 47.9% against 48.0% WAPE.</p><details><summary>Details</summary><div>The difference is 0.1 percentage points, below the 0.5-point threshold we treat as meaningful. On validation the served model is better by 2.1 points, which is why it was chosen (FR-M-7).</div></details></div>
-              <div class="callout caution reveal"><span class="badge"><svg class="ic"><use href="#i-alert"/></svg></span><p>This chart describes a stored run, not the served model.</p><details><summary>What is different</summary><div>Two rows (month, week of year) are features the served model does not use. Together they carry 23.4% of the importance shown.</div></details></div>
+              <div class="callout caution reveal"><span class="badge"><svg class="ic"><use href="#i-alert"/></svg></span><p>These stored importance rows do not match the served model.</p><details><summary>What is different</summary><div>Two rows (month, week of year) are features the served model does not use. Together they carry 23.4% of the importance shown. Reload the database to bring in the current file.</div></details></div>
               <div class="callout fair reveal"><span class="badge"><svg class="ic"><use href="#i-scale"/></svg></span><p>Fair comparison: every model is scored on the same 800 test rows.</p></div>
             </div>
             <aside class="guide reveal">
               <div class="guide-h"><svg class="ic"><use href="#i-book"/></svg><b>Reading guide</b></div>
               <ol>
-                <li><b>What it shows</b><span>Each feature's share of the forecast, averaged over the test weeks.</span></li>
-                <li><b>How to read it</b><span>Longer bar, more influence. Bars add up to 100%.</span></li>
-                <li class="warn"><b>Watch out</b><span>Hatched bars are features the served model does not use.</span></li>
+                <li><b>What it shows</b><span>Each feature's share of the average push on the saved served model's forecast.</span></li>
+                <li><b>How to read it</b><span>Longer bar, more influence. The shares of all features add up to 100%.</span></li>
+                <li class="warn"><b>Watch out</b><span>Correlated features share credit; a share is not proof of cause.</span></li>
               </ol>
               <details class="spec"><summary><svg class="ic"><use href="#i-chev"/></svg>Method details</summary>
-                <dl><dt>Model</dt><dd>Ridge refit, blended 80/20 with the 4-week average</dd><dt>Features</dt><dd>15 core features</dd><dt>Measure</dt><dd>Mean absolute contribution, test weeks</dd><dt>Source</dt><dd class="mono">src/explain.py</dd></dl>
+                <dl><dt>Model</dt><dd>Saved served model: 80% Ridge + 20% four-week moving average</dd><dt>Features</dt><dd>All 16 served features</dd><dt>Moving average</dt><dd>Measured from the training average; the per-forecast waterfall uses its raw value</dd><dt>Measure</dt><dd>Mean absolute contribution, test weeks</dd><dt>Source</dt><dd class="mono">src/explain.py</dd></dl>
               </details>
             </aside>
           </div>
@@ -1155,7 +1155,7 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
               <div class="card-tape"><span class="loc">A6-02</span><h3>Feature importance</h3><div class="act" id="grp-legend"></div></div>
               <div class="card-body">
                 <div class="hbars draw" id="imp"></div>
-                <div class="scale-note"><span>0</span><span>Share of the forecast · bars share one scale</span><span>30%</span></div>
+                <div class="scale-note"><span>0</span><span>Share of importance · bars share one scale</span><span>30%</span></div>
               </div>
             </div>
             <div class="card reveal">
@@ -1484,9 +1484,9 @@ var HIST=[750,1670,950,2190,960,1050,610,1070,1690,1600,753,1050];
 })();
 
 /* ---------- chart 2: importance bars, cross-highlight by group ---------- */
-(function(){var IMP=[['Average weekly units, last 4 weeks','roll_mean_4','base',26.2],['Month of the year','month','base',12.9,1],['Average weekly units, last 8 weeks','roll_mean_8','base',11.0],['Week of the year','week_of_year','base',10.5,1],['Average weekly units, all past weeks','prod_past_mean','base',9.0],['Customers last week','prev_customers','base',6.6],['Variability, all past weeks','prod_past_std','base',6.1],['Average price last week','prev_avg_price','base',4.6],['Same weeks last year','yoy_mean_5w','g3',3.2]];
-  var GROUP={base:'Core',g3:'Last year'},box=$('#imp');IMP.forEach(function(r,i){box.append(H('div',{class:'hbar'+(r[4]?' ns':''),'data-g':r[2],style:'--c:var(--c-'+r[2]+');--i:'+i+';--w:'+(r[3]/30*100)+'%'},[
-    H('span',{class:'nm'},[r[0],r[4]?H('span',{class:'tag-ns',style:'margin-left:8px',text:'not served'}):null,H('small',{text:GROUP[r[2]]+' · '+r[1]})]),H('span',{class:'trk'},[H('b',{class:'grow grow-x'})]),H('span',{class:'v',text:r[3].toFixed(1)+'%'})]))});
+(function(){var IMP=[['Average weekly units, last 4 weeks','roll_mean_4','base',20.4],['Average units, same 5 weeks last year','yoy_mean_5w','g3',15.0],['Average weekly units, last 8 weeks','roll_mean_8','base',13.8],['Variability of weekly units, all past weeks','prod_past_std','base',9.1],['Number of customers last week','prev_customers','base',8.3],['Average weekly units, all past weeks','prod_past_mean','base',7.9],['Number of orders last week','prev_orders','base',6.1],['Average price last week','prev_avg_price','base',5.3],['Units sold 2 weeks ago','lag_2','base',3.8]];
+  var GROUP={base:'Core',g3:'Last year'},box=$('#imp');IMP.forEach(function(r,i){box.append(H('div',{class:'hbar','data-g':r[2],style:'--c:var(--c-'+r[2]+');--i:'+i+';--w:'+(r[3]/30*100)+'%'},[
+    H('span',{class:'nm'},[r[0],H('small',{text:GROUP[r[2]]+' · '+r[1]})]),H('span',{class:'trk'},[H('b',{class:'grow grow-x'})]),H('span',{class:'v',text:r[3].toFixed(1)+'%'})]))});
   var lg=$('#grp-legend');[['base','Core'],['g3','Last year']].forEach(function(p){var b=H('button',{class:'fchip','aria-pressed':'false',type:'button'},[H('i',{class:'an-chip-sw',style:'--c:var(--c-'+p[0]+')','aria-hidden':'true'}),p[1]]);
     b.addEventListener('click',function(){var on=b.getAttribute('aria-pressed')!=='true';$$('button',lg).forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed',String(on));box.classList.toggle('dim',on);$$('.hbar',box).forEach(function(h){h.classList.toggle('hot',on&&h.dataset.g===p[0])})});lg.append(b)})})();
 

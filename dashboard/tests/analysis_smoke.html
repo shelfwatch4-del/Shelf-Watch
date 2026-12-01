@@ -113,6 +113,28 @@
       var seen = pane("features").textContent;
       check("features, " + noList[n][0] + ": says the served list is not available", /The served feature list is not available/.test(seen) && !/in the served set/.test(seen) && !$(T("banner"), pane("features")) && asked.explain === 0, seen.slice(0, 160));
     }
+    // Importance rows from before CR-017 (15 core features), as a database that was not reloaded still sends them.
+    var OLD = [["roll_mean_4", .2619], ["month", .1294], ["roll_mean_8", .1101], ["week_of_year", .105], ["prod_past_mean", .0904], ["prev_customers", .0662], ["prod_past_std", .061], ["prev_avg_price", .046],
+      ["prev_orders", .0459], ["lag_2", .0313], ["lag_1", .0239], ["roll_std_8", .0201], ["lag_3", .0047], ["lag_4", .0034], ["roll_std_4", .0007]];
+    var impOf = function () { return $$(T("card"), pane("features")).filter(function (c) { return c.querySelector("h3").textContent.indexOf("Feature importance") === 0; })[0]; };
+    await fresh("lineage");
+    var realImp = w.ShelfApi.getFeatureAnalysis;
+    w.ShelfApi.getFeatureAnalysis = function () {
+      return realImp().then(function (r) { r.data.importance = OLD.map(function (x) { return { feature: x[0], group: "base", gain_importance: x[1] }; }); return r; });
+    };
+    go("features"); await until(function () { return $(T("banner"), pane("features")); }, "old importance rows");
+    var oldCard = impOf(), ban = $(T("banner"), oldCard), note = $(T("callout"), oldCard).querySelector("p");
+    check("features, old rows: titled as stored data", oldCard.querySelector("h3").textContent === "Feature importance (stored data)", oldCard.querySelector("h3").textContent);
+    check("features, old rows: the visible caution names what is extra and what is missing", $(T("callout"), oldCard).classList.contains("caution") && note.getBoundingClientRect().height > 0 && /do not match the served model/.test(note.textContent) && /include month and week_of_year, which are not served/.test(note.textContent) && /lack the 3 yoy features \(yoy_mean_5w, yoy_seasonal_index, yoy_available\)/.test(note.textContent), note.textContent);
+    check("features, old rows: the banner counts the rows outside the served set and says to reload", /^2 of the 15 rows/.test(ban.textContent) && /23\.4%/.test(ban.textContent) && /Month of the year \(month\)/.test(ban.textContent) && /reloading/.test(ban.textContent) && $$(T("banner"), pane("features")).length === 1, ban.textContent);
+    var tags = $$(T("hbar") + " " + T("badge"), oldCard).filter(function (b) { return b.textContent === "Not in served set"; });
+    check("features, old rows: 2 tagged bars and their share in the band", tags.length === 2 && $$(T("stat-value"), pane("features"))[2].textContent === "23.4%" && /Outside the served set/.test($(T("band"), pane("features")).textContent), tags.length);
+    var oldGuide = $(T("guide"), oldCard).textContent;
+    check("features, old rows: the guide claims no blend or centring", /Not confirmed/.test(oldGuide) && !/80%|Ridge|training average|saved served model/.test(oldGuide), oldGuide);
+    await withInfo("features", function (x) { delete x.components; });
+    var bare = $(T("guide"), impOf()).textContent;
+    check("features, no components: no blend weights are made up", /blend weights are not available/.test(bare) && !/80%|20%/.test(bare), bare);
+
     var folds = function () { return $(T("fold-ledger"), pane("tuning")); };
     var cell = function (id, key) { return $(T("row") + '[data-id="' + id + '"] ' + T("cell") + '[data-key="' + key + '"]', folds()).textContent; };
     await withInfo("tuning");
@@ -368,22 +390,20 @@
       var ft = pane("features"), impCard = cardOf("features", "Feature importance"), ablCard = cardOf("features", "Ablation");
       var rows = function () { return $$(T("div-row"), ft); };
       check("features: bars, legend, ablation rows", $$(T("hbar"), ft).length > 5 && !!$(T("chips"), impCard) && rows().length >= 10);
-      await until(function () { return !!$(T("banner"), ft); }, "served-set banner");
-      check("features: method caption and scaling note", /Ridge regression was refitted/.test($(T("guide"), impCard).textContent) && !/gain_importance/.test(ft.textContent) && /share one scale/.test($(T("guide"), impCard).textContent) && /30%/.test($(T("scale"), impCard).textContent));
+      var guide = $(T("guide"), impCard).textContent;
+      check("features: method caption gives the blend from model-info and the scale", /80% Ridge \+ 20% four-week moving average/.test(guide) && !/gain_importance/.test(ft.textContent) && /share one scale/.test(guide) && /25%/.test($(T("scale"), impCard).textContent), guide);
+      check("features: the moving-average term is told apart from the forecast waterfall", /measured from the training average/.test(guide) && /"How this forecast was made" waterfall uses its raw value/.test(guide), guide);
+      check("features: the guide warns that correlated features share credit", /Correlated features share credit/.test(guide), guide);
       var chips = $$(T("group-chip"), ft).map(function (c) { return c.textContent; });
       check("features: chip counts come from the served set (13 base + 3 g3)", chips.length === 2 && /base.*13 features in the served set/.test(chips[0]) && /g3.*3 features in the served set/.test(chips[1]), chips.join(" | "));
       check("ablation: opens on ridge (raw)", $(T("ablation-run"), ft).value === "ridge (raw)" && /ridge \(raw\) run/.test(ft.textContent));
       check("features: served-group mark, never '1 features'", /used by the served model/.test(ft.textContent) && !/\b1 features\b/.test(ft.textContent));
-      var ban = $(T("banner"), ft);
-      check("features: banner counts rows outside the served set and their share", !!ban && /^2 of the 15 rows/.test(ban.textContent) && /23\.4%/.test(ban.textContent) && /Month of the year \(month\)/.test(ban.textContent), ban && ban.textContent);
-      check("features: one merged banner, not two", $$(T("banner"), ft).length === 1 && $$(T("callout"), impCard).length === 1 && $(T("callout"), impCard).contains(ban), $$(T("callout"), impCard).length);
-      var outside = $$(T("hbar") + " " + T("badge"), ft).filter(function (b) { return b.textContent === "Not in served set"; });
-      check("features: amber tag on exactly the 2 rows outside the served set", outside.length === 2 && /month/.test(ban.textContent) && /week_of_year/.test(ban.textContent), outside.length);
-      check("features: chart is retitled", /Feature importance \(stored run\)/.test(ft.textContent));
-      var note = $(T("callout"), impCard).querySelector("p");
-      check("features: the visible note says it is a refit, names what is extra and what is missing", note.getBoundingClientRect().height > 0 && /refit on 15 core features/.test(note.textContent) && /includes month and week_of_year, which are not served/.test(note.textContent) && /lacks the 3 yoy features \(yoy_mean_5w, yoy_seasonal_index, yoy_available\)/.test(note.textContent), note.textContent);
+      check("features: no warning and no tag on the served model's rows", !$(T("banner"), ft) && !$(T("callout"), impCard) && !/Not in served set/.test(impCard.textContent), impCard.textContent.slice(0, 200));
+      check("features: the card is titled for the served model", impCard.querySelector("h3").textContent === "Feature importance (served model)", impCard.querySelector("h3").textContent);
+      check("features: 16 bars, without month or week of year", $$(T("hbar"), impCard).length === 16 && !/Month of the year|Week of the year/.test(impCard.textContent), $$(T("hbar"), impCard).length);
+      check("features: nothing speaks of an old refit", !/stored run|refit|15 core|80\/20/i.test(ft.textContent), ft.textContent.slice(0, 200));
       var outsideGuide = impCard.cloneNode(true); $(T("guide"), outsideGuide).remove();
-      check("features: the method text sits in closed Method details, not in the card body", !/Ridge regression|coefficient times/.test(outsideGuide.textContent) && !$(T("guide"), impCard).querySelector("details").open);
+      check("features: the method text sits in closed Method details, not in the card body", !/moving average|src\/explain/.test(outsideGuide.textContent) && !$(T("guide"), impCard).querySelector("details").open);
       var legend = $(T("chip"), impCard), list = $(T("hbar"), impCard).parentNode;
       legend.click();
       check("features: a legend highlight dims other rows, never the whole list", w.getComputedStyle(list).opacity === "1" && list.classList.contains("dim") && $$(T("hbar"), list).some(function (r) { return r.classList.contains("hot"); }), w.getComputedStyle(list).opacity);
@@ -411,7 +431,7 @@
       check("ablation: all_groups rows have readable labels", /All groups, without month and week of year/.test(ft.textContent) && rows().some(function (r) { return /^All groups(?!,)/.test(r.textContent); }));
       check("ablation: second run switches table", /lightgbm \(raw\) run/.test(ft.textContent) && /54\.56%/.test(ft.textContent));
       var info = (await api.getModelInfo()).data;
-      bandCheck("features", 2, ["16", String(info.feature_groups.length), "23.4%"]);
+      bandCheck("features", 2, ["16", String(info.feature_groups.length), "20.4%"]);
 
       var realTuning = api.getTuning;
       api.getTuning = function () { return Promise.resolve({ ok: false, error: "Stubbed failure." }); };
