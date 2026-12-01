@@ -196,6 +196,26 @@
     check("print: charts are redrawn no wider than the paper", charts.length > 5 && charts.every(function (s) { return s.viewBox.baseVal.width <= 1040; }), charts.map(function (s) { return s.viewBox.baseVal.width; }).join());
     var cards = $$(T("card")), stamped = cards.filter(function (c) { return c.querySelector(T("source")); });
     check("print: source stamps are kept", stamped.length >= 15 && stamped.every(function (c) { return c.querySelector(T("source")).getBoundingClientRect().height > 0; }), stamped.length + " of " + cards.length);
+    // F9 guard: a gradient on many sample-data stamps freezes the print engine. A page cannot change its media type, so the
+    // each print rule, nested ones too, gets an "all media" copy right after it (the same place in the cascade). Only styles
+    // are computed.
+    var mocks = $$(".src.mock");
+    var backgrounds = function () { return mocks.map(function (s) { return w.getComputedStyle(s).backgroundImage; }); };
+    var onScreen = backgrounds();
+    var copies = [];
+    var switchOn = function (parent) { // a style sheet, or a rule that holds rules
+      for (var i = parent.cssRules.length - 1; i >= 0; i--) {
+        var r = parent.cssRules[i];
+        if (r.cssRules && r.cssRules.length) switchOn(r);
+        if (r.media && r.media.mediaText === "print") { parent.insertRule(r.cssText.replace("@media print", "@media all"), i + 1); copies.push([parent, r]); }
+      }
+    };
+    [].forEach.call(d.styleSheets, function (sheet) { if (sheet.href && sheet.href.indexOf("/css/") >= 0) switchOn(sheet); }); // the font sheet is another origin
+    var onPaper = backgrounds();
+    copies.forEach(function (c) { c[0].deleteRule([].indexOf.call(c[0].cssRules, c[1]) + 1); });
+    var restored = backgrounds();
+    check("print: on screen the sample-data stamps are hatched by a gradient", mocks.length >= 15 && onScreen.every(function (b) { return /gradient\(/.test(b); }) && restored.join() === onScreen.join(), mocks.length + " " + onScreen[0]);
+    check("print: on paper no sample-data stamp has a gradient background", copies.length > 0 && mocks.length >= 15 && onPaper.every(function (b) { return /^url\(/.test(b) && !/gradient\(/.test(b); }), copies.length + " print rules, " + onPaper.filter(function (b) { return /gradient\(/.test(b); }).length + " gradients: " + onPaper[0]);
     w.dispatchEvent(new w.Event("afterprint"));
     check("after printing: one section again, details closed as before", shown() === "tuning" && folds().filter(function (x) { return !x.open; }).length === closed, shown());
     var key = new w.KeyboardEvent("keydown", { key: "p", ctrlKey: true, bubbles: true, cancelable: true });

@@ -287,6 +287,62 @@
     });
     frame.remove();
 
+    // The API key rule (FR-MW-4), seen on the wire: another server-mode copy of js/api.js, with a fetch that records each
+    // request. Only writes carry the key; a POST that only works something out is a read.
+    var KEY = "smoke-key-not-real";
+    var wire = document.createElement("iframe");
+    wire.hidden = true;
+    wire.srcdoc = "<scr" + 'ipt>window.SHELFWATCH={apiBase:"",apiKey:"' + KEY + '"};window.sent=[];' +
+      'window.fetch=function(url,init){window.sent.push({url:String(url),method:init.method,headers:init.headers,body:init.body||""});' +
+      'return Promise.resolve(new Response("{}",{status:200}))};</scr' + "ipt>" +
+      "<scr" + 'ipt src="../js/api.js"></scr' + "ipt>";
+    await new Promise(function (r) { wire.onload = r; document.body.appendChild(wire); });
+    var W = wire.contentWindow;
+    var READS = { getHealth: [], getDisclaimer: [], getModelInfo: [], getProducts: [], getForecast: [pid], getMetrics: [], getErrorAnalysis: [],
+      getIntelligence: [], getIntelligenceFor: [pid], getInventory: [], getOrders: [{ status: "Pending" }], getLineage: [], getFeatureAnalysis: [],
+      getTuning: [], getEvaluation: [], getBacktest: [pid], getExplain: [pid], getLogs: [] };
+    var READ_POSTS = { predict: [{ product_id: pid }], predictCustom: [{ recent_units: [] }], getRisk: [{}], simulate: [{}], getSensitivity: [{}] };
+    var WRITES = { putInventory: ["PUT", [pid, { on_hand: 1 }]], deleteInventory: ["DELETE", [pid]], createOrder: ["POST", [{ product_id: pid, quantity: 1 }]],
+      patchOrder: ["PATCH", [1, { status: "Approved" }]], deleteOrder: ["DELETE", [1]] };
+    async function sentBy(name, args) {
+      W.sent.length = 0;
+      await W.ShelfApi[name].apply(null, args);
+      if (W.sent.length !== 1) throw new Error(name + " sent " + W.sent.length + " requests");
+      return W.sent[0];
+    }
+    function keyOf(req) { var h = Object.keys(req.headers).filter(function (k) { return k.toLowerCase() === "x-api-key"; }); return h.length ? req.headers[h[0]] : null; }
+    function leaks(req) { return req.url.indexOf(KEY) >= 0 || req.body.indexOf(KEY) >= 0; }
+
+    await check("key rule: every ShelfApi function is covered", async function () {
+      var known = Object.keys(READS).concat(Object.keys(READ_POSTS), Object.keys(WRITES)).sort().join(), have = Object.keys(W.ShelfApi).sort().join();
+      return known === have ? "" : "the client has " + have;
+    });
+    await check("key rule: no GET carries the key", async function () {
+      var wrong = [];
+      for (var name in READS) {
+        var q = await sentBy(name, READS[name]);
+        if (q.method !== "GET" || keyOf(q) !== null || leaks(q)) wrong.push(name + " " + q.method);
+      }
+      return wrong.join(", ");
+    });
+    await check("key rule: no read-only POST carries the key", async function () {
+      var wrong = [];
+      for (var name in READ_POSTS) {
+        var q = await sentBy(name, READ_POSTS[name]);
+        if (q.method !== "POST" || keyOf(q) !== null || leaks(q)) wrong.push(name + " " + q.method);
+      }
+      return wrong.join(", ");
+    });
+    for (var write in WRITES) {
+      await check("key rule: " + write + " sends " + WRITES[write][0] + " with the key header only", async function () {
+        var q = await sentBy(write, WRITES[write][1]);
+        if (q.method !== WRITES[write][0]) return "method " + q.method;
+        if (keyOf(q) !== KEY) return "X-API-Key header was " + keyOf(q);
+        return leaks(q) ? "the key is in the address or the body" : "";
+      });
+    }
+    wire.remove();
+
     return allPassed;
   };
 })();

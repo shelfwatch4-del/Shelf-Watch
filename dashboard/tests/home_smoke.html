@@ -220,6 +220,17 @@
       }
       check("no horizontal scroll at 390", nd.documentElement.scrollWidth <= nd.documentElement.clientWidth, nd.documentElement.scrollWidth + " > " + nd.documentElement.clientWidth);
 
+      // F9 guard: Presenter mode (the larger size) must not make Home scroll sideways on a phone.
+      var presenter = nd.querySelector(T("presenter-toggle"));
+      N(T("group")).forEach(function (g) { g.open = true; });
+      presenter.click();
+      await wait(300);
+      var large = nd.documentElement.dataset.size === "large";
+      check("390 px Presenter: no horizontal scroll", large && nd.documentElement.scrollWidth <= nd.documentElement.clientWidth, "large " + large + ", " + nd.documentElement.scrollWidth + " > " + nd.documentElement.clientWidth);
+      var cut = N(T("pick-row")).filter(function (tr) { return tr.scrollWidth > tr.clientWidth + 1; });
+      check("390 px Presenter: every pick-list card fits its box", large && N(T("pick-row")).length > 0 && !cut.length, cut.length + " of " + N(T("pick-row")).length + (cut.length ? ", first " + cut[0].scrollWidth + " > " + cut[0].clientWidth : ""));
+      presenter.click(); // the choice is stored: put it back
+
       await states();
 
       // source rules

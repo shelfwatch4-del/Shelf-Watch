@@ -4,7 +4,7 @@
   "use strict";
 
   var Shelf = window.Shelf, H = Shelf.el, U = Shelf.ui, S = U.S, num = U.num, C = Shelf.charts, M = Shelf.motion;
-  var NARROW = 520, CARTON = "M3 9l12-6 12 6v13l-12 6-12-6z", MAX_CARTONS = 40;
+  var CARTON = "M3 9l12-6 12 6v13l-12 6-12-6z", MAX_CARTONS = 40;
 
   var put = C.put, text = C.text, line = C.line, rect = C.rect, still = C.still;
   function has(v) { return v !== null && v !== undefined && v !== "" && isFinite(Number(v)); }
