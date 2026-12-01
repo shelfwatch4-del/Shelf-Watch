@@ -487,12 +487,15 @@ The theme button is handled by `toggleTheme` in `common.js`, which changes `docu
 
 ## 15. localStorage and sessionStorage with try/catch
 
-Both store small strings in the browser: `localStorage` stays after the browser is closed, while `sessionStorage` lasts only for that tab. Reading or writing can throw when storage is blocked, so each access is inside `try`. The Inventory page keeps the API key in `sessionStorage` and falls back to a variable in memory if that fails.
+Both store small strings in the browser: `localStorage` stays after the browser is closed, while `sessionStorage` lasts only for that tab. Reading or writing can throw when storage is blocked, so each access is inside `try`. The Inventory page keeps the API key in `sessionStorage` and in a variable in memory; after Save key or Clear key, `readKey` answers from the variable, so a failed write to storage cannot make the key note disagree with the key that is sent.
 
 **Code:** [dashboard/js/inventory.js](../dashboard/js/inventory.js), function `readKey`
 ```js
-  function readKey() { try { return window.sessionStorage.getItem(KEY_STORE) || ""; } catch (e) { return memoryKey; } }
-  var memoryKey = "";
+  function readKey() {
+    if (memoryKey !== null) return memoryKey; // saved or cleared here: the same value cfg.apiKey sends
+    try { return window.sessionStorage.getItem(KEY_STORE) || ""; } catch (e) { return ""; }
+  }
+  var memoryKey = null;
   function storeKey(v) {
     memoryKey = v;
     try { if (v) window.sessionStorage.setItem(KEY_STORE, v); else window.sessionStorage.removeItem(KEY_STORE); } catch (e) { /* storage blocked */ }

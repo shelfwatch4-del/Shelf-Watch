@@ -60,8 +60,11 @@
 
   /* ---------- API key (kept per tab, never written to config.js) ---------- */
 
-  function readKey() { try { return window.sessionStorage.getItem(KEY_STORE) || ""; } catch (e) { return memoryKey; } }
-  var memoryKey = "";
+  function readKey() {
+    if (memoryKey !== null) return memoryKey; // saved or cleared here: the same value cfg.apiKey sends
+    try { return window.sessionStorage.getItem(KEY_STORE) || ""; } catch (e) { return ""; }
+  }
+  var memoryKey = null;
   function storeKey(v) {
     memoryKey = v;
     try { if (v) window.sessionStorage.setItem(KEY_STORE, v); else window.sessionStorage.removeItem(KEY_STORE); } catch (e) { /* storage blocked */ }
@@ -141,7 +144,7 @@
     if (r.status === 401) return "The API key is missing or wrong. Enter it in the key box above.";
     if (r.status === 409) return say409 || (r.error || "That change conflicts with the current data").replace(/\.+$/, "") + ". The tables have been refreshed.";
     if (r.status === 422) return "Those values are out of range. Check the highlighted fields.";
-    if (r.status === 0 || r.status >= 500) return "The server is not reachable. Nothing was changed, try again.";
+    if (r.status === 0 || r.status >= 500) return "The server did not confirm the change, so it may or may not have been saved. Refresh the page to check before trying again.";
     return r.error || "The server did not accept that request.";
   }
 

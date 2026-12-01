@@ -101,6 +101,7 @@
   }
 
   var NO_KEY = "The API key is missing or wrong. Enter it in the key box above.";
+  var UNCONFIRMED = "The server did not confirm the change, so it may or may not have been saved. Refresh the page to check before trying again.";
 
   function forget() { sessionStorage.removeItem(KEY); localStorage.removeItem(VIEW); }
 
@@ -349,6 +350,74 @@
     next.$(T("save-key")).click();
     check("an empty key is refused", /Enter a key first/.test(next.alert()) && next.d.activeElement === next.$(T("api-key")));
     close(next); close(t);
+    await blockedStorage();
+  }
+
+  // Storage that can be read but not written: the note must still agree with the key that is sent.
+  async function blockedStorage() {
+    forget();
+    var t = await open(), proto = t.w.Storage.prototype, set = proto.setItem, remove = proto.removeItem;
+    var note = function () { return t.$(T("key-note")).textContent; };
+    var refuse = function () { throw new Error("blocked"); };
+    var save = function (key) { t.type(t.$(T("api-key")), key); t.$(T("save-key")).click(); };
+    var cleared = function () { return note() === "No key set. Saving changes will fail until you enter one." && t.w.SHELFWATCH.apiKey === ""; };
+    proto.setItem = refuse;
+    save(FAKE_KEY);
+    check("setItem throws: the note says a key is saved, and that key is the one sent", /A key is saved/.test(note()) && t.w.SHELFWATCH.apiKey === FAKE_KEY && t.w.sessionStorage.getItem(KEY) === null, note());
+    t.$(T("order-product")).value = "84077"; t.type(t.$(T("order-qty")), "3"); t.$(T("create-order")).click();
+    await until(function () { return /created/.test(t.status()); }, "write with the key in memory");
+    t.$(T("clear-key")).click();
+    check("setItem throws: Clear key still clears the note and the sent key", cleared(), note());
+    proto.setItem = set;
+    save("made-up-older-key");
+    proto.setItem = refuse;
+    save(FAKE_KEY);
+    check("setItem throws over an older stored key: the new key is the one sent", /A key is saved/.test(note()) && t.w.SHELFWATCH.apiKey === FAKE_KEY, note());
+    proto.removeItem = refuse;
+    t.$(T("clear-key")).click();
+    check("removeItem throws: Clear key still clears the note and the sent key", cleared(), note());
+    proto.setItem = set; proto.removeItem = remove;
+    close(t);
+    forget();
+  }
+
+  /* ---------- a failed write, action by action ---------- */
+
+  async function failedWrites() {
+    forget();
+    var t = await open();
+    var press = function (row, act) { return function () { t.act(row(), act).click(); }; };
+    var order = function (id) { return function () { return t.ord(id); }; };
+    var stock = function (id) { return function () { return t.stock(id); }; };
+    var actions = [
+      ["approve", "patchOrder", press(order(2), "approve")],
+      ["cancel", "patchOrder", press(order(2), "cancel")],
+      ["receive", "patchOrder", press(order(1), "receive")],
+      ["delete", "deleteOrder", press(order(2), "delete")],
+      ["stock save", "putInventory", function () { if (!t.edit()) t.act(t.stock("84077"), "edit").click(); t.$(T("save-edit")).click(); }],
+      ["reset to simulated", "deleteInventory", press(stock("85099B"), "reset")]
+    ];
+    var cases = [
+      [0, UNCONFIRMED], [500, UNCONFIRMED], [503, UNCONFIRMED], [401, NO_KEY],
+      [409, "Stubbed reason. The tables have been refreshed."],
+      [422, "Those values are out of range. Check the highlighted fields."],
+      [404, "Stubbed reason."]
+    ];
+    var idle = function () { return t.$(T("page-content")).getAttribute("aria-busy") === "false"; };
+    for (var a = 0; a < actions.length; a++) {
+      var wrong = [];
+      for (var c = 0; c < cases.length; c++) {
+        var status = cases[c][0], spy = t.spy(actions[a][1], function () { return { ok: false, status: status, error: "Stubbed reason." }; });
+        t.$(T("inv-alert")).textContent = "";
+        actions[a][2]();
+        await until(function () { return t.alert() && idle(); }, actions[a][0] + " " + status);
+        if (t.alert() !== cases[c][1] || spy.calls !== 1) wrong.push(status + ": " + t.alert() + " (" + spy.calls + " sent)");
+        spy.restore();
+        t.toasts().forEach(function (n) { n.remove(); });
+      }
+      check(actions[a][0] + ": no answer and 5xx are cautious; 401, 409, 422 and 404 read as before; one request each", !wrong.length, wrong.join(" | "));
+    }
+    close(t);
   }
 
   /* ---------- failures, confirms, double submits ---------- */
@@ -377,9 +446,9 @@
     t.$(T("create-order")).click(); t.$(T("create-order")).click();
     var locked = t.$(T("create-order")).disabled;
     t.act(t.ord(2), "delete").click();
-    await until(function () { return /not reachable/.test(t.alert()) && !t.$(T("create-order")).disabled; }, "slow create");
+    await until(function () { return /may or may not/.test(t.alert()) && !t.$(T("create-order")).disabled; }, "slow create");
     check("while one write is in flight a second is blocked", slow.calls === 1 && locked && !!t.ord(2), slow.calls);
-    check("network and server errors read as before", t.alert() === "The server is not reachable. Nothing was changed, try again.", t.alert());
+    check("a 503 to a create does not claim that nothing changed", t.alert() === UNCONFIRMED, t.alert());
     slow.restore();
 
     var invalid = t.spy("putInventory", function () { return { ok: false, status: 422, error: "x" }; });
@@ -394,7 +463,7 @@
     var lost = t.spy("putInventory", function () { return { ok: false, status: 0, error: "x" }; });
     var reread = t.spy("getRisk");
     t.$(T("save-edit")).click();
-    await until(function () { return /not reachable/.test(t.alert()) && !t.$(T("save-edit")).disabled; }, "lost save");
+    await until(function () { return /may or may not/.test(t.alert()) && !t.$(T("save-edit")).disabled; }, "lost save");
     await wait(400);
     check("a failed save is not retried, the figures are read again and the editor stays", lost.calls === 1 && reread.calls === 1 && !!t.edit() && t.$(T("edit-on-hand")).value === "42", lost.calls + " " + reread.calls);
     lost.restore(); reread.restore();
@@ -790,6 +859,7 @@
       await boardFlow();
       await apiKey();
       await failures();
+      await failedWrites();
       await stockAndEditor();
       await layout(1440); await layout(1100); await layout(390);
       await states();
