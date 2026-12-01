@@ -94,6 +94,8 @@
 .cal i{display:grid;place-items:center;width:18px;height:18px;border:1.5px solid var(--ln);background:var(--pn);font:700 12px/1 var(--f-mono);font-style:normal}
 .cal .on{background:var(--hi-t);border-color:var(--hi-t);color:var(--pn)}
 /* Pictograms (kit 07) */
+.minis{display:inline-flex;align-items:center;gap:1px;color:var(--ink);font:700 11px var(--f-mono)}
+.minis svg{width:14px;height:14px}
 .iso{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end}
 .iso>svg{width:30px;height:30px}
 .iso .box-rest{fill:var(--pn);stroke:var(--mu);stroke-width:1.4;stroke-linejoin:round}

@@ -251,6 +251,79 @@
       finally { cfg.apiKey = kept; }
     });
 
+    // Weekly plans, in the order of the workflow (docs/CONTRACTS, api/crud_plans.py).
+    var planKeys = ["id", "week_start", "status", "note", "created_at", "approved_at", "orders"];
+    var lineKeys = ["id", "product_id", "description", "quantity", "status"];
+    var draft, approved;
+    await check("getPlans starts empty", async function () { return need(await A.getPlans(), function (d) { return d.length === 0; }, "expected no plans"); });
+    await check("generatePlan: 201 Draft with a line per Order now or Order soon product, no orders yet", async function () {
+      var wanted = (await A.getRisk({})).data.items.filter(function (i) { return (i.action === "ORDER_NOW" || i.action === "ORDER_SOON") && i.recommended_order_qty > 0; });
+      var before = (await A.getOrders({})).data.length;
+      var r = await A.generatePlan();
+      if (r.status !== 201) return "status " + r.status + " " + r.error;
+      draft = r.data;
+      if (keys(draft, planKeys).length || draft.status !== "Draft" || draft.week_start !== "2011-12-05" || draft.approved_at !== null) return "plan " + JSON.stringify(draft).slice(0, 200);
+      if (!wanted.length || draft.orders.length !== wanted.length) return draft.orders.length + " lines, expected " + wanted.length;
+      var bad = draft.orders.filter(function (l, i) { return keys(l, lineKeys).length || l.id !== null || l.status !== "Draft" || l.product_id !== wanted[i].product_id || l.quantity !== wanted[i].recommended_order_qty; });
+      if (bad.length) return "line " + JSON.stringify(bad[0]);
+      return (await A.getOrders({})).data.length === before ? "" : "generating created purchase orders";
+    });
+    await check("a second draft for the week gives 409", async function () {
+      var r = await A.generatePlan();
+      return fails(r, 409) || (r.error === "A Draft plan (#" + draft.id + ") already exists for week 2011-12-05." ? "" : r.error);
+    });
+    await check("patchPlan: another status gives 422, an unknown plan 404", async function () {
+      return fails(await A.patchPlan(draft.id, { status: "Received" }), 422) || fails(await A.patchPlan(999, { status: "Cancelled" }), 404, "Plan #999 not found.");
+    });
+    await check("cancelling a draft creates no orders; a second change gives 409", async function () {
+      var before = (await A.getOrders({})).data.length;
+      var r = await A.patchPlan(draft.id, { status: "Cancelled" });
+      if (!r.ok || r.data.status !== "Cancelled" || r.data.orders.some(function (l) { return l.id !== null || l.status !== "Cancelled"; })) return "cancel " + r.error;
+      if ((await A.getOrders({})).data.length !== before) return "orders changed";
+      return fails(await A.patchPlan(draft.id, { status: "Approved" }), 409);
+    });
+    await check("approving creates one Pending order per line, then 409", async function () {
+      var before = (await A.getOrders({})).data.length;
+      var g = await A.generatePlan();
+      if (g.status !== 201) return "generate " + g.error;
+      var r = await A.patchPlan(g.data.id, { status: "Approved" });
+      if (!r.ok) return "approve " + r.error;
+      approved = r.data;
+      var all = (await A.getOrders({})).data;
+      if (approved.status !== "Approved" || !approved.approved_at || all.length !== before + g.data.orders.length) return "status or order count";
+      var bad = approved.orders.filter(function (l, i) {
+        var o = all.find(function (x) { return x.id === l.id; });
+        return !o || o.status !== "Pending" || l.status !== "Pending" || o.quantity !== g.data.orders[i].quantity || o.product_id !== l.product_id;
+      });
+      if (bad.length) return "line " + JSON.stringify(bad[0]);
+      return fails(await A.patchPlan(approved.id, { status: "Cancelled" }), 409);
+    });
+    await check("a plan order: Receive needs Approved, then adds its quantity to stock", async function () {
+      var line = approved.orders[0];
+      var early = fails(await A.patchOrder(line.id, { status: "Received" }), 409);
+      if (early) return "receiving a Pending order: " + early;
+      var saved = (await A.getInventory()).data.find(function (r) { return r.product_id === line.product_id; });
+      var risk = (await A.getRisk({})).data.items.find(function (i) { return i.product_id === line.product_id; });
+      var from = saved ? saved.on_hand : Math.round(risk.on_hand);
+      await A.patchOrder(line.id, { status: "Approved" });
+      var rec = await A.patchOrder(line.id, { status: "Received" });
+      if (!rec.ok) return "receive " + rec.error;
+      var after = (await A.getInventory()).data.find(function (r) { return r.product_id === line.product_id; });
+      if (!after || after.on_hand !== from + line.quantity) return "expected " + (from + line.quantity) + ", got " + (after && after.on_hand);
+      return (await A.getPlans()).data[0].orders[0].status === "Received" ? "" : "the plan line does not show the live status";
+    });
+    await check("plan history is newest first", async function () {
+      return need(await A.getPlans(), function (d) { return d.length === 2 && d[0].id > d[1].id && d[0].status === "Approved" && d[1].status === "Cancelled"; }, "wrong history");
+    });
+    await check("missing API key on a plan write gives 401; reading needs none", async function () {
+      var cfg = window.SHELFWATCH, kept = cfg.apiKey, said = "Missing or wrong API key";
+      cfg.apiKey = "";
+      try {
+        return fails(await A.generatePlan(), 401, said) || fails(await A.patchPlan(approved.id, { status: "Cancelled" }), 401, said) ||
+          need(await A.getPlans(), function (d) { return d.length === 2; }, "history changed");
+      } finally { cfg.apiKey = kept; }
+    });
+
     // The mock cannot answer 503, so a second copy of the real js/api.js runs in a hidden frame in server mode,
     // with fetch replaced by one that gives the status and body under test.
     var frame = document.createElement("iframe");
@@ -300,10 +373,11 @@
     var W = wire.contentWindow;
     var READS = { getHealth: [], getDisclaimer: [], getModelInfo: [], getProducts: [], getForecast: [pid], getMetrics: [], getErrorAnalysis: [],
       getIntelligence: [], getIntelligenceFor: [pid], getInventory: [], getOrders: [{ status: "Pending" }], getLineage: [], getFeatureAnalysis: [],
-      getTuning: [], getEvaluation: [], getBacktest: [pid], getExplain: [pid], getLogs: [] };
+      getTuning: [], getEvaluation: [], getBacktest: [pid], getExplain: [pid], getLogs: [], getPlans: [] };
     var READ_POSTS = { predict: [{ product_id: pid }], predictCustom: [{ recent_units: [] }], getRisk: [{}], simulate: [{}], getSensitivity: [{}] };
     var WRITES = { putInventory: ["PUT", [pid, { on_hand: 1 }]], deleteInventory: ["DELETE", [pid]], createOrder: ["POST", [{ product_id: pid, quantity: 1 }]],
-      patchOrder: ["PATCH", [1, { status: "Approved" }]], deleteOrder: ["DELETE", [1]] };
+      patchOrder: ["PATCH", [1, { status: "Approved" }]], deleteOrder: ["DELETE", [1]], generatePlan: ["POST", []],
+      patchPlan: ["PATCH", [1, { status: "Approved" }]] };
     async function sentBy(name, args) {
       W.sent.length = 0;
       await W.ShelfApi[name].apply(null, args);

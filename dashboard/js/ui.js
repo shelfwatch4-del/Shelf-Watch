@@ -164,6 +164,12 @@
     return badge("ostat " + s.toLowerCase(), [ORDERS[s] ? icon(ORDERS[s]) : null, s]);
   }
 
+  var PLANS = { Draft: "clock", Approved: "check", Cancelled: null };
+  function planStatus(s) {
+    if (!has(PLANS, s)) return plain(s);
+    return badge("ostat " + s.toLowerCase(), [PLANS[s] ? icon(PLANS[s]) : null, s]);
+  }
+
   var HTTP = {
     200: "OK", 201: "Created", 204: "No content", 400: "Bad request", 401: "No key", 404: "Not found", 405: "Not allowed",
     409: "Conflict", 422: "Invalid", 429: "Too many", 500: "Error", 503: "Down"
@@ -357,13 +363,14 @@
     ]);
   }
 
-  // docket({code, name, facts: [[label, value]], status, actions, idle, attrs}): one order as a card; idle is said when
-  // there is no action.
+  // docket({code, name, facts: [[label, value]], status, note, actions, idle, attrs}): one order as a card; note is one
+  // short sentence above the buttons; idle is said when there is no action.
   function docket(o) {
     return H("article", Object.assign({ class: "ocard", "data-test": "docket" }, o.attrs), [
       H("div", { class: "ocard-h" }, [code(o.code), o.status]),
       H("b", { class: "ocard-name", text: o.name }),
       H("dl", {}, o.facts.map(function (f) { return H("div", {}, [H("dt", { text: f[0] }), H("dd", {}, f[1])]); })),
+      o.note ? H("p", { class: "ocard-note", "data-test": "docket-note", text: o.note }) : null,
       o.actions && o.actions.length ? H("div", { class: "ocard-act" }, o.actions) : H("p", { class: "hint", text: o.idle || "No further actions" })
     ]);
   }
@@ -378,6 +385,23 @@
       var title = H("h4", { "aria-level": 3 }, [c.title, count]);
       if (!c.fold) return H("section", attrs, [title, list]);
       return H("details", Object.assign(attrs, { open: !!c.open }), [H("summary", { "data-test": "column-toggle" }, [icon("chev"), title]), list]);
+    }));
+  }
+
+  // ticket({title, status, body, actions, attrs}): a plan as a pick ticket with a perforated top edge.
+  function ticket(o) {
+    return H("section", Object.assign({ class: "ticket", "data-test": "ticket" }, o.attrs), [
+      H("div", { class: "ticket-perf", "aria-hidden": "true" }),
+      H("div", { class: "ticket-h" }, [H("h4", { "aria-level": 3, text: o.title }), o.status]),
+      o.body,
+      o.actions && o.actions.length ? H("div", { class: "ticket-act" }, o.actions) : null
+    ]);
+  }
+
+  // timeline({label, items: [{title, status, note, attrs}]}): events in the order given, each with its status.
+  function timeline(o) {
+    return H("ol", { class: "timeline", "aria-label": o.label, "data-test": "timeline" }, o.items.map(function (i) {
+      return H("li", Object.assign({ "data-test": "timeline-item" }, i.attrs), [H("b", { text: i.title }), i.status, H("span", { class: "hint", text: i.note })]);
     }));
   }
 
@@ -748,7 +772,7 @@
     S: S, num: num, card: card, statStrip: statStrip, callout: callout, guide: guide, risk: risk, stamp: stamp, cls: cls, xyz: xyz,
     pattern: pattern, lifecycle: lifecycle, lifecycleGlyph: lifecycleGlyph, group: group, orderStatus: orderStatus, httpChip: httpChip, gain: gain, flag: flag,
     notServed: notServed, barcode: barcode, code: code, button: button, segmented: segmented, slider: slider, stepper: stepper, coverBar: coverBar,
-    docket: docket, board: board, filterChips: filterChips,
+    docket: docket, board: board, planStatus: planStatus, ticket: ticket, timeline: timeline, filterChips: filterChips,
     glyphStrip: glyphStrip, pills: pills, classTiles: classTiles, spark: spark, search: search, ledger: ledger, drawer: drawer, dialog: dialog, toast: toast, state: state
   };
 })();

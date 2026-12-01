@@ -1,4 +1,4 @@
-/* Inventory manager: edit stock, raise and move purchase orders, with risk refreshed in place after
+/* Inventory manager: edit stock, raise and move purchase orders, run the weekly plan, with risk refreshed in place after
    every successful write. All data comes from ShelfApi (js/api.js). Writes are sent once and never
    retried; a busy flag blocks a second submit while one is in flight. Built with the kit (Shelf.ui,
    Shelf.pict), so inventory.html has body.kit. Risk, actions and cover are the API's: none is worked out here. */
@@ -29,6 +29,9 @@
   var OP_ORDER = ["approve", "receive", "cancel", "delete"];
   var NO_ORDERS = "No purchase orders yet";
   var COLUMNS = ["Pending", "Approved", "Received", "Cancelled"];
+  var PLAN_EXISTS = "A draft plan already exists for this week. Approve or cancel it first.";
+  var PLAN_STALE = "This plan is no longer a draft, so it cannot be changed. The latest plans are shown.";
+  var PLAN_WAIT = "Approve it first; Receive appears next."; // on a Pending order that came from a plan
 
   var root = document.getElementById("page-content");
   var cfg = window.SHELFWATCH = window.SHELFWATCH || { apiBase: "", apiKey: "" };
@@ -41,6 +44,8 @@
   var records = [];      // saved stock records
   var invById = {};      // the same, by product (lead time and service level for the edit form)
   var orders = [];
+  var plans = [];        // newest first
+  var planOf = {};       // order id -> the plan that made it
   var busy = false;
   var refocus = null;
   var lastWrite = null;  // "14:05" of the last successful write in this tab
@@ -131,9 +136,10 @@
   function say(text) { alertEl.textContent = ""; statusEl.textContent = text; }
   function warn(text) { statusEl.textContent = ""; alertEl.textContent = text; }
 
-  function friendly(r) {
+  // say409: plain words for a conflict, where the page knows better than the server's sentence.
+  function friendly(r, say409) {
     if (r.status === 401) return "The API key is missing or wrong. Enter it in the key box above.";
-    if (r.status === 409) return (r.error || "That change conflicts with the current data") + ". The tables have been refreshed.";
+    if (r.status === 409) return say409 || (r.error || "That change conflicts with the current data").replace(/\.+$/, "") + ". The tables have been refreshed.";
     if (r.status === 422) return "Those values are out of range. Check the highlighted fields.";
     if (r.status === 0 || r.status >= 500) return "The server is not reachable. Nothing was changed, try again.";
     return r.error || "The server did not accept that request.";
@@ -141,7 +147,7 @@
 
   /* ---------- data ---------- */
 
-  function setData(risk, inventory, orderList) {
+  function setData(risk, inventory, orderList, planList) {
     items = risk.items;
     riskParams = risk.params || {};
     riskById = {};
@@ -150,23 +156,27 @@
     invById = {};
     inventory.forEach(function (r) { invById[r.product_id] = r; });
     orders = orderList.slice().sort(function (a, b) { return b.id - a.id; });
+    plans = planList.slice().sort(function (a, b) { return b.id - a.id; });
+    planOf = {};
+    plans.forEach(function (p) { p.orders.forEach(function (line) { if (line.id !== null) planOf[line.id] = p.id; }); });
   }
 
   async function fetchAll() {
-    var out = await Promise.all([ShelfApi.getRisk({}), ShelfApi.getInventory(), ShelfApi.getOrders()]);
+    var out = await Promise.all([ShelfApi.getRisk({}), ShelfApi.getInventory(), ShelfApi.getOrders(), ShelfApi.getPlans()]);
     var bad = out.filter(function (r) { return !r.ok; })[0];
     if (bad) return { ok: false, error: bad.error };
-    return { ok: true, risk: out[0].data, inventory: out[1].data, orders: out[2].data };
+    return { ok: true, risk: out[0].data, inventory: out[1].data, orders: out[2].data, plans: out[3].data };
   }
 
   // Re-fetch everything and update the page in place. Never throws.
   async function refresh() {
     var r = await fetchAll();
     if (!r.ok) return r;
-    setData(r.risk, r.inventory, r.orders);
+    setData(r.risk, r.inventory, r.orders, r.plans);
     syncStats();
     syncStock();
     syncOrders();
+    syncPlan();
     return { ok: true };
   }
 
@@ -197,14 +207,17 @@
     return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
   }
 
-  // opts: ok(result, before) -> message; after() runs before the refresh; unsure = message for a network error.
+  // opts: ok(result, before) -> message; after(result) runs before the refresh; unsure = message for a network error;
+  // say409 = message for a conflict.
   async function write(call, opts) {
     if (busy) return null;
     setBusy(true);
     var before = levels();
     var r = await call();
     if (!r.ok) {
-      warn(r.status === 0 && opts.unsure ? opts.unsure : friendly(r));
+      var problem = r.status === 0 && opts.unsure ? opts.unsure : friendly(r, opts.say409);
+      warn(problem);
+      if (r.status === 401 || r.status === 409) U.toast(problem, "error", true); // quiet: the alert line announces it
       if (r.status === 409 || r.status === 404 || r.status === 0 || r.status >= 500) await refresh();
       setBusy(false);
       if (r.status === 401) { refocus = null; keyInput.focus(); }
@@ -566,9 +579,11 @@
   }
 
   function orderDocket(o) {
+    var plan = planOf[o.id];
     return U.docket({
       code: o.product_id, name: names[o.product_id] || o.product_id, status: U.orderStatus(o.status),
-      facts: [["Quantity", fmt(o.quantity) + " units"], ["Order", "No. " + o.id], ["Note", o.supplier_note || "None"], ["Updated", updated(o)]],
+      facts: [["Quantity", fmt(o.quantity) + " units"], ["Order", "No. " + o.id]].concat(plan ? [["Plan", "No. " + plan]] : [], [["Note", o.supplier_note || "None"], ["Updated", updated(o)]]),
+      note: plan && o.status === "Pending" ? PLAN_WAIT : null,
       actions: orderButtons(o, true),
       attrs: { "data-test": "order-row", "aria-label": "Order " + o.id + ", " + o.status, dataset: { id: o.id, sig: orderSig(o) } }
     });
@@ -692,14 +707,152 @@
     ui.ordersHost = el("div", { "data-test": "orders-view" });
     ui.ordersHeadline = headline("orders-headline", ordersHeadline());
     ui.boardNote = el("p", { class: "hint iv-lead", id: "iv-board-note", "data-test": "board-note", text: "The Table view lists the same orders as a table, with the same actions." });
+    ui.viewToggle = toggle;
     var card = ui.ordersCard = block("orders-panel", {
-      loc: "V3-01", title: "Purchase orders", sourceTables: "purchase_orders",
+      loc: "V4-01", title: "Purchase orders", sourceTables: "purchase_orders",
       actions: [toggle, U.button({ kind: "small", icon: "down", text: "Export orders to CSV", test: "export-orders", onClick: exportCsv })],
       body: [ui.ordersHeadline, ui.boardNote, ui.ordersHost]
     });
     card.addEventListener("click", onOrdersClick);
     rememberOrders();
     drawOrders();
+    return card;
+  }
+
+  /* ---------- weekly plan ---------- */
+
+  function counted(n, noun) { return fmt(n) + " " + noun + (n === 1 ? "" : "s"); }
+  function weekOf(p) { return "week of " + Shelf.formatDate(p.week_start); }
+
+  function planHeadline() {
+    var p = plans[0];
+    if (!p) return "No weekly plan yet.";
+    var n = p.orders.length, units = p.orders.reduce(function (sum, l) { return sum + l.quantity; }, 0);
+    var size = counted(n, "line") + ", " + counted(units, "unit");
+    if (p.status === "Cancelled") return "The plan for the " + weekOf(p) + " was cancelled. No orders were created from it.";
+    if (p.status === "Approved") return "The plan for the " + weekOf(p) + " is approved: " + size + ".";
+    if (!n) return "The draft plan for the " + weekOf(p) + " has no lines: no product needs ordering.";
+    return "Draft plan for the " + weekOf(p) + ": " + size + " to order.";
+  }
+
+  // A draft's lines carry no action in the API, so the stamp is today's risk check. Afterwards a line shows its status,
+  // because the ordered products would then mostly read Hold.
+  function planLedger(p) {
+    var last = p.status === "Draft"
+      ? { key: "action", label: "Action now", sort: false, render: function (v, line) { var i = riskById[line.product_id]; return U.stamp(i && i.action, { small: true }); } }
+      : { key: "status", label: "Order status", render: function (v) { return U.orderStatus(v); } };
+    return U.ledger({
+      columns: [
+        { key: "product_id", label: "Product", type: "name", render: function (v, line) { return productCell(v, line.description || names[v] || ""); } },
+        { key: "quantity", label: "Quantity (units)", type: "num", render: function (v) { return el("span", { class: "iv-qty" }, [el("span", { text: fmt(v) }), P.miniCartons(v)]); } },
+        last
+      ],
+      rows: p.orders, total: p.orders.length, countLabel: "lines", rowKey: "product_id", naturalSort: true, caption: "Lines of plan " + p.id,
+      rowAttrs: function () { return { "data-test": "plan-line" }; },
+      empty: { title: "No lines", text: p.status === "Draft" ? "No product needed ordering when this plan was generated." : "This plan has no order lines." }
+    });
+  }
+
+  function planTicket(p) {
+    var draft = p.status === "Draft", none = !p.orders.length;
+    var actions = draft ? [
+      actButton("approve-plan", { kind: "primary", text: "Approve plan", disabled: none, title: none ? "No lines to approve" : null }),
+      actButton("cancel-plan", { text: "Cancel plan" })
+    ] : [];
+    if (!none) actions.push(actButton("export-plan", { icon: "down", text: "Export plan to CSV" }));
+    return U.ticket({
+      title: "Plan No. " + p.id + ", " + weekOf(p), status: U.planStatus(p.status), body: planLedger(p), actions: actions,
+      attrs: { "aria-label": "Plan " + p.id + ", " + p.status, dataset: { id: p.id } }
+    });
+  }
+
+  function planHistory() {
+    return U.timeline({
+      label: "Plan history, newest first",
+      items: plans.map(function (p) {
+        return {
+          title: Shelf.formatDate(p.created_at), status: U.planStatus(p.status),
+          note: "Plan No. " + p.id + ", " + weekOf(p) + ", " + counted(p.orders.length, "line"), attrs: { dataset: { id: p.id } }
+        };
+      })
+    });
+  }
+
+  // Redrawn only when what it shows has changed, so that a stock edit does not reset the ledger's sorting for nothing.
+  function drawPlan() {
+    var p = plans[0];
+    var sig = JSON.stringify([plans, p && p.orders.map(function (l) { var i = riskById[l.product_id]; return i && i.action; })]);
+    if (sig === ui.planSig) return;
+    ui.planSig = sig;
+    if (!p) { ui.planHost.replaceChildren(U.state({ kind: "empty", title: "No weekly plan yet", text: "Generate a plan to list what to order this week." })); return; }
+    ui.planHost.replaceChildren(planTicket(p), el("h4", { class: "micro", "aria-level": 3, text: "Plan history" }), planHistory());
+  }
+
+  function syncPlan() {
+    drawPlan();
+    retell(ui.planHeadline, planHeadline());
+  }
+
+  // Back to the button that was used; if it has gone, to the card's title.
+  function focusPlan(act) {
+    return function () {
+      var b = ui.planCard.querySelector('button[data-act="' + q(act) + '"]:not(:disabled)');
+      (b || ui.planCard.title3).focus();
+    };
+  }
+
+  // The new orders are shown on the Board. The saved choice of view is left as it is.
+  function showBoard() {
+    if (view === "board") return;
+    view = "board";
+    ui.viewToggle.set(view);
+    drawOrders();
+  }
+
+  function onApproved(r) {
+    var ids = r.data.orders.map(function (l) { return l.id; });
+    if (!ids.length) return;
+    showBoard();
+    refocus = focusRow(ui.ordersHost, "order-row", Math.max.apply(null, ids), "approve", ui.ordersCard.title3); // the top new docket
+  }
+
+  function approvedMessage(r) {
+    var made = r.data.orders, pending = made.every(function (l) { return l.status === "Pending"; });
+    return "Plan " + r.data.id + " approved: " + counted(made.length, "order") + (pending ? " created as Pending. Approve each one on the board, then receive it." : " created. They are on the board.");
+  }
+
+  function onPlanClick(e) {
+    var btn = e.target.closest("button[data-act]");
+    if (!btn || busy || btn.disabled) return;
+    var act = btn.dataset.act, p = plans[0];
+    if (act === "export-plan") return exportPlan(p);
+    if (act === "cancel-plan" && !window.confirm("Cancel plan No. " + p.id + "? No orders will be created from it.")) return;
+    refocus = focusPlan(act);
+    if (act === "generate-plan") {
+      write(function () { return ShelfApi.generatePlan(); }, {
+        say409: PLAN_EXISTS,
+        unsure: "No answer from the server, so the plan may or may not have been created. The plans have been refreshed: check before trying again.",
+        ok: function (r) { return "Draft plan " + r.data.id + " generated with " + counted(r.data.orders.length, "line") + ". Check it, then approve or cancel it."; }
+      });
+    } else if (act === "cancel-plan") {
+      write(function () { return ShelfApi.patchPlan(p.id, { status: "Cancelled" }); }, {
+        say409: PLAN_STALE, ok: function () { return "Plan " + p.id + " cancelled. No orders were created."; }
+      });
+    } else if (act === "approve-plan") {
+      write(function () { return ShelfApi.patchPlan(p.id, { status: "Approved" }); }, { say409: PLAN_STALE, after: onApproved, ok: approvedMessage });
+    }
+  }
+
+  function planCard() {
+    ui.planHost = el("div", { class: "iv-plan", "data-test": "plan-view" });
+    ui.planHeadline = headline("plan-headline", planHeadline());
+    var card = ui.planCard = block("plan-panel", {
+      loc: "V3-01", title: "Weekly plan", sourceTables: ["replenishment_plans", "plan_lines", "purchase_orders"],
+      actions: [actButton("generate-plan", { kind: "small", text: "Generate plan" })],
+      body: [ui.planHeadline, el("p", { class: "hint iv-lead", text: "A plan lists every product to order now or soon. Approving it creates one Pending order for each line." }), ui.planHost]
+    });
+    card.addEventListener("click", onPlanClick);
+    drawPlan();
     return card;
   }
 
@@ -761,7 +914,7 @@
       if (e.target === qty) drawCartons();
     });
     drawCartons();
-    var card = block("create-panel", { loc: "V4-01", title: "Create order", source: false, body: createForm });
+    var card = block("create-panel", { loc: "V5-01", title: "Create order", source: false, body: createForm });
     card.classList.add("iv-docket");
     return card;
   }
@@ -775,20 +928,32 @@
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
 
-  function exportCsv() {
-    if (!orders.length) { warn("There are no orders to export yet."); return; }
-    var cols = ["id", "product_id", "description", "quantity", "supplier_note", "status", "created_at", "updated_at"];
-    var lines = [cols.join(",")].concat(orders.slice().sort(function (a, b) { return a.id - b.id; }).map(function (o) {
-      return cols.map(function (c) { return csvCell(c === "description" ? names[o.product_id] : o[c]); }).join(",");
+  function saveCsv(file, cols, rows) {
+    var lines = [cols.join(",")].concat(rows.map(function (row) {
+      return cols.map(function (c) { return csvCell(row[c]); }).join(",");
     }));
     var blob = new Blob(["﻿" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
     var url = URL.createObjectURL(blob);
-    var a = el("a", { href: url, download: "shelfwatch-orders-" + new Date().toISOString().slice(0, 10) + ".csv" });
+    var a = el("a", { href: url, download: file });
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    say("Exported " + orders.length + (orders.length === 1 ? " order" : " orders") + " to CSV.");
+  }
+
+  function exportCsv() {
+    if (!orders.length) { warn("There are no orders to export yet."); return; }
+    var rows = orders.slice().sort(function (a, b) { return a.id - b.id; }).map(function (o) { return Object.assign({}, o, { description: names[o.product_id] }); });
+    saveCsv("shelfwatch-orders-" + new Date().toISOString().slice(0, 10) + ".csv",
+      ["id", "product_id", "description", "quantity", "supplier_note", "status", "created_at", "updated_at"], rows);
+    say("Exported " + counted(orders.length, "order") + " to CSV.");
+  }
+
+  // The columns of FR-W-4. Built here, not taken from the server's export, so that formula cells are defused.
+  function exportPlan(p) {
+    var rows = p.orders.map(function (l) { return Object.assign({}, l, { description: l.description || names[l.product_id] }); });
+    saveCsv("shelfwatch-plan-" + p.id + ".csv", ["product_id", "description", "quantity", "status"], rows);
+    say("Exported plan " + p.id + " (" + counted(rows.length, "line") + ") to CSV.");
   }
 
   /* ---------- page ---------- */
@@ -827,7 +992,7 @@
     if (!res[0].ok) { root.replaceChildren(U.state({ kind: "error", text: res[0].error || "Products could not be loaded.", action: start })); return; }
     if (!res[1].ok) { root.replaceChildren(U.state({ kind: "error", text: res[1].error || "Stock data could not be loaded.", action: start })); return; }
     res[0].data.forEach(function (p) { names[p.product_id] = p.description; });
-    setData(res[1].risk, res[1].inventory, res[1].orders);
+    setData(res[1].risk, res[1].inventory, res[1].orders, res[1].plans);
 
     statusEl = el("div", { class: "iv-msg ok", id: "inv-status", "data-test": "inv-status", role: "status", "aria-live": "polite" });
     alertEl = el("div", { class: "iv-msg err", id: "inv-alert", "data-test": "inv-alert", role: "alert" });
@@ -837,6 +1002,7 @@
       ui.stats,
       keyCard(),
       stockCard(),
+      planCard(),
       ordersCard(),
       createCard(res[0].data)
     );

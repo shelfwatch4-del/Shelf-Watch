@@ -14,7 +14,7 @@ Each card follows the same order: a few numbers you can scan, one plain sentence
 
 ### Seven rules
 
-1. **One story per card.** Every card that shows data opens with a headline sentence computed from that data ("Next week is forecast at 902 units, below the 12-week average of 1,205"). Never a generic sentence. A sentence is said once on a page: where a section band already says it, the card under it says something shorter. Cards that show no data (fixed text, forms, controls: H1-01, H2-01 to H2-04, P1-01, P3-01, V1-01, V4-01) need none.
+1. **One story per card.** Every card that shows data opens with a headline sentence computed from that data ("Next week is forecast at 902 units, below the 12-week average of 1,205"). Never a generic sentence. A sentence is said once on a page: where a section band already says it, the card under it says something shorter. Cards that show no data (fixed text, forms, controls: H1-01, H2-01 to H2-04, P1-01, P3-01, V1-01, V5-01) need none.
 2. **Colour has three jobs only:** risk (red, orange, green), feature groups (five fixed hues, only where features are discussed), and the accent (safety yellow = "this one", the served model, the thing to act on). Everything else is ink, steel and shape.
 3. **Word plus shape for every class.** Risk has ▲ ◆ ●, ABC has solid, underlined and dashed tiles, XYZ has a line glyph, demand pattern has a bar glyph, lifecycle has an arrow. Nothing depends on colour alone.
 4. **Use the width.** Pages run up to 1440 px on a 12-column grid. Charts take 8 columns and the reading guide takes 4. There are no thin columns of text in the middle of empty space.
@@ -129,7 +129,7 @@ Rules: sentence case everywhere. **Every number a page prints goes through `Shel
 | Home | H1-01 What if, H1-02 What to order, H1-03 The shelf; H2-01 How it works, H2-02 Who this is for, H2-03 Where it is used, H2-04 Live API and Kaggle |
 | Predict | P1-01 Forecast and order, P1-02 result; P2-01 weekly chart, P2-02 Stock against the rule, P2-03 delivery; P3-01 What if?, P3-02 Now vs What-if |
 | Product intelligence | I1-01, I1-02, I2-01 |
-| Inventory manager | V1-01 API key, V2-01 Stock ledger, V3-01 Purchase orders, V4-01 Create order |
+| Inventory manager | V1-01 API key, V2-01 Stock ledger, V3-01 Weekly plan, V4-01 Purchase orders, V5-01 Create order |
 | Analysis | A1-01 to A8-02, the first digit is the section |
 
 Pages declare an empty icon (`<link rel="icon" href="data:,">`), so the browser asks for no file.
@@ -199,7 +199,11 @@ A row of tiles joined by 1 px rules. Each tile has a micro label (with an icon i
 
 - **Detail row**: one full-width row may be open under a ledger row (the inline stock editor). It stays under its row through sorting and updates; below 760 px it is a card of its own.
 - **Cover bar**: weeks of cover on a fixed scale of 0 to 8 weeks with the lead time as a mark. Below the lead time it is hatched red and says "below"; the caller passes the API's answer, the component compares nothing. In the stock ledger it takes the spare width: at least 120 px of track above 1240 px, at least 96 px from 761 to 1240 px, the full card on a phone.
-- **Order docket and board**: a docket is one order as a card (code, status, name, quantity, number, note, updated, buttons). The board sets dockets in columns; a column may be folded under its title and count. At 760 px and below the columns stack.
+- **Order docket and board**: a docket is one order as a card (code, status, name, quantity, number, note, updated, buttons), with room for one short sentence above the buttons. The board sets dockets in columns; a column may be folded under its title and count. At 760 px and below the columns stack.
+- **Pick ticket** (`Shelf.ui.ticket`): one plan as a ticket with a perforated top edge: a title (heading level 3), a plan status stamp, the lines as a ledger, and a button row under a dashed rule.
+- **Plan status stamp** (`Shelf.ui.planStatus`): Draft (dashed, clock), Approved (ink, check), Cancelled (struck through, muted), in the order status look.
+- **Timeline** (`Shelf.ui.timeline`): a ruled list in the order given, each entry with a date, a status stamp and one line of facts (the line count). Nothing moves.
+- **Mini cartons** (`Shelf.pict.miniCartons`): up to five small cartons and "+N" beside a quantity (Home pick list, plan ticket). Decoration only (`aria-hidden`); the number is the answer.
 
 ### 6.7 Drawer, dialog, toast, states [05, 08]
 - **Dialog** (`Shelf.ui.dialog`): 480 px at most, in the middle, 2 px ink edge and a hard shadow, above the drawer. The page and any drawer are inert behind it, Tab stays inside, Esc (only the dialog), the scrim and Close shut it, and focus goes back. Used for the keyboard shortcuts.
@@ -354,12 +358,12 @@ Every element filters the same table: matrix cell, chips, search. The count line
 [ STOCK ledger: search (/) · risk chips                                                      ]
 [ product · forecast · on hand · cover bar (weeks of cover vs lead time) · risk · stamp · source · Edit ]
 [  inline editor row with steppers; mini BIN GAUGE preview while editing ]
+[ WEEKLY PLAN: Generate | pick ticket: lines ledger, Approve, Cancel, Export CSV | history timeline ]
 [ ORDERS: view toggle Board | Table ]
 [  Board: Pending → Approved → Received columns of order dockets (Cancelled collapsed); ]
 [  actions on each docket; the card moves with a short slide after a successful write   ]
 [  Table: the existing ledger with the same buttons (CSV export, keyboard)             ]
 [ Create order docket: product select, qty stepper with mini CARTONS preview, note ]
-[ Weekly plan (F13): pick ticket with perforated edge, lines ledger, Approve stamp, history timeline ]
 ```
 The same handlers and `data-test` hooks serve Board and Table, and only the view shown is in the page. **Board is the first view**; the choice is remembered in `localStorage`. The Table is the accessible alternative: the Board's `aria-describedby` text points to it.
 
@@ -369,7 +373,9 @@ Rules of this page (Task R8):
 - **Preview gauge** in the editor: the typed stock; the API's risk colour only while every figure equals the saved one; the forecast and reorder lines only for the saved lead time and service level. The page works out no risk.
 - **Board dockets** show only the allowed actions; the Table shows all four, each disabled one with its reason.
 - **Search and risk chips** choose which stock rows are drawn, by code or description and by the API's risk class. The headline and the stats still cover every product, and the row being edited always stays, with its form.
-- The weekly plan (F13) is not built yet.
+- **Weekly plan** (Task F13a): the ticket shows the newest plan, the timeline every plan, newest first. A Draft line shows the action from today's risk check ("Action now", because a plan line carries none); an Approved or Cancelled plan shows each line's status. Approve and Cancel are for a Draft only; the CSV is built in the page (`product_id, description, quantity, status`) with the same formula defusing as the orders export.
+- **After a plan is approved** the new orders are on the Board (shown even if the Table was chosen; the saved choice stays). A docket's buttons depend only on the order's status: Pending offers Approve, Approved offers Receive. A Pending order from a plan says "Approve it first; Receive appears next."
+- **401 and 409** show in the alert line, which announces them, and as a quiet toast.
 
 ### Analysis (`analysis.html`): step 7, trust the numbers
 Layout: aisle index (sticky, numbered, with a status dot per section: loaded, empty, error) plus content. Each section opens with a **section band**: outlined number, title, the takeaway sentence and a stat strip of 3–4 numbers. After that come the cards.
@@ -445,10 +451,10 @@ dashboard/
   js/ui.js                  Shelf.ui: card, stat, statStrip, callout, guide, spec, risk, stamp, cls, xyz, pattern,
                             lifecycle, group, orderStatus, httpChip, gain, flag, barcode, button, segmented, slider,
                             filterChips, search, glyphStrip, pills, classTiles, spark, ledger(table spec), drawer, toast,
-                            state(loading|empty|error), code, stepper, coverBar, docket, board
+                            state(loading|empty|error), code, stepper, coverBar, docket, board, planStatus, ticket, timeline
   js/charts.js              Shelf.charts: scales, hatch, frame (resize redraw), scanner, asTable toggle, forecast, hbars, diverging,
                             lollipop, waterfall, beeswarm, columns, bullet, replay, calendar (niceTicks: js/common.js)
-  js/pictograms.js          Shelf.pict: cartons, chanceGrid, binGauge, leadRoad, abcXyzMatrix, balance, funnel,
+  js/pictograms.js          Shelf.pict: cartons, miniCartons, chanceGrid, binGauge, leadRoad, abcXyzMatrix, balance, funnel,
                             conveyor, shelfBin (route map: js/common.js, class glyphs: js/ui.js)
   js/common.js              the shell, Shelf.el, formatNumber, formatDate, niceTicks
   js/api.js, labels.js      the API client with its mock, and display labels

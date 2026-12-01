@@ -807,6 +807,19 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
 .ocard-act{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px dashed var(--ln)}
 .ocard>p{margin:0}
 @media (max-width:760px){.bcol{flex-basis:100%}}
+.ostat.draft{border-style:dashed;color:var(--ink)}
+.ocard .ocard-note{font-size:13px;font-weight:600}
+/* Pick ticket, mini cartons and timeline (kit 05) */
+.ticket{display:grid;gap:12px;min-width:0;padding:0 14px 14px;border:1.5px solid var(--ink);border-top:0;background:var(--pn2)}
+.ticket-perf{height:12px;margin:0 -14px;background:radial-gradient(circle at 6px -2px,var(--pn) 5px,transparent 5.5px) 0 0/16px 12px repeat-x}
+.ticket-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.ticket-h h4{margin:0;font:800 20px var(--f-display);text-transform:uppercase;letter-spacing:.04em}
+.ticket-act{display:flex;flex-wrap:wrap;gap:10px;padding-top:12px;border-top:2px dashed var(--ln)}
+.minis{display:inline-flex;align-items:center;gap:1px;color:var(--ink);font:700 11px var(--f-mono)}
+.minis svg{width:14px;height:14px}
+.timeline{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--ln)}
+.timeline li{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 0}
+.timeline li::before{content:"";position:absolute;left:-24px;width:10px;height:10px;background:var(--pn);border:2px solid var(--ink)}
 </style>
 </head>
 <body>
@@ -1106,6 +1119,20 @@ button.bin{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry
               <section class="bcol"><h4>Received<span class="n">0</span></h4><div class="bcol-list"><p class="hint">No received orders</p></div></section>
               <details class="bcol fold"><summary><svg class="ic"><use href="#i-chev"/></svg><h4>Cancelled<span class="n">1</span></h4></summary><div class="bcol-list"><p class="hint">Cancelled dockets are listed here.</p></div></details>
             </div>
+          </div></div>
+        <div class="card reveal"><div class="card-tape"><span class="loc">A5-04</span><h3>Pick ticket, mini cartons and timeline</h3></div>
+          <div class="card-body stack">
+            <section class="ticket" aria-label="Sample plan">
+              <div class="ticket-perf" aria-hidden="true"></div>
+              <div class="ticket-h"><h4>Sample plan, week of 5 Dec 2011</h4><span class="ostat draft"><svg class="ic"><use href="#i-clock"/></svg>Draft</span></div>
+              <div class="tscroll"><table class="ledger"><thead><tr><th>Product</th><th class="num">Quantity (units)</th><th>Action now</th></tr></thead>
+                <tbody><tr><td class="name" data-label="Product">SMALL POPCORN HOLDER</td><td class="num" data-label="Quantity (units)">600 <span class="minis" aria-hidden="true"><svg class="ic"><use href="#i-carton"/></svg><svg class="ic"><use href="#i-carton"/></svg><svg class="ic"><use href="#i-carton"/></svg><svg class="ic"><use href="#i-carton"/></svg><svg class="ic"><use href="#i-carton"/></svg><span>+1</span></span></td><td data-label="Action now"><span class="stamp sm now">Order now</span></td></tr></tbody></table></div>
+              <div class="ticket-act"><button class="btn btn-primary" type="button">Approve plan</button><button class="btn" type="button">Cancel plan</button><button class="btn" type="button">Export plan to CSV</button></div>
+            </section>
+            <ol class="timeline" aria-label="Plan history, sample">
+              <li><b>1 Dec 2026</b><span class="ostat draft"><svg class="ic"><use href="#i-clock"/></svg>Draft</span><span class="hint">Plan No. 2, 1 line</span></li>
+              <li><b>24 Nov 2026</b><span class="ostat approved"><svg class="ic"><use href="#i-check"/></svg>Approved</span><span class="hint">Plan No. 1, 4 lines</span></li>
+            </ol>
           </div></div>
       </section>
 

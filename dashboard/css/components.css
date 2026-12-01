@@ -162,6 +162,7 @@
 .ostat.approved{color:var(--ink)}
 .ostat.received{background:var(--lo-t);border-color:var(--lo-t);color:var(--pn)}
 .ostat.cancelled{color:var(--mu);border-color:var(--ln);text-decoration:line-through}
+.ostat.draft{border-style:dashed;color:var(--ink)}
 .http{display:inline-block;padding:1px 7px;font:700 12px/1.5 var(--f-mono);border:1.5px solid}
 .http.s2{color:var(--lo-t)} .http.s4{color:var(--me-t)} .http.s5{color:var(--hi-t)}
 .gain{display:inline-flex;align-items:center;gap:5px;font-weight:600;font-size:13.5px;white-space:nowrap}
@@ -206,7 +207,17 @@
 .ocard dd{margin:0;font-size:14px;overflow-wrap:anywhere}
 .ocard-act{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px dashed var(--ln)}
 .ocard>p{margin:0}
+.ocard .ocard-note{font-size:13px;font-weight:600}
 @media (max-width:760px){.bcol{flex-basis:100%}}
+/* Pick ticket and timeline (kit 05) */
+.ticket{display:grid;gap:12px;min-width:0;padding:0 14px 14px;border:1.5px solid var(--ink);border-top:0;background:var(--pn2)}
+.ticket-perf{height:12px;margin:0 -14px;background:radial-gradient(circle at 6px -2px,var(--pn) 5px,transparent 5.5px) 0 0/16px 12px repeat-x}
+.ticket-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.ticket-h h4{margin:0;font:800 20px var(--f-display);text-transform:uppercase;letter-spacing:.04em}
+.ticket-act{display:flex;flex-wrap:wrap;gap:10px;padding-top:12px;border-top:2px dashed var(--ln)}
+.timeline{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--ln)}
+.timeline li{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 0}
+.timeline li::before{content:"";position:absolute;left:-24px;width:10px;height:10px;background:var(--pn);border:2px solid var(--ink)}
 /* Reading aids (kit 04) */
 .callout{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:start;padding:14px 16px;border:1px solid var(--ln);background:var(--pn);position:relative}
 .callout .badge{grid-row:span 2;display:grid;place-items:center;width:34px;height:34px;background:var(--y);color:var(--on-y)}

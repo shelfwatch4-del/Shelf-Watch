@@ -41,6 +41,14 @@
     return node;
   }
 
+  // A few small cartons beside a number that is already shown (same carton sizes, at most five, then "+N").
+  function miniCartons(units) {
+    var per = units >= 300 ? 100 : 10, n = Math.max(0, Math.ceil(units / per)), shown = Math.min(n, 5), kids = [];
+    for (var i = 0; i < shown; i++) kids.push(Shelf.icon("carton"));
+    if (n > shown) kids.push(H("span", { text: "+" + (n - shown) }));
+    return H("span", { class: "minis", "aria-hidden": "true", "data-test": "mini-cartons" }, kids);
+  }
+
   // chanceGrid(0.18): 4 of 20 squares and node.sentence "About 4 in 20 weeks like this one would run out."
   function chanceGrid(p) {
     var known = !(p === null || p === undefined || p === "") && isFinite(p), k = known ? Math.max(0, Math.min(20, Math.round(Number(p) * 20))) : 0, cells = [];
@@ -260,7 +268,7 @@
   }
 
   Shelf.pict = {
-    cartons: cartons, chanceGrid: chanceGrid, binGauge: binGauge, leadRoad: leadRoad, abcXyzMatrix: abcXyzMatrix, balance: balance, funnel: funnel,
+    cartons: cartons, miniCartons: miniCartons, chanceGrid: chanceGrid, binGauge: binGauge, leadRoad: leadRoad, abcXyzMatrix: abcXyzMatrix, balance: balance, funnel: funnel,
     conveyor: conveyor, shelfBin: shelfBin
   };
 })();

@@ -74,7 +74,7 @@
   /* ---------- mock adapter (only used when apiBase is "mock") ---------- */
 
   var fixtureCache = {};
-  var mockState = null; // inventory and orders, changed in memory by mock writes
+  var mockState = null; // inventory, orders and plans, changed in memory by mock writes
 
   async function fixture(name, signal) {
     if (!fixtureCache[name]) {
@@ -87,7 +87,7 @@
 
   async function state(signal) {
     if (!mockState) {
-      mockState = { inventory: await fixture("inventory", signal), orders: await fixture("orders", signal) };
+      mockState = { inventory: await fixture("inventory", signal), orders: await fixture("orders", signal), plans: [] };
     }
     return mockState;
   }
@@ -247,6 +247,52 @@
     } };
   }
 
+  /* Weekly plans, as api/crud_plans.py keeps them: a Draft holds proposed lines; approving it creates one Pending order
+     per line. MOCK MODE ONLY. */
+
+  // A plan as the API returns it. An Approved plan lists its orders that still exist; any other lists its proposed lines.
+  function planView(st, p) {
+    var names = {}, made = p.status === "Approved";
+    p.lines.forEach(function (l) { names[l.product_id] = l.description; });
+    var rows = made ? p.made.filter(function (o) { return st.orders.indexOf(o) >= 0; }) : p.lines;
+    return {
+      id: p.id, week_start: p.week_start, status: p.status, note: null, created_at: p.created_at, approved_at: p.approved_at,
+      orders: rows.map(function (r) {
+        return { id: made ? r.id : null, product_id: r.product_id, description: names[r.product_id], quantity: r.quantity, status: made ? r.status : p.status };
+      })
+    };
+  }
+
+  async function mockGenerate(signal) {
+    var inp = await mockInputs(signal), st = await state(signal), week = inp.rows[0].week_start;
+    var draft = st.plans.find(function (p) { return p.week_start === week && p.status === "Draft"; });
+    if (draft) return fail(409, "A Draft plan (#" + draft.id + ") already exists for week " + week + ".");
+    var lines = mockRisk(inp.rows, riskParams({}), inp.overrides, inp.open).filter(function (i) {
+      return (i.action === "ORDER_NOW" || i.action === "ORDER_SOON") && i.recommended_order_qty > 0;
+    }).map(function (i) { return { product_id: i.product_id, description: i.description, quantity: i.recommended_order_qty }; });
+    var plan = { id: nextId(st.plans), week_start: week, status: "Draft", created_at: now(), approved_at: null, lines: lines, made: [] };
+    st.plans.push(plan);
+    return { status: 201, data: planView(st, plan) };
+  }
+
+  async function mockPatchPlan(id, body, signal) {
+    var st = await state(signal), to = body && body.status;
+    if (to !== "Approved" && to !== "Cancelled") return fail(422, "Out of range");
+    var plan = st.plans.find(function (p) { return p.id === id; });
+    if (!plan) return fail(404, "Plan #" + id + " not found.");
+    if (plan.status !== "Draft") return fail(409, "Invalid plan status transition from '" + plan.status + "' to '" + to + "'. Only a Draft plan can become Approved or Cancelled.");
+    if (to === "Approved") {
+      plan.lines.forEach(function (l) {
+        var t = now(), order = { id: nextId(st.orders), product_id: l.product_id, quantity: l.quantity, supplier_note: null, status: "Pending", created_at: t, updated_at: t };
+        st.orders.push(order);
+        plan.made.push(order);
+      });
+      plan.approved_at = now();
+    }
+    plan.status = to;
+    return { status: 200, data: planView(st, plan) };
+  }
+
   // Returns {status, data} or {status, detail}. Mirrors the status codes in CONTRACTS_ADDENDUM.md.
   async function mockRoute(method, path, query, body, write, signal) {
     var m;
@@ -270,6 +316,10 @@
           return (!query.status || o.status === query.status) && (!query.product_id || o.product_id === query.product_id);
         });
         return { status: 200, data: clone(orders) };
+      }
+      if (path === "/api/plans") {
+        var kept = await state(signal);
+        return { status: 200, data: kept.plans.map(function (p) { return planView(kept, p); }).reverse() };
       }
       if (path === "/api/analysis/lineage") return { status: 200, data: await fixture("analysis/lineage", signal) };
       if (path === "/api/analysis/features") return { status: 200, data: await fixture("analysis/features", signal) };
@@ -345,6 +395,7 @@
           features_used: ["units_lag_1", "units_lag_2", "units_lag_3", "units_lag_4", "rolling_mean_4"],
           notes: "Mock mode: 4-week moving average. Prices, orders and customers were not used." } };
       }
+      if (path === "/api/plans/generate") return mockGenerate(signal);
       if (path === "/api/orders") {
         if (!body || !body.product_id || !Number.isInteger(body.quantity) || body.quantity <= 0) return fail(422, "Out of range");
         var st1 = await state(signal), t = now();
@@ -371,6 +422,8 @@
       st3.inventory.splice(k, 1);
       return { status: 204, data: null };
     }
+
+    if (method === "PATCH" && (m = path.match(/^\/api\/plans\/(\d+)$/))) return mockPatchPlan(Number(m[1]), body, signal);
 
     if ((method === "PATCH" || method === "DELETE") && (m = path.match(/^\/api\/orders\/(\d+)$/))) {
       var st4 = await state(signal), idx = st4.orders.findIndex(function (o) { return o.id === Number(m[1]); });
@@ -480,6 +533,9 @@
     createOrder: function (body) { return call("POST", "/api/orders", { body: body, write: true }); },
     patchOrder: function (id, body) { return call("PATCH", "/api/orders/" + enc(id), { body: body, write: true }); },
     deleteOrder: function (id) { return call("DELETE", "/api/orders/" + enc(id), { write: true }); },
+    getPlans: function () { return call("GET", "/api/plans"); },
+    generatePlan: function () { return call("POST", "/api/plans/generate", { write: true }); },
+    patchPlan: function (id, body) { return call("PATCH", "/api/plans/" + enc(id), { body: body, write: true }); },
     getLineage: function () { return call("GET", "/api/analysis/lineage"); },
     getFeatureAnalysis: function () { return call("GET", "/api/analysis/features"); },
     getTuning: function () { return call("GET", "/api/analysis/tuning"); },

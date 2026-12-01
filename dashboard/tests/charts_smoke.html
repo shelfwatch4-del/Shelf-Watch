@@ -342,6 +342,8 @@ window.addEventListener("error", function (e) { if (!/ResizeObserver/.test(e.mes
     check("cartons: the cut is the fill's own edge, inside the outline, drawn like it in both themes", !bad.length, bad.join("; "));
     check("cartons: an empty outlined box shows beside the filled part", getComputedStyle(one(G.cartons, "carton-part").querySelector(".box-rest")).stroke !== "none");
     check("cartons: many cartons end in words", all(P.cartons(9000), "carton").length === 40 && /\+ 50 more/.test(text(P.cartons(9000))));
+    var minis = [0, 25, 299, 900].map(function (u) { var m = P.miniCartons(u); return m.querySelectorAll("use").length + text(m); });
+    check("mini cartons: 10 or 100 units each, at most five and then +N, hidden from screen readers", minis.join() === "0,3,5+25,5+4" && P.miniCartons(25).getAttribute("aria-hidden") === "true", minis.join());
 
     var c18 = P.chanceGrid(0.18);
     check("chanceGrid(0.18): 4 filled squares and \"About 4 in 20\"", all(c18, "chance-on").length === 4 && all(c18, "chance-off").length === 16 && /^About 4 in 20 weeks like this one would run out\.$/.test(c18.sentence) && text(one(c18, "chance-text")) === c18.sentence, c18.sentence);

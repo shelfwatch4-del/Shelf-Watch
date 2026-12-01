@@ -131,15 +131,6 @@
 
   /* ---------- pick list ---------- */
 
-  // A few small cartons beside the number (one carton is 100 units from 300 units up, else 10); the number is the answer.
-  function miniCartons(qty) {
-    var per = qty >= 300 ? 100 : 10, n = Math.max(0, Math.ceil(qty / per)), shown = Math.min(n, 5);
-    var kids = [];
-    for (var i = 0; i < shown; i++) kids.push(icon("carton"));
-    if (n > shown) kids.push(el("span", { text: "+" + (n - shown) }));
-    return el("span", { class: "hm-mini", "aria-hidden": "true", "data-test": "mini-cartons" }, kids);
-  }
-
   function buildPick() {
     ui.summary = el("p", { class: "headline", "aria-live": "polite", "aria-atomic": "true", "data-test": "pick-summary" });
     var list = el("div", { id: "action-groups", "data-test": "pick-list" });
@@ -181,7 +172,7 @@
     return el("tr", { tabindex: "0", "data-test": "pick-row", dataset: { id: id, risk: item.risk_level || "" } }, [
       el("td", { class: "cd", "data-label": "Product" }, U.code(id)),
       el("td", { class: "nm", "data-label": "Name" }, el("span", { text: item.description || "" })),
-      el("td", { class: "num", "data-label": "Order quantity (units)" }, el("span", { class: "hm-qty" }, [el("b", { text: fmt(item.recommended_order_qty) }), miniCartons(item.recommended_order_qty)])),
+      el("td", { class: "num", "data-label": "Order quantity (units)" }, el("span", { class: "hm-qty" }, [el("b", { text: fmt(item.recommended_order_qty) }), P.miniCartons(item.recommended_order_qty)])),
       el("td", { "data-label": "Days to reorder" }, el("span", { class: "hm-due" + (tone ? " " + tone : ""), text: days })),
       el("td", { class: "num", "data-label": "Revenue at risk" }, el("span", { class: "cellbar", "data-test": "bar" }, [
         el("i", { "aria-hidden": "true" }, el("b", { style: "--w:" + share.toFixed(1) + "%" })), el("span", { text: money(item.revenue_at_risk) })

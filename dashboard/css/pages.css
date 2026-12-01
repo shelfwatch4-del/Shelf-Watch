@@ -28,8 +28,6 @@
 .docket .go { white-space: nowrap; font-weight: 600; }
 .hm-qty { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .hm-qty b { font: 800 26px/1 var(--f-display); }
-.hm-mini { display: flex; align-items: center; gap: 1px; color: var(--ink); font: 700 11px var(--f-mono); }
-.hm-mini svg { width: 14px; height: 14px; }
 .hm-due { display: inline-block; padding: 2px 8px; border: 1.5px solid var(--ln); font: 700 12px/1.5 var(--f-mono); white-space: nowrap; }
 .hm-due.now { border-color: var(--hi-t); color: var(--hi-t); }
 .hm-due.soon { border-color: var(--me-t); color: var(--me-t); }
@@ -168,6 +166,11 @@
 .iv-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--s4); }
 .iv-create { display: grid; gap: var(--s4); }
 .iv-docket { border-top: 3px dashed var(--ink); }
+.iv-plan { display: grid; gap: var(--s4); }
+.iv-plan:empty { display: none; }
+.iv-plan .micro { margin: 0; }
+.iv-qty { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s2); }
+[data-test="plan-panel"] .card-tape .btn { white-space: nowrap; }
 .iv-cartons { display: grid; gap: var(--s2); min-height: 52px; align-content: center; }
 .flash { outline: 2px solid var(--y); outline-offset: -2px; }
 .is-busy button[data-act] { pointer-events: none; opacity: .6; }
@@ -180,6 +183,7 @@
 }
 @media (max-width: 760px) {
   .iv-edit { grid-template-columns: minmax(0, 1fr); }
+  .iv-qty { justify-content: flex-start; }
   .iv-stock .iv-tools { flex-direction: row; }
   .iv-stock .ledger td[data-key="days_of_cover"] { grid-column: 1 / -1; align-items: stretch; }
   .iv-stock .ledger td[data-key="tools"], [data-test="orders-view"] .ledger td[data-key="tools"] { grid-column: 1 / -1; }
