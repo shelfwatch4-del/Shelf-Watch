@@ -9,14 +9,13 @@ creates none. All functions here commit once at the end, so a failure leaves not
 
 from __future__ import annotations
 
-import csv
-import io
 import math
 from datetime import date
 from typing import Any, Dict, List, Mapping, Optional
 
 from sqlalchemy.orm import Session
 
+from api import csv_export
 from api.crud_inventory import NotFound
 from api.crud_orders import ConflictError
 from api.models import PlanLine, PurchaseOrder, ReplenishmentPlan
@@ -132,9 +131,5 @@ def plan_order_rows(plan: ReplenishmentPlan, descriptions: Mapping[str, Optional
 
 
 def rows_to_csv(rows: List[Dict[str, Any]]) -> str:
-    buf = io.StringIO()
-    writer = csv.DictWriter(buf, fieldnames=EXPORT_COLUMNS, extrasaction="ignore", lineterminator="\n")
-    writer.writeheader()
-    for r in rows:
-        writer.writerow({**r, "description": r.get("description") or ""})
-    return buf.getvalue()
+    """The plan export (FR-W-4)."""
+    return csv_export.rows_to_csv(EXPORT_COLUMNS, rows)
