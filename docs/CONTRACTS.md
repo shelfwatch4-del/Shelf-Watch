@@ -228,7 +228,7 @@ Returns `{model_name, target_mode, feature_groups, features, components, data_ve
 
 ### Analysis Endpoints (all read from MySQL; each block carries a `source` caption string)
 - `GET /api/analysis/lineage` -> `{datasets: [{name, role, rows_raw, date_min, date_max}], funnel: [{step, rows_remaining}], split: {...}, overlap_check: {...}}`
-- `GET /api/analysis/features` -> `{groups, importance: [{feature, group, gain_importance, mean_abs_contribution}], ablation}`
+- `GET /api/analysis/features` -> `{groups, importance: [{feature, group, gain_importance, mean_abs_contribution}], ablation}`; `importance` describes the served model (one row per served feature). `gain_importance` is a share from 0 to 1, `mean_abs_contribution` is in units per week, and the moving-average term is centred on the training mean (contract C17).
 - `GET /api/analysis/tuning` -> `{candidates, trials: [{candidate, trial_no, params, mean_val_wape, is_best}], best_params}`
 - `GET /api/analysis/evaluation` -> `{metrics, by_week, by_segment, by_pattern, over_under, coverage}`
 - `GET /api/analysis/backtest?product_id=` -> `{summary: [...C14 rows], replay: [...C15 rows for the product]}`

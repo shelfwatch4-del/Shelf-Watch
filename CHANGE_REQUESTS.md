@@ -15,6 +15,7 @@
 | CR-013 | Accessibility and motion (Task F8, rounds 1 and 2) | Proposed | Done | Nothing on size: see the CR-005 guideline |
 | CR-015 | Approving a plan creates Approved orders; `plan_id` on orders | Proposed (API and dashboard done) | Done: API and dashboard | Team to agree; line editing (agreed gap) |
 | CR-016 | Fold scores of individual tuning trials are not saved | Proposed (known gap) | Not shown | FR-M-16 is not met for fold scores |
+| CR-017 | Feature importance describes the served model | Proposed (data and contracts done) | Not done: the importance card still describes the old refit | Dashboard text and mock; reload of table `feature_importance`; team to agree |
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
@@ -414,3 +415,31 @@ FR-M-16 requires every tuning trial to be saved with its fold scores. `src/tune.
 
 ### Until Agreed
 `GET /api/model-info` gives fold scores per candidate (best trial). No file under `models/` and not `src/tune.py` is changed.
+
+---
+
+## CR-017: Feature importance describes the served model
+
+- **Date:** 2026-12-01
+- **Status:** Proposed (Task B3c). `src/explain.py`, its tests, both `feature_importance.csv` files and the contracts say this.
+- **Affected Spec:** `docs/SRS.md` FR-M-17; contract C17; `CONTRACTS.md` and `docs/CONTRACTS.md` (`GET /api/analysis/features`). No table or response shape change.
+
+### Problem
+FR-M-17 requires global feature importance from the saved model. The stored file came from a Ridge model refitted only for it:
+
+1. It used 15 features, including `month` and `week_of_year`, which the served model does not use (23.4% of the old shares), and left out the three served last-year features.
+2. It added the raw level `0.2 x roll_mean_4` to Ridge contributions that are measured from the training mean, so the level of demand inflated the share of `roll_mean_4`.
+3. The blend weights were typed into the code.
+
+### Decision
+The importance explains the saved 16-feature model and the blend, with the weights from `config.json`, and measures the moving-average term from the training mean (formula in C17). Of the options compared in Task B3b, this was chosen over the raw moving-average term, over the Ridge part alone and over relabelling the old refit.
+
+### Effects
+- Largest shares: old `roll_mean_4` 26.2%, `month` 12.9%, `roll_mean_8` 11.0%; new `roll_mean_4` 20.4%, `yoy_mean_5w` 15.0%, `roll_mean_8` 13.8%.
+- 16 rows instead of 15; groups `base` and `g3`.
+- No model is retrained and no forecast changes. `GET /api/explain` is unchanged and keeps the uncentred moving-average term.
+- `explain_prediction` without a model now works: it failed on a missing `joblib` import and passed the wrong features.
+
+### Follow-ups
+1. Reload the database: `python scripts/load_mysql.py`. It reloads every reference table.
+2. Dashboard: the importance card, its reading guide, the design kit sample, `DESIGN.md`, the analysis smoke test and `mock/analysis/features.json` still describe the old refit.

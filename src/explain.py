@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import joblib
 from lightgbm import LGBMRegressor
 import numpy as np
 import pandas as pd
@@ -23,13 +24,45 @@ from src.features import (
 )
 from src.train import (
     DEFAULT_TEST_START,
-    RANDOM_SEED,
     make_model,
     split_chronological,
 )
 
 DATA_PROCESSED_DIR: Path = Path("data/processed")
 MODELS_DIR: Path = Path("models")
+
+MA_FEATURE: str = "roll_mean_4"  # the moving-average part of the served blend
+IDENTITY_TOL: float = 1e-6
+IMPORTANCE_FILE: str = "feature_importance.csv"
+
+
+def _read_json(path: Path) -> Any:
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _config_weights(config: dict[str, Any] | None = None) -> tuple[float, float]:
+    """(ridge, moving average) blend weights from config.json ``components``."""
+    from api.model_info import ensemble_weights  # the one validator of the blend
+
+    return ensemble_weights(_read_json(MODELS_DIR / "config.json") if config is None else config)
+
+
+def _load_served_bundle(models_dir: Path) -> tuple[Any, list[str], dict[str, Any]]:
+    """The saved model, its ordered feature list and config.json."""
+    model = joblib.load(models_dir / "best_model.joblib")
+    features = [str(f) for f in _read_json(models_dir / "feature_list.json")]
+    return model, features, _read_json(models_dir / "config.json")
+
+
+def _load_features(groups: Sequence[str] | None = None) -> pd.DataFrame:
+    """Feature table built from the processed weekly demand."""
+    weekly = pd.read_parquet(DATA_PROCESSED_DIR / "weekly_demand.parquet")
+    closed_weeks = pd.read_csv(DATA_PROCESSED_DIR / "closed_weeks.csv")
+    if groups is None:
+        return build_features(weekly, closed_weeks=closed_weeks)
+    return build_features(weekly, closed_weeks=closed_weeks, groups=tuple(groups))
+
 
 
 def explain_row(
@@ -38,7 +71,7 @@ def explain_row(
     feature_names: Sequence[str] | None = None,
     scale_factor: float = 1.0,
     is_ensemble: bool = False,
-    ensemble_weights: tuple[float, float] = (0.8, 0.2),
+    ensemble_weights: tuple[float, float] | None = None,
 ) -> dict[str, Any]:
     """Explain a single observation with exact feature contributions and base value.
 
@@ -53,9 +86,10 @@ def explain_row(
     scale_factor:
         Scaling factor for scale-aware targets (defaults to 1.0 for raw targets).
     is_ensemble:
-        Whether to produce an ensemble explanation (0.8 * Ridge + 0.2 * roll_mean_4).
+        Whether to explain the blend w_ridge * Ridge + w_ma4 * roll_mean_4. Here the whole
+        moving-average term, w_ma4 * raw value, is added to the roll_mean_4 contribution.
     ensemble_weights:
-        Tuple (w_ridge, w_ma4) for ensemble blending, default (0.8, 0.2).
+        Tuple (w_ridge, w_ma4) for ensemble blending; read from models/config.json if None.
 
     Returns
     -------
@@ -77,7 +111,7 @@ def explain_row(
             scale_factor=scale_factor,
             is_ensemble=False,
         )
-        w_ridge, w_ma4 = ensemble_weights
+        w_ridge, w_ma4 = _config_weights() if ensemble_weights is None else ensemble_weights
         base_val = w_ridge * base_exp["base_value"]
         feat_vals = base_exp["feature_values"]
         ma4_val = float(feat_vals.get("roll_mean_4", 0.0))
@@ -220,12 +254,62 @@ def _get_feature_group(feature_name: str, groups: dict[str, list[str]] | None = 
     return "base"
 
 
+def ensemble_contributions(
+    model: Pipeline,
+    rows: pd.DataFrame,
+    features: Sequence[str],
+    weights: tuple[float, float],
+) -> tuple[float, np.ndarray]:
+    """Contributions of the blend, each measured from the training mean.
+
+    Output = w_ridge * model.predict(X) + w_ma * roll_mean_4. Ridge contributions are
+    w_ridge * coefficient * standardised value, so they are zero at the training mean.
+    The moving-average term is centred on the same mean (taken from the fitted scaler):
+    roll_mean_4 also gets w_ma * (value - mean), and w_ma * mean goes into the base value.
+
+    Returns
+    -------
+    tuple[float, np.ndarray]
+        ``(base_value, matrix)`` with one row per row of ``rows`` and one column per
+        feature; ``base_value + matrix.sum(axis=1)`` equals the blended output.
+    """
+    feature_cols = list(features)
+    steps = getattr(model, "named_steps", {})
+    imputer, scaler, estimator = steps.get("imputer"), steps.get("scaler"), steps.get("model")
+    if scaler is None or not hasattr(estimator, "coef_"):
+        raise TypeError("The blend needs a Pipeline with a fitted scaler and a linear model.")
+    if MA_FEATURE not in feature_cols:
+        raise ValueError(f"The blend needs the '{MA_FEATURE}' feature.")
+
+    X = rows[feature_cols]
+    ma_values = X[MA_FEATURE].to_numpy(dtype=np.float64)
+    if np.isnan(ma_values).any():
+        raise ValueError(f"'{MA_FEATURE}' has missing values, so the blend is undefined.")
+
+    X_proc = X if imputer is None else imputer.transform(X)
+    coef = np.asarray(estimator.coef_, dtype=np.float64).ravel()
+    w_ridge, w_ma = weights
+    ma_idx = feature_cols.index(MA_FEATURE)
+    ma_mean = float(scaler.mean_[ma_idx])
+
+    matrix = w_ridge * scaler.transform(X_proc) * coef.reshape(1, -1)
+    matrix[:, ma_idx] += w_ma * (ma_values - ma_mean)
+    base_value = w_ridge * float(estimator.intercept_) + w_ma * ma_mean
+
+    output = w_ridge * np.asarray(model.predict(X), dtype=np.float64) + w_ma * ma_values
+    diff = float(np.max(np.abs(base_value + matrix.sum(axis=1) - output)))
+    if diff > IDENTITY_TOL:
+        raise AssertionError(f"Ensemble decomposition identity failed: max diff = {diff} > {IDENTITY_TOL}")
+    return base_value, matrix
+
+
 def compute_feature_importance(
     model: Any,
     test_df: pd.DataFrame,
     features: Sequence[str],
     feature_groups: dict[str, list[str]] | None = None,
     model_name: str = "lightgbm",
+    ensemble_weights: tuple[float, float] | None = None,
 ) -> pd.DataFrame:
     """Compute gain importance and mean absolute contribution on test rows.
 
@@ -240,7 +324,12 @@ def compute_feature_importance(
     feature_groups:
         Optional feature group dictionary mapping group name -> list of features.
     model_name:
-        Model identifier label (e.g. 'lightgbm' or 'ridge').
+        Model identifier label (e.g. 'lightgbm', 'ridge' or 'ensemble'). For 'ensemble'
+        with a linear Pipeline the blend is explained (see ``ensemble_contributions``) and
+        ``gain_importance`` is each feature's share (0 to 1) of the summed mean absolute
+        contributions.
+    ensemble_weights:
+        (w_ridge, w_ma4) for 'ensemble'; read from models/config.json if None.
 
     Returns
     -------
@@ -281,10 +370,8 @@ def compute_feature_importance(
             coef = np.asarray(estimator.coef_, dtype=np.float64).ravel()
             contrib_matrix = X_proc * coef.reshape(1, -1)
             if model_name == "ensemble":
-                contrib_matrix = 0.8 * contrib_matrix
-                if "roll_mean_4" in feature_cols:
-                    ma4_idx = feature_cols.index("roll_mean_4")
-                    contrib_matrix[:, ma4_idx] += 0.2 * test_df["roll_mean_4"].to_numpy(dtype=np.float64)
+                weights = _config_weights() if ensemble_weights is None else ensemble_weights
+                _, contrib_matrix = ensemble_contributions(model, test_df, feature_cols, weights)
                 mean_abs_contrib = np.mean(np.abs(contrib_matrix), axis=0)
                 sum_mac = float(np.sum(mean_abs_contrib))
                 gain_values = [float(v / sum_mac) if sum_mac > 0 else 0.0 for v in mean_abs_contrib]
@@ -331,68 +418,51 @@ def compute_feature_importance(
 
 def generate_feature_importance_csv(
     features_df: pd.DataFrame | None = None,
-    output_path: Path | None = None,
-    model_name: str | None = None,
-    features: Sequence[str] | None = None,
+    output_dir: Path | str | None = None,
+    models_dir: Path | str | None = None,
 ) -> pd.DataFrame:
-    """Fit final model on training period, evaluate on test, and save feature_importance.csv."""
+    """Importance of the served model on the test rows, saved as feature_importance.csv (FR-M-17).
+
+    Nothing is fitted: the model, the feature list, the blend weights, the feature groups and
+    the test start come from ``models_dir``.
+
+    Parameters
+    ----------
+    features_df:
+        Feature table; built from the processed data with the configured groups if None.
+    output_dir:
+        Folder for the CSV. If None it is written to both data/processed/ and models/.
+    models_dir:
+        Folder holding the saved model artefacts (default models/).
+
+    Returns
+    -------
+    pd.DataFrame
+        The saved rows, one per served feature, largest share first.
+    """
+    source_dir = MODELS_DIR if models_dir is None else Path(models_dir)
+    model, features, config = _load_served_bundle(source_dir)
+    model_name = str(config.get("model_name"))
+    if model_name != "ensemble":
+        raise ValueError(f"Only the served 'ensemble' blend is supported, config.json has '{model_name}'.")
+
     if features_df is None:
-        weekly = pd.read_parquet(DATA_PROCESSED_DIR / "weekly_demand.parquet")
-        closed_weeks = pd.read_csv(DATA_PROCESSED_DIR / "closed_weeks.csv")
-        features_df = build_features(weekly, closed_weeks=closed_weeks)
+        features_df = _load_features(config["groups"])
+    _, test_df = split_chronological(features_df, test_start=config["test_start"])
 
-    train_df, test_df = split_chronological(features_df, test_start=DEFAULT_TEST_START)
-    feature_cols = list(FEATURE_COLUMNS) if features is None else list(features)
-
-    # Determine final model and load tuned parameters
-    tuned_params_file = MODELS_DIR / "tuned_params.json"
-    config_file = MODELS_DIR / "config.json"
-    resolved_model_name = model_name
-    model_params = None
-
-    if resolved_model_name is None and config_file.exists():
-        with open(config_file, "r", encoding="utf-8") as f:
-            c_data = json.load(f)
-            resolved_model_name = c_data.get("model_name", "ensemble")
-
-    if tuned_params_file.exists():
-        with open(tuned_params_file, "r", encoding="utf-8") as f:
-            t_data = json.load(f)
-            if resolved_model_name is None:
-                best_cand = str(t_data.get("best_candidate", "ensemble"))
-                resolved_model_name = "ensemble" if "ensemble" in best_cand else "ridge"
-
-            if resolved_model_name == "ensemble" or resolved_model_name.startswith("ridge"):
-                cand_key = "ridge_raw"
-            else:
-                cand_key = f"{resolved_model_name}_raw"
-
-            if cand_key in t_data.get("candidates", {}):
-                model_params = t_data["candidates"][cand_key]["params"]
-
-    if resolved_model_name is None:
-        resolved_model_name = "ensemble"
-
-    # Train underlying linear model (Ridge) on full training period
-    fit_name = "ridge" if resolved_model_name == "ensemble" else resolved_model_name
-    model = make_model(fit_name, params=model_params)
-    y_train = train_df["target"].to_numpy(dtype=np.float64)
-    model.fit(train_df[feature_cols], y_train)
-
-    # Compute importance on test set
     df_fi = compute_feature_importance(
         model=model,
         test_df=test_df,
-        features=feature_cols,
-        model_name=resolved_model_name,
+        features=features,
+        model_name=model_name,
+        ensemble_weights=_config_weights(config),
     )
 
-    out_file = DATA_PROCESSED_DIR / "feature_importance.csv" if output_path is None else output_path
-    out_file.parent.mkdir(parents=True, exist_ok=True)
-    # Save standard contract columns (including feature_group and group)
-    df_fi.to_csv(out_file, index=False)
-    # Also save to models dir for reference
-    df_fi.to_csv(MODELS_DIR / "feature_importance.csv", index=False)
+    out_dirs = [DATA_PROCESSED_DIR, MODELS_DIR] if output_dir is None else [Path(output_dir)]
+    for out_dir in out_dirs:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        # LF on every OS, so a rerun gives the same bytes as the checked-out file
+        df_fi.to_csv(out_dir / IMPORTANCE_FILE, index=False, lineterminator="\n")
 
     return df_fi
 
@@ -404,13 +474,24 @@ def explain_prediction(
     features_df: pd.DataFrame | None = None,
     feature_cols: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    """Provide detailed explanation payload for a specific product and target week."""
-    cols = list(FEATURE_COLUMNS) if feature_cols is None else list(feature_cols)
+    """Provide detailed explanation payload for a specific product and target week.
+
+    Without a ``model`` the saved one is explained, with its own feature list, feature
+    groups and blend weights from models/.
+    """
+    groups: Sequence[str] | None = None
+    weights: tuple[float, float] | None = None
+    served_cols: list[str] | None = None
+    use_saved = model is None and (MODELS_DIR / "best_model.joblib").exists()
+    if use_saved:
+        model, served_cols, config = _load_served_bundle(MODELS_DIR)
+        groups = config["groups"]
+        weights = _config_weights(config)
+
+    cols = list(feature_cols or served_cols or FEATURE_COLUMNS)
 
     if features_df is None:
-        weekly = pd.read_parquet(DATA_PROCESSED_DIR / "weekly_demand.parquet")
-        closed_weeks = pd.read_csv(DATA_PROCESSED_DIR / "closed_weeks.csv")
-        features_df = build_features(weekly, closed_weeks=closed_weeks)
+        features_df = _load_features(groups)
 
     t_week = pd.Timestamp(target_week).normalize()
     sub = features_df.loc[
@@ -422,16 +503,10 @@ def explain_prediction(
     model_name_used = "ensemble"
     is_ens = True
     if model is None:
-        best_model_file = MODELS_DIR / "best_model.joblib"
-        if best_model_file.exists():
-            model = joblib.load(best_model_file)
-        else:
-            # Fit default Ridge
-            train_df, _ = split_chronological(features_df, test_start=DEFAULT_TEST_START)
-            model = make_model("ridge", params={"alpha": 157.4189})
-            model.fit(train_df[cols], train_df["target"].to_numpy(dtype=np.float64))
-        model_name_used = "ensemble"
-        is_ens = True
+        # No saved model: fit a default Ridge
+        train_df, _ = split_chronological(features_df, test_start=DEFAULT_TEST_START)
+        model = make_model("ridge", params={"alpha": 157.4189})
+        model.fit(train_df[cols], train_df["target"].to_numpy(dtype=np.float64))
     elif isinstance(model, LGBMRegressor) or hasattr(model, "booster_"):
         model_name_used = "lightgbm"
         is_ens = False
@@ -445,7 +520,7 @@ def explain_prediction(
             is_ens = True
 
     row_data = sub.iloc[0]
-    exp = explain_row(model, row_data[cols], feature_names=cols, is_ensemble=is_ens)
+    exp = explain_row(model, row_data[cols], feature_names=cols, is_ensemble=is_ens, ensemble_weights=weights)
 
     features_list = [
         {
@@ -470,11 +545,11 @@ def explain_prediction(
 def main() -> None:
     """Generate and display feature_importance.csv on disk."""
     print("=" * 80)
-    print("TASK M15: GENERATING FEATURE IMPORTANCE (Final Model on Test Rows)")
+    print("TASK M15: GENERATING FEATURE IMPORTANCE (Served Model on Test Rows)")
     print("=" * 80)
 
-    df_fi = generate_feature_importance_csv(model_name=None)
-    csv_path = DATA_PROCESSED_DIR / "feature_importance.csv"
+    df_fi = generate_feature_importance_csv()
+    csv_path = DATA_PROCESSED_DIR / IMPORTANCE_FILE
 
     print(f"\nSaved feature importance to {csv_path} ({len(df_fi)} features).")
     print(f"Final Model: {df_fi['model_name'].iloc[0]}")

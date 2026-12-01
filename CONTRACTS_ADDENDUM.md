@@ -84,7 +84,7 @@ Weekly plans (writes need `X-API-Key`):
 
 Analysis (all read from MySQL; each block carries a `source` caption string):
 - `GET /api/analysis/lineage` -> `{datasets: [{name, role, rows_raw, date_min, date_max}], funnel: [{step, rows_remaining}], split: {...}, overlap_check: {...}}`
-- `GET /api/analysis/features` -> `{groups, importance: [{feature, group, gain_importance, mean_abs_contribution}], ablation}`
+- `GET /api/analysis/features` -> `{groups, importance: [{feature, group, gain_importance, mean_abs_contribution}], ablation}`; `importance` describes the served model (one row per served feature). `gain_importance` is a share from 0 to 1, `mean_abs_contribution` is in units per week, and the moving-average term is centred on the training mean (contract C17).
 - `GET /api/analysis/tuning` -> `{candidates, trials: [{candidate, trial_no, params, mean_val_wape, is_best}], best_params}`
 - `GET /api/analysis/evaluation` -> `{metrics, by_week, by_segment, by_pattern, over_under, coverage}`
 - `GET /api/analysis/backtest?product_id=` -> `{summary: [...C14 rows], replay: [...C15 rows for the product]}`
@@ -145,11 +145,23 @@ MySQL 8 database `shelfwatch`; all tables are defined in `sql/schema.sql` (refer
 
 ### C17 `data/processed/feature_importance.csv` (producer M15, consumers M3 loader, Analysis board)
 `model_name, feature, feature_group, gain_importance, mean_abs_contribution`
-- `model_name`: identifier of the evaluated model (e.g. `lightgbm` or `ridge`).
+The file describes the served model (SRS FR-M-17). `python -m src.explain` writes it to `data/processed/` and, identically, to `models/`. Nothing is refitted: it reads `models/best_model.joblib`, the features in `models/feature_list.json`, and the blend weights, feature groups and test start in `models/config.json`. One row per served feature, largest share first.
+
+- `model_name`: `model_name` from `config.json` (`ensemble`).
 - `feature`: feature column name.
 - `feature_group`: feature group (`base`, `g1`, `g2`, `g3`, `g4`). Also aliased as `group`.
-- `gain_importance`: total gain importance for tree models (LightGBM) or absolute coefficient for linear models (Ridge).
-- `mean_abs_contribution`: mean of the absolute values of per-feature contributions evaluated on held-out test rows.
+- `gain_importance`: a **share** from 0 to 1 (the column name is kept for compatibility; it is neither a tree gain nor a coefficient). It is the feature's `mean_abs_contribution` divided by the sum over all features. The shares add to 1, apart from rounding to 4 decimals.
+- `mean_abs_contribution`: mean, over the held-out test rows, of the absolute value of the feature's contribution to the blended forecast, in units per week.
+
+Contributions, with `w_ridge` and `w_ma` from `config.json` `components` (`ridge_raw`, `moving_avg_4`) and `mean` the training mean of `roll_mean_4` (held by the fitted scaler):
+
+- every feature: `w_ridge x coefficient x standardised value` (zero at the training mean);
+- `roll_mean_4` also gets the moving-average term **centred on the training mean**: `w_ma x (roll_mean_4 - mean)`;
+- base value: `w_ridge x intercept + w_ma x mean`.
+
+Base value plus contributions equals `w_ridge x Ridge + w_ma x roll_mean_4` (before clipping at 0) within 1e-6.
+
+`GET /api/explain/{product_id}` explains one forecast and does not centre this term: there `roll_mean_4` receives `w_ma x roll_mean_4` and the base value is `w_ridge x intercept`. Both add up to the same forecast. The shares show what the model leans on, not cause, and correlated features split the credit.
 
 ---
 
@@ -161,3 +173,4 @@ MySQL 8 database `shelfwatch`; all tables are defined in `sql/schema.sql` (refer
 | 17 Nov 2026 | Single stakeholder decided: risk items gain `action`; model-info gains `policy_backtest`; C14 added | Team |
 | 21 Nov 2026 | C16 (tuning_trials.csv) and C17 (feature_importance.csv) added for M15 explainability | Team |
 | 1 Dec 2026 | CR-006: model-info gains `features`, `components`, `data_version`, `data_to`, `forecast_week`, `fold_scores`; `trained_on` defined | Proposed (Task B3a) |
+| 1 Dec 2026 | CR-017: C17 describes the served blend; `gain_importance` is a share; moving-average term centred on the training mean | Proposed (Task B3c) |
