@@ -21,8 +21,21 @@ from api.models import (
     ReplenishmentPlan,
 )
 
+def load_env_file(path: Optional[str | Path] = None) -> None:
+    """Load .env into the environment, except TEST_DATABASE_URL.
+
+    TEST_DATABASE_URL counts only when it is in the real process environment (tests set it in
+    conftest.py). A `set TEST_DATABASE_URL=` in a .bat deletes the variable, and reading it back
+    from .env would put the API on in-memory SQLite (CR-021).
+    """
+    was_set = "TEST_DATABASE_URL" in os.environ
+    load_dotenv(path)
+    if not was_set:
+        os.environ.pop("TEST_DATABASE_URL", None)
+
+
 # Load environment variables from .env
-load_dotenv()
+load_env_file()
 
 
 def get_database_url(url: Optional[str] = None) -> str:

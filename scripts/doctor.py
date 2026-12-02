@@ -49,10 +49,10 @@ def warn(msg: str) -> None:
 
 
 TEST_DATABASE_URL_WARNING = (
-    "TEST_DATABASE_URL is set in .env. api/db.py prefers it over DATABASE_URL and reads it from .env even "
-    "when scripts\\start_server.bat clears the variable, so the API runs on that database (SQLite) instead of MySQL: "
-    "no forecast data is loaded and nothing is saved to MySQL, and /health reports driver 'sqlite' "
-    "with status 'degraded'. Remove the line from .env, then restart the API."
+    "TEST_DATABASE_URL is set in .env. The API ignores that line (api/db.py reads TEST_DATABASE_URL only from "
+    "the environment of the shell that starts it), but a test run or a shell that exports it would use that database "
+    "(SQLite) instead of MySQL: no forecast data is loaded and nothing is saved to MySQL, and /health reports "
+    "driver 'sqlite' with status 'degraded'. Remove the line from .env to avoid the mix-up."
 )
 
 
@@ -256,7 +256,7 @@ def check_health(base: str) -> None:
     if r.status_code == 200 and body.get("status") == "ok":
         ok(f"GET {base}/health -> ok (database: {driver or 'unknown'})")
     else:
-        why = (" The API is running on SQLite, not MySQL: remove TEST_DATABASE_URL from .env and restart the API."
+        why = (" The API is running on SQLite, not MySQL: clear TEST_DATABASE_URL in the shell that started it (or set DATABASE_URL in .env) and restart the API."
                if driver == "sqlite" else "")
         fail(f"GET {base}/health -> HTTP {r.status_code}, status={body.get('status')!r}, database={driver!r}.{why}")
 

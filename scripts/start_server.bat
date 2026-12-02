@@ -12,7 +12,8 @@ if not exist .env (
   exit /b 1
 )
 call venv\Scripts\activate.bat
-REM api/db.py prefers TEST_DATABASE_URL over DATABASE_URL; blank it so the server always uses MySQL.
+REM api/db.py prefers TEST_DATABASE_URL over DATABASE_URL, but reads it only from the shell environment
+REM (never from .env). Delete it here so a value exported in this shell cannot move the API to SQLite.
 set TEST_DATABASE_URL=
 echo Starting FastAPI on http://127.0.0.1:8000 ...
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000

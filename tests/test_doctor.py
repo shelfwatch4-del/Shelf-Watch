@@ -285,9 +285,10 @@ def test_test_database_url_warning_is_prominent_and_states_the_consequence(doc, 
     lines = [l for l in capsys.readouterr().out.splitlines() if l.startswith("[WARN]")]
     assert len(lines) == 1 and len(doc.WARNS) == 1 and not doc.FAILS
     line = lines[0]
-    for needle in ("TEST_DATABASE_URL", "instead of MySQL", "SQLite", "'degraded'", "nothing is saved to MySQL", "Remove the line"):
+    for needle in ("TEST_DATABASE_URL", "instead of MySQL", "SQLite", "'degraded'", "nothing is saved to MySQL", "ignores that line", "Remove the line"):
         assert needle in line, needle
-    # start_server.bat does not blank it (set X= deletes the variable and load_dotenv reads .env again)
+    # api/db.py ignores the .env line (CR-021 follow-up, Task M18), so the warning must not say it is read
+    assert "reads it from .env" not in line
     assert "(which blanks it)" not in line
 
 
@@ -338,5 +339,5 @@ def test_health_line_names_the_driver_when_ok(doc, monkeypatch, capsys) -> None:
 
 def test_health_on_sqlite_is_a_failure_that_says_so(doc, monkeypatch, capsys) -> None:
     out = _health(doc, monkeypatch, 200, {"status": "degraded", "database": {"driver": "sqlite"}}, capsys)
-    assert len(doc.FAILS) == 1 and "sqlite" in doc.FAILS[0] and "remove TEST_DATABASE_URL from .env" in doc.FAILS[0]
+    assert len(doc.FAILS) == 1 and "sqlite" in doc.FAILS[0] and "clear TEST_DATABASE_URL in the shell" in doc.FAILS[0]
     assert "[FAIL]" in out

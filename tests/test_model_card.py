@@ -516,8 +516,8 @@ def test_the_open_change_requests_are_exactly_the_proposed_ones():
     proposed = {name for name, body in zip(entries[::2], entries[1::2])
                 if re.search(r"^- \*\*Status:\*\* Proposed", body, re.M)}
     assert set(re.findall(r"^\| (CR-\d{3}) \|", _section(8), re.M)) == proposed
-    assert set(re.findall(r"CR-\d{3}", CARD_TEXT)) - {"CR-014"} <= set(entries[::2])
-    assert "CR-014" not in entries[::2]
+    assert set(re.findall(r"CR-\d{3}", CARD_TEXT)) <= set(entries[::2])
+    assert "CR-014" in entries[::2]  # written in Task M18
 
 
 def test_named_tasks_tests_and_files_exist_and_no_commit_hash_is_cited():

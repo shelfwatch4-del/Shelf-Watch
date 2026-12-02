@@ -34,6 +34,7 @@
                   "const j = pm.response.json();",
                   "pm.test(\"status is ok\", () => pm.expect(j.status).to.eql(\"ok\"));",
                   "pm.test(\"database connected\", () => pm.expect(j.database.connected).to.eql(true));",
+                  "pm.test(\"database driver is mysql\", () => pm.expect(j.database.driver, \"sqlite means the API runs on the wrong database\").to.eql(\"mysql\"));",
                   "pm.test(\"tables listed with counts\", () => pm.expect(Object.keys(j.database.tables).length).to.be.above(0));"
                 ]
               }
@@ -131,6 +132,7 @@
                   "const j = pm.response.json();",
                   "pm.test(\"status is ok\", () => pm.expect(j.status).to.eql(\"ok\"));",
                   "pm.test(\"database connected\", () => pm.expect(j.database.connected).to.eql(true));",
+                  "pm.test(\"database driver is mysql\", () => pm.expect(j.database.driver, \"sqlite means the API runs on the wrong database\").to.eql(\"mysql\"));",
                   "pm.test(\"tables listed with counts\", () => pm.expect(Object.keys(j.database.tables).length).to.be.above(0));"
                 ]
               }

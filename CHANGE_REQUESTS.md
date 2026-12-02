@@ -14,12 +14,23 @@
 | CR-009 | Product intelligence also reads `GET /api/forecast/{id}` | Proposed (team decided the dashboard change) | Done | SRS page table |
 | CR-010 | Design rules clarified in the final audit | Proposed | Done | Team to confirm |
 | CR-013 | Accessibility and motion (Task F8, rounds 1 and 2) | Proposed | Done | Nothing on size: see the CR-005 guideline |
+| CR-014 | Only write requests carry the API key (SRS wording) | Proposed (SRS text done, Task M18) | No page change | Team to agree |
 | CR-015 | Approving a plan creates Approved orders; `plan_id` on orders | Proposed (API and dashboard done) | Done: API and dashboard | Team to agree; line editing (agreed gap) |
 | CR-016 | Fold scores of individual tuning trials are not saved | Proposed (known gap) | Not shown | FR-M-16 is not met for fold scores |
 | CR-017 | Feature importance describes the served model | Proposed (data, contracts and dashboard done) | Done (Task F17; design kit shares refreshed in Task M17) | Reload of table `feature_importance`; team to agree |
 | CR-018 | The forecast is the blend; the range stretches to include it | Proposed (code and data done) | No page change. Forecast, risk and plan read the new files after an API restart; analysis needs the reload | Reload; team to agree |
 | CR-019 | The backtest runs on the served blend, not a random model | Proposed (code and data done) | One hint line on the Analysis board. The board reads the tables, so it needs the reload | Reload; team to agree |
 | CR-021 | `/api/health` reports the database driver and is `degraded` on SQLite without forecast data | Proposed (code done) | No page change. The footer lamp already treats any status other than `ok` as a problem, but then reads "database not connected" | Team to agree; lamp wording for the SQLite case |
+
+### Update, Task M18 (2026-12-02)
+
+Nothing below was ratified; every "Proposed" stays "Proposed" until the team agrees. State in code today:
+
+- **Done in code (agreement open):** CR-003, CR-005, CR-006, CR-010, CR-011 (setup and README), CR-012 (API and dashboard), CR-013, CR-014 (SRS text), CR-015, CR-017, CR-018, CR-019, CR-020, CR-021 (including follow-up 2, the bat and `.env` hazard).
+- **Needs the MySQL reload (`load_mysql.py`) and an API restart:** CR-003, CR-017, CR-018, CR-019.
+- **Partly done (the dashboard part only):** CR-008, CR-009.
+- **Not done, waiting for the team:** CR-007, CR-016, and the contract and SRS text of CR-008, CR-009, CR-012.
+- **Team message:** `docs/TEAM_MESSAGE.md` lists what needs agreement.
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
@@ -100,6 +111,7 @@ Rather than silently modifying C10, we propose:
 3. Rerun the stock policy backtest; its files predate the new test predictions. Done in Task M16 (CR-019).
 
 - Later note (Task M17, 2026-12-02): follow-up 2 is done: `mock/analysis/features.json` in Task M15, the backtest mocks in Task M16, and the forecast, metrics, model-info, error-analysis and evaluation mocks in Task M17. Follow-up 1 is still open.
+- Later note (Task M18, 2026-12-02): in code and data (new last-year window, regenerated files). The MySQL tables need the reload (`load_mysql.py`) before the analysis screens show it, and the API needs a restart for forecast, risk and plan. Team agreement is still open; nothing here is ratified.
 
 ---
 
@@ -198,6 +210,7 @@ The mock data itself is in `dashboard/mock/` (775,947 bytes on disk) and does no
 
 ### Open Points
 - The product files were **already above 150 KB** before R0.
+- Later note (Task M18, 2026-12-02): done in code: all five pages and the design kit follow the design system and the size limits (600,000 raw / 175,000 gzip, measured with `scripts\dashboard_size.py`). SRS Section 8.4 still holds the first design tokens. Team agreement is still open; nothing here is ratified.
 
 ---
 
@@ -230,6 +243,7 @@ The footer shows only fields the contract has: "Model <model_name> · Training d
 4. `dashboard/mock/model-info.json`, the dashboard tests and `docs/JS_GUIDE.md` (the `BLEND` question).
 
 - Later note (Task M17, 2026-12-02): the dashboard follow-up above was done in Task F16, so the Status line and the heading above describe the state before it. Task M17 refreshed `headline_metrics` and `interval_coverage` in `mock/model-info.json`. Team agreement is still open.
+- Later note (Task M18, 2026-12-02): done in code: the API, the contracts, the SRS and the dashboard (Task F16) all use `data_to` and `forecast_week`. Team agreement is still open; nothing here is ratified.
 
 ---
 
@@ -247,6 +261,7 @@ Add one field to the `POST /api/predict` response: `forecast_lead_time` (float),
 
 ### Until Agreed
 The Predict page draws the gauge with on hand and the reorder point only, and leaves out the "needed" mark. `Shelf.pict.binGauge` omits any mark whose value is not passed. When the field exists, Predict passes it as `needed` and nothing else changes.
+- Later note (Task M18, 2026-12-02): not done: `forecast_lead_time` is not in `POST /api/predict`, the contracts or the dashboard. Waiting for the team to agree the contract change before any code.
 
 ---
 
@@ -273,6 +288,7 @@ With a "same settings, no delay" baseline, only Delay shock changes the Predict 
 
 ### Until Agreed
 The behaviour above is in the dashboard. No API, contract or SRS text is changed.
+- Later note (Task M18, 2026-12-02): the dashboard part is done. The `baseline` object in `/api/simulate` and the SRS and contract text are not done and wait for the team.
 
 ---
 
@@ -293,6 +309,7 @@ Add `GET /api/forecast/{id}` to the Product intelligence row of the SRS page tab
 
 ### Until Agreed
 The behaviour above is in the dashboard. No API, contract or SRS text is changed.
+- Later note (Task M18, 2026-12-02): the dashboard part is done. The SRS page table still lacks the endpoint; that text change waits for the team.
 
 ---
 
@@ -310,6 +327,7 @@ The behaviour above is in the dashboard. No API, contract or SRS text is changed
 5. ABC x XYZ matrix tints between 52% and 70% are not used, so that cell text keeps 4.5:1.
 6. The Day shift focus ring has an ink line inside the yellow outline; yellow alone is 1.5:1 on a panel. Night shift is unchanged.
 7. A part carton is filled in proportion to the real fraction, clamped 10–90%, so that a filled and an empty part are always visible.
+- Later note (Task M18, 2026-12-02): the dashboard and `dashboard/DESIGN.md` follow the rules. Waiting for the team to confirm them.
 
 ---
 
@@ -330,6 +348,7 @@ Change "3.10 or 3.11" to "3.11" in the places listed above.
 
 ### Until Agreed
 The SRS and `PROJECT_CONTEXT.md` text is not changed.
+- Later note (Task M18, 2026-12-02): setup scripts, `scripts/doctor.py` and `README.md` say Python 3.11 only. Some older documents still allow 3.10 and wait for the team to agree the change.
 
 ---
 
@@ -362,6 +381,7 @@ The documents do not list 503: the SRS lists only 422 for this endpoint, and the
 
 ### Until Agreed
 `CONTRACTS.md`, `CONTRACTS_ADDENDUM.md` and the SRS are not changed.
+- Later note (Task M18, 2026-12-02): the API (503) and the dashboard (Task R12b) are done. The contracts and the SRS do not list the 503 yet; that text waits for the team.
 
 ---
 
@@ -390,6 +410,28 @@ The documents do not list 503: the SRS lists only 422 for this endpoint, and the
 5. The tuning table lists every trial; the funnel's label names every step.
 6. Dimmed items are at full opacity on hover and focus; the selected matrix cell in Day shift has one ink outline.
 7. Size (same method as CR-005): before 472,076 raw / 145,821 gzip, after 480,031 raw / 148,203 gzip. Inside the caps.
+- Later note (Task M18, 2026-12-02): done in code: the dashboard and `dashboard/DESIGN.md`. Waiting for the team to ratify.
+
+---
+
+## CR-014: Only write requests carry the API key
+
+- **Date:** 2026-12-02
+- **Status:** Proposed (Task M18). The SRS text is corrected; team agreement is open.
+- **Affected Spec:** `docs/SRS.md` (notes under FR-MW-6, Section 8 "No login", FR-U-10, risk 7).
+
+### Problem
+Four places in the SRS could be read as saying that every request carries the key, or that the key is "server-side". The API checks `X-API-Key` on write requests only (PUT, POST on orders and plans, PATCH, DELETE). Reads send no key and are open (FR-MW-4). The key is in `dashboard/config.js`, so anyone who inspects the page can read it.
+
+### Decision
+- The four places now say: only write requests carry `X-API-Key`; reads send none; the key is visible in the page configuration, so it protects against casual misuse only.
+- No code, contract or API change.
+
+### Effects
+None on behaviour. Postman (FR-PM-2) already sends the key on writes only.
+
+### Follow-ups
+1. Team to agree the wording.
 
 ---
 
@@ -422,6 +464,7 @@ Line editing (edit quantities or remove lines of a Draft plan) is **not implemen
 5. `dashboard/tests/inventory_smoke.html` (plan approval checks): message, status, column, actions `receive,cancel`, no note, focus, no approve step.
 6. `dashboard/tests/api_smoke.js` (plan approval checks): expect Approved; the "receiving a Pending order is 409" step needs an order created by hand.
 7. `docs/JS_GUIDE.md` (approve trace table): "one Pending order per line".
+- Later note (Task M18, 2026-12-02): done in code: API, tests, contracts, SRS and dashboard (Task F15). Plan line editing is an agreed gap, not built. Team agreement is still open; nothing here is ratified.
 
 ---
 
@@ -440,6 +483,7 @@ FR-M-16 requires every tuning trial to be saved with its fold scores. `src/tune.
 
 ### Until Agreed
 `GET /api/model-info` gives fold scores per candidate (best trial). No file under `models/` and not `src/tune.py` is changed.
+- Later note (Task M18, 2026-12-02): not done: fold scores per tuning trial are still not saved. Waiting for the team to choose between saving them and changing the requirement FR-M-16.
 
 ---
 
@@ -471,6 +515,7 @@ The importance explains the saved 16-feature model and the blend, with the weigh
 2. Dashboard: the importance card, its reading guide, the design kit sample, `DESIGN.md`, the analysis smoke test and `mock/analysis/features.json` still describe the old refit.
 
 - Later note (Task M17, 2026-12-02): follow-up 2 was done in Task F17. Task M17 updated the design kit shares to the values regenerated in Task M15. Follow-up 1 (database reload) and team agreement are still open.
+- Later note (Task M18, 2026-12-02): done in code: `src/explain.py`, both `feature_importance.csv` files, contracts and dashboard (Task F17). The table `feature_importance` needs the MySQL reload. Team agreement is still open; nothing here is ratified.
 
 ---
 
@@ -494,7 +539,7 @@ The forecast is always the blend. `p10 = min(calibrated p10, blend)`, `p90 = max
 ### Follow-ups
 1. Reload the database: `python scripts/load_mysql.py`.
 2. Fit and measure the range around the served blend (coverage is still measured around the moving average).
-
+- Later note (Task M18, 2026-12-02): done in code and data (Task M15). The MySQL reload is needed for the analysis screens, and the API needs a restart. Team agreement is still open; nothing here is ratified.
 
 ---
 
@@ -530,6 +575,7 @@ Without safety stock the blend is slightly worse than the old rows: 6 and 7 more
 2. The SRS interface list for `run_policy_backtest` does not list the new `oof_val` and `segments` arguments.
 
 - Later note (Task M17, 2026-12-02): follow-up 2 is done: the SRS interface list now has both arguments. Follow-up 1 is still open.
+- Later note (Task M18, 2026-12-02): done in code and data (Task M16). The analysis board reads the MySQL tables, so it needs the reload. Team agreement is still open; nothing here is ratified.
 
 ---
 
@@ -552,6 +598,7 @@ With the committed files the response is unchanged. No dashboard script reads ei
 
 ### Follow-ups
 1. A client that reads these fields must accept `null`.
+- Later note (Task M18, 2026-12-02): done in code (Task B4); `/api/model-info` says "not available" instead of showing made-up values. Team agreement is still open; nothing here is ratified.
 
 ---
 
@@ -575,3 +622,4 @@ On MySQL the answer gains one field and keeps `"ok"`. A client that compares the
 ### Follow-ups
 1. Team to agree. Optional: lamp wording for "running on SQLite".
 2. `scripts\start_server.bat` should set the variable to an empty value that survives (as `TEST_DATABASE_URL=` in the environment does), or `.env` should not carry the line. Not changed in Task F11.
+- Later note (Task M18, 2026-12-02): done in code (Task F11). Follow-up 2 is now done too (Task M18): `api/db.py` reads `TEST_DATABASE_URL` only from the real environment (`load_env_file`), never from `.env`, so `scripts\start_server.bat`, a direct `uvicorn` start and the tests behave as documented. The live check started the API through the bat with the line present in a scratch `.env` and `/api/health` answered driver `mysql`. The SRS and the Postman collection carry the `database.driver` text. Lamp wording for the SQLite case is still open. Team agreement is still open; nothing here is ratified.

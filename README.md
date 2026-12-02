@@ -159,7 +159,7 @@ Things to know:
 - The free ngrok URL **changes on restart unless you claim a static domain** in the ngrok dashboard. After a restart, update `baseUrl` in the public Postman environment and give faculty the new address.
 - Keep the latest `mysqldump` backup (`scripts\backup_db.bat`) and the project folder **on a second laptop**, so it can be restored there in minutes (`mysql -u shelf -p shelfwatch < backups\shelfwatch_<date>_<time>.sql`).
 
-On macOS and Linux the `.bat` scripts do not apply. Start the server with the command below; the empty `TEST_DATABASE_URL` makes sure it uses the MySQL `DATABASE_URL` from `.env`.
+On macOS and Linux the `.bat` scripts do not apply. Start the server with the command below. The API reads `TEST_DATABASE_URL` only from the shell environment, never from `.env`; the empty value makes sure a variable exported earlier in that shell cannot move it to SQLite, so it uses the MySQL `DATABASE_URL` from `.env`.
 
 ```bash
 TEST_DATABASE_URL= venv/bin/python -m uvicorn api.main:app --host 127.0.0.1 --port 8000

@@ -302,27 +302,28 @@ What we would do next: use real stock records and forecast each week of the lead
 
 ### Change requests still marked Proposed
 
-The "open point" follows `CHANGE_REQUESTS.md`. There is no entry numbered CR-014.
+The "open point" follows `CHANGE_REQUESTS.md` (latest status notes). None of these has been agreed by the team yet.
 
 | Request | Open point | What we would do next |
 |---|---|---|
 | CR-003 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
-| CR-005 | The SRS still holds the first design tokens | Update that SRS text |
+| CR-005 | The dashboard follows it. The SRS still holds the first design tokens, and the team has not agreed it | Update that SRS text and agree the change |
 | CR-006 | The dashboard part is done (Task F16). Team agreement is open | Agree the change |
 | CR-007 | `POST /api/predict` lacks `forecast_lead_time` | Add the field to the contract and the API |
 | CR-008 | `/api/simulate` takes no `baseline` object | Add it and update the documents |
 | CR-009 | The SRS page table misses an endpoint | Add it to the table |
-| CR-010 | Design rules await team confirmation | Confirm them as a team |
+| CR-010 | Design rules are in the dashboard and await team confirmation | Confirm them as a team |
 | CR-011 | Documents still allow Python 3.10 | Change them to Python 3.11 only |
-| CR-012 | Contracts and SRS do not list the 503 error | Add it to both |
-| CR-013 | Accessibility and motion changes are not ratified | Agree them as a team |
+| CR-012 | The API and dashboard handle the error. Contracts and SRS do not list the 503 error | Add it to both |
+| CR-013 | Done in the dashboard. The accessibility and motion changes are not ratified | Agree them as a team |
+| CR-014 | The SRS text on the API key is corrected (only writes carry the key). Team agreement is open | Agree the wording |
 | CR-015 | Team agreement and plan line editing are open | Agree the change and plan line editing |
 | CR-016 | Fold scores per trial are missing | Save them, or amend the requirement |
 | CR-017 | The dashboard part is done (Task F17). A database reload and team agreement are open | Reload the table and agree the change |
 | CR-018 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
 | CR-019 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
-| CR-020 | Code is done. Team agreement is open | Agree the change |
-| CR-021 | Code is done. Team agreement is open | Agree the change |
+| CR-020 | Code is done: model-info says "not available" instead of made-up values. Team agreement is open | Agree the change |
+| CR-021 | Code is done, including the start script and `.env` hazard. Team agreement is open | Agree the change |
 
 ## 9. Privacy
 

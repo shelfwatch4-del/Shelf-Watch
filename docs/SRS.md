@@ -521,7 +521,7 @@ Base URL locally: `http://localhost:8000`. Interactive documentation is generate
 | GET `/health` | Same as `/api/health` (mirrors the mentor's example) | 200 | n/a |
 | POST `/predict` | Alias of `POST /api/predict`, same body and response (mirrors the mentor's example) | 200 | 404, 422 |
 | GET `/docs` | Interactive Swagger documentation | 200 | n/a |
-| GET `/api/health` | Liveness, database status and row counts of key tables | 200 | n/a |
+| GET `/api/health` | Liveness, database status (`database.connected`, `database.driver` = `mysql` or `sqlite`) and row counts of key tables. `status` is `degraded` when the database cannot be reached, and also on SQLite when `next_week_forecast` has no rows (CR-021) | 200 | n/a |
 | GET `/api/disclaimer` | Simulated-inventory text | 200 | n/a |
 | GET `/api/model-info` | Model name, versions, headline metrics, data version, last data week and forecast week, served features, blend weights, validation fold scores, Kaggle links | 200 | 500 |
 | GET `/api/products` | Products with `total_units` and demand pattern class | 200 | 500 |
@@ -604,7 +604,7 @@ Order status moves only Pending to Approved, Pending to Cancelled, Approved to R
 | FR-DB-7 | `DATABASE_URL` MUST come from `.env`; `.env` MUST NOT be committed and `.env.example` MUST be provided. | MUST |
 | FR-DB-8 | Each prediction request MUST be saved in `prediction_log`. | MUST |
 | FR-DB-9 | No personal data: `CustomerID` MUST NOT be stored in the database (only a `has_customer` flag). | MUST |
-| FR-DB-10 | `/api/health` MUST report database connectivity and the row counts of key tables. | MUST |
+| FR-DB-10 | `/api/health` MUST report database connectivity, the database driver (`database.driver`: `mysql` or `sqlite`) and the row counts of key tables. Its `status` MUST NOT be `ok` when the database cannot be reached, nor when the driver is `sqlite` and `next_week_forecast` has no rows (CR-021). | MUST |
 | FR-DB-11 | `scripts/reset_demo.py` MUST reset the system tables to a seeded demo state for evaluation. | MUST |
 | FR-DB-12 | The README MUST document how to back up and restore the database with `mysqldump`. | SHOULD |
 | FR-DB-13 | Tests SHOULD run on in-memory SQLite for speed and on MySQL when `TEST_DATABASE_URL` is set. | SHOULD |
@@ -620,7 +620,7 @@ Order status moves only Pending to Approved, Pending to Cancelled, Approved to R
 | FR-MW-5 | Rate limit | In-memory limit per client address (default 120 requests per minute), otherwise 429 | SHOULD |
 | FR-MW-6 | Error handler | Converts unhandled errors to a JSON 500 without a stack trace and logs details server-side | MUST |
 
-The API key is visible to anyone who inspects the page, so it protects against casual misuse only. Real systems would use user login, which is out of scope.
+Only write requests carry the key (`X-API-Key`); reads send no key and are open (CR-014). The key sits in `dashboard/config.js`, so anyone who inspects the page can read it: it protects the write endpoints against casual misuse only. Real systems would use user login, which is out of scope.
 
 ### 7.5 Python API client
 
@@ -666,7 +666,7 @@ The analysis board and the Predict page explain how outputs are produced. Every 
 - **Control rail (Home and Predict):** sliders for lead time (1 to 4 weeks), service level (0.80 to 0.99) and starting stock (0.5 to 8 weeks), plus a reset button.
 - **Navigation (all pages):** Home, Predict, Product intelligence, Inventory manager, Analysis board, as ordinary links between five HTML pages.
 - **Footer (all pages):** links to the Kaggle model, notebook and dataset, and to the API documentation at `/docs`.
-- **No login:** there is no login, sign-up or role-selection page. The site opens directly on Home. Write actions are protected by a server-side API key that the pages send from `config.js`; this is not a user login.
+- **No login:** there is no login, sign-up or role-selection page. The site opens directly on Home. Only write actions need an API key: the pages read it from `config.js` and send it as `X-API-Key` on writes, never on reads (CR-014). The key is checked by the server, but anyone who inspects the page can read it, so this is not a user login.
 
 ### 8.2 Pages
 
@@ -691,7 +691,7 @@ The analysis board and the Predict page explain how outputs are produced. Every 
 | FR-U-7 | The risk table and the order list SHOULD export to CSV. | SHOULD |
 | FR-U-8 | Charts MUST have a title or caption, axis labels with units, and the forecast MUST be visually distinct from actuals. | MUST |
 | FR-U-9 | Pages SHOULD be readable at tablet width and usable at phone width. | SHOULD |
-| FR-U-10 | The API address and write key MUST come from `dashboard/config.js` (`apiBase` empty for same origin, `apiKey`). | MUST |
+| FR-U-10 | The API address and the key for write requests MUST come from `dashboard/config.js` (`apiBase` empty for same origin, `apiKey`); read requests send no key (CR-014). | MUST |
 | FR-U-11 | The Shelf MUST draw one bin per product: fill = stock in weeks of forecast demand (0 to 6, clamped); red dashed line = demand during delivery; yellow tick = reorder point; colour and icon = risk class; animated refill when a slider changes. | MUST |
 | FR-U-12 | The headline MUST state the live count of HIGH-risk products, and selecting a bin MUST open `predict.html?product=<id>`. | MUST |
 | FR-U-13 | Light and dark themes MUST follow the system setting with a manual toggle. | MUST |
@@ -1267,7 +1267,7 @@ Given: `forecast_weekly = 100`, `sigma_error = 20`, `avg_weekly_units_train = 90
 | 4 | Contract changes: C4 adds p10, p90 and last average price; C7 moves under `/api` with new endpoints; C8 to C13 are new | Apply `CONTRACTS_ADDENDUM.md`; the team has agreed to follow these recommendations |
 | 5 | Default starting stock of 3 weeks flags few HIGH items (prototype: 1 HIGH, 7 MEDIUM, 22 LOW of 30) | Keep as the stated default; show the sensitivity table; do not tune to a target |
 | 6 | One shelf wall with 100 bins | Wrapping grid with a minimum bin width of 44 px |
-| 7 | The API key in the page configuration is visible | Accept for the demo, rate-limit, and state the limitation |
+| 7 | The API key in the page configuration is visible (only write requests carry it; reads send none) | Accept for the demo, rate-limit, and state the limitation |
 | 8 | `guest_share_4w` is a hypothesis | Keep only if validation supports it and label it as a hypothesis |
 | 9 | The manager persona is assumed, not interviewed | State it as an assumption; review it with the mentor and, if possible, one retail practitioner |
 | 10 | MySQL must be installed and configured on every member's machine | Follow docs/DEPLOY\_LOCAL\_NGROK.md; tests may fall back to in-memory SQLite so work is not blocked |
