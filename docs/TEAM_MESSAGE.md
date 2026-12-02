@@ -78,7 +78,7 @@ Take a backup first if you care about the current data: `scripts\backup_db.bat`.
 
 ## API key rule
 
-Only write requests carry `X-API-Key` (`PUT`, `DELETE` and `PATCH` on inventory and orders, `POST` on orders and plans). Reads send no key and are open. The key sits in `dashboard/config.js` for the pages, so anyone who inspects the page can read it: it keeps out casual misuse only.
+Only write requests carry `X-API-Key` (`PUT`, `DELETE` and `PATCH` on inventory and orders, `POST` on orders and plans). Reads send no key and are open. The key is typed into the key box on the Inventory page and kept only for that browser tab. `dashboard/config.js` holds the placeholder `YOUR_API_KEY`, never a real key. The key protects the write endpoints against casual misuse only.
 
 ## Needs your agreement
 
@@ -113,4 +113,4 @@ venv\Scripts\python.exe scripts\doctor.py
 venv\Scripts\python.exe scripts\dashboard_size.py
 ```
 
-Open `http://127.0.0.1:8000/` and check the lamp in the footer says the API is live.
+Open `http://127.0.0.1:8000/` and check the lamp in the footer says "Live" (the API serves the pages, so they use the same address and need no `ALLOWED_ORIGINS`). A page with `?api=mock` on the address shows "Mock data" and the 30 sample products (a file opened by double-click is also mock, but browsers block the sample files there); `?api=live` forces live and `?api=auto` goes back to the automatic choice.

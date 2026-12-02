@@ -324,6 +324,7 @@ The "open point" follows `CHANGE_REQUESTS.md` (latest status notes). None of the
 | CR-019 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
 | CR-020 | Code is done: model-info says "not available" instead of made-up values. Team agreement is open | Agree the change |
 | CR-021 | Code is done, including the start script and `.env` hazard. Team agreement is open | Agree the change |
+| CR-022 | Code is done: `config.js` picks mock or live from how the page is opened. Team agreement is open | Agree the change |
 
 ## 9. Privacy
 

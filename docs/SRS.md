@@ -691,7 +691,7 @@ The analysis board and the Predict page explain how outputs are produced. Every 
 | FR-U-7 | The risk table and the order list SHOULD export to CSV. | SHOULD |
 | FR-U-8 | Charts MUST have a title or caption, axis labels with units, and the forecast MUST be visually distinct from actuals. | MUST |
 | FR-U-9 | Pages SHOULD be readable at tablet width and usable at phone width. | SHOULD |
-| FR-U-10 | The API address and the key for write requests MUST come from `dashboard/config.js` (`apiBase` empty for same origin, `apiKey`); read requests send no key (CR-014). | MUST |
+| FR-U-10 | The API address MUST come from `dashboard/config.js`: a page served over http(s) uses its own address (`apiBase` empty, same origin) and any other page uses the sample files (`apiBase` "mock"), with `?api=mock` and `?api=live` to force a mode (CR-022). The key for write requests is typed per tab (placeholder only in `config.js`); read requests send no key (CR-014). | MUST |
 | FR-U-11 | The Shelf MUST draw one bin per product: fill = stock in weeks of forecast demand (0 to 6, clamped); red dashed line = demand during delivery; yellow tick = reorder point; colour and icon = risk class; animated refill when a slider changes. | MUST |
 | FR-U-12 | The headline MUST state the live count of HIGH-risk products, and selecting a bin MUST open `predict.html?product=<id>`. | MUST |
 | FR-U-13 | Light and dark themes MUST follow the system setting with a manual toggle. | MUST |
@@ -742,7 +742,7 @@ Typography: Big Shoulders Display for the headline and numbers, Public Sans for 
 **Files**
 
 - `index.html`, `predict.html`, `intelligence.html`, `inventory.html`, `analysis.html`: one file per page
-- `config.js`: `window.SHELFWATCH = { apiBase: "", apiKey: "demo-key" }` (use `"mock"` for offline work against `dashboard/mock/*.json`)
+- `config.js`: sets `window.SHELFWATCH = { apiBase, apiKey: "YOUR_API_KEY" }`; `apiBase` is `""` (same origin) for a page served over http(s) and `"mock"` (offline, `dashboard/mock/*.json`) otherwise, see CR-022
 - `css/style.css`: tokens as CSS variables, light and dark themes
 - `js/common.js`: navigation, theme toggle, disclaimer strip, footer links, shared helpers
 - `js/api.js`: the only module that talks to the API
@@ -917,7 +917,7 @@ A pull request merges only when: all tests pass, a teammate has reviewed it, the
 
 ### 11.2 Configuration
 
-Environment variables are read from a `.env` file that is never committed (`.env.example` lists the names): `DATABASE_URL` (MySQL connection), `API_KEY`, `ALLOWED_ORIGINS` (only needed if the pages are hosted elsewhere), `RATE_LIMIT`, `KAGGLE_DATASET_URL`, `KAGGLE_NOTEBOOK_URL`, `KAGGLE_MODEL_URL`. The pages read the API address from `dashboard/config.js` (`apiBase`, empty for same origin) and send the header `ngrok-skip-browser-warning` on every request.
+Environment variables are read from a `.env` file that is never committed (`.env.example` lists the names): `DATABASE_URL` (MySQL connection), `API_KEY`, `ALLOWED_ORIGINS` (only needed if the pages are hosted elsewhere), `RATE_LIMIT`, `KAGGLE_DATASET_URL`, `KAGGLE_NOTEBOOK_URL`, `KAGGLE_MODEL_URL`. The pages read the API address from `dashboard/config.js` (`apiBase`, empty for same origin when served by the API, CR-022) and send the header `ngrok-skip-browser-warning` on every request.
 
 ### 11.3 Options
 

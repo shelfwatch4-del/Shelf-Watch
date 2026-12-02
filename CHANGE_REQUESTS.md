@@ -21,6 +21,7 @@
 | CR-018 | The forecast is the blend; the range stretches to include it | Proposed (code and data done) | No page change. Forecast, risk and plan read the new files after an API restart; analysis needs the reload | Reload; team to agree |
 | CR-019 | The backtest runs on the served blend, not a random model | Proposed (code and data done) | One hint line on the Analysis board. The board reads the tables, so it needs the reload | Reload; team to agree |
 | CR-021 | `/api/health` reports the database driver and is `degraded` on SQLite without forecast data | Proposed (code done) | No page change. The footer lamp already treats any status other than `ok` as a problem, but then reads "database not connected" | Team to agree; lamp wording for the SQLite case |
+| CR-022 | `dashboard/config.js` picks mock or live from how the page is opened | Proposed (code done, Task M19) | `config.js` only; the pages' own mock and live code is unchanged | Team to agree; SRS FR-U-10 and the example in section 7 reworded |
 
 ### Update, Task M18 (2026-12-02)
 
@@ -623,3 +624,29 @@ On MySQL the answer gains one field and keeps `"ok"`. A client that compares the
 1. Team to agree. Optional: lamp wording for "running on SQLite".
 2. `scripts\start_server.bat` should set the variable to an empty value that survives (as `TEST_DATABASE_URL=` in the environment does), or `.env` should not carry the line. Not changed in Task F11.
 - Later note (Task M18, 2026-12-02): done in code (Task F11). Follow-up 2 is now done too (Task M18): `api/db.py` reads `TEST_DATABASE_URL` only from the real environment (`load_env_file`), never from `.env`, so `scripts\start_server.bat`, a direct `uvicorn` start and the tests behave as documented. The live check started the API through the bat with the line present in a scratch `.env` and `/api/health` answered driver `mysql`. The SRS and the Postman collection carry the `database.driver` text. Lamp wording for the SQLite case is still open. Team agreement is still open; nothing here is ratified.
+
+---
+
+## CR-022: `dashboard/config.js` picks mock or live from how the page is opened
+
+- **Date:** 2026-12-02
+- **Status:** Proposed (code done, Task M19; team agreement open)
+- **Affected Spec:** SRS FR-U-10, the `config.js` example in the SRS (section 7) and the environment paragraph (section 11), `docs/JS_GUIDE.md`, `docs/TEAM_MESSAGE.md`, `docs/DEPLOY_LOCAL_NGROK.md`, README.
+
+### Problem
+The committed `config.js` said `apiBase: "mock"`. The API serves the dashboard at `/`, yet a person who opened `http://127.0.0.1:8000/` saw the 30 sample products, not the live 100. The live check (Task F11) needed a hand-edited copy of the dashboard. The smoke pages run from `file://` and rely on mock, so simply committing `""` would have broken them.
+
+### Decision
+- `config.js` chooses by protocol: a page served over `http:` or `https:` is live (`apiBase ""`, the same address as the page, so no CORS and no `ALLOWED_ORIGINS`); any other page (`file:`, and the `about:` frames of the smoke pages) is mock.
+- `?api=mock` or `?api=live` forces a mode for the tab (kept in `sessionStorage`, `shelfwatch.api`); `?api=auto` clears it. Live is not offered from `file:`.
+- `config.js` still holds only the placeholder `YOUR_API_KEY`. The key is typed on the Inventory page and kept per tab.
+- A file opened by double-click is mock too, but browsers block the sample JSON there (as before this change); the smoke runner starts the browser with file access. Offline sample data needs a served address with `?api=mock`.
+- A page served by another static server (for example `python -m http.server`) is live and cross-origin: use `?api=mock`, or set an `apiBase` address and `ALLOWED_ORIGINS`.
+
+### Effects
+No API or data change. The mock and live code in the pages is unchanged. FR-U-10 now reads: the API address comes from `dashboard/config.js`, which uses the page's own address when served over http(s) and the sample files otherwise.
+
+### Follow-ups
+1. Team to agree. Nothing here is ratified.
+2. SRS sections 6 and 9 still say the key "sits in `config.js`" (CR-014 wording); the key is typed per tab and `config.js` holds a placeholder. Left for the team's next SRS pass.
+

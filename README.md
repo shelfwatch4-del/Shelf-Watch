@@ -148,10 +148,17 @@ Local server plus ngrok, as the mentor prescribed. Full detail and troubleshooti
 2. Check `.env` has `DATABASE_URL` (MySQL) and your own `API_KEY`. The data must already be loaded with `venv\Scripts\python.exe scripts\load_mysql.py`.
 3. Start the API in terminal 1: `scripts\start_server.bat`. It listens on `127.0.0.1:8000` only and does not print the key. Leave the window open.
 4. Check everything from terminal 2: `venv\Scripts\python.exe scripts\doctor.py`. It must end with "All checks passed." (exit code 0).
-5. Open `http://127.0.0.1:8000/` (landing page) and `http://127.0.0.1:8000/docs` (Swagger).
+5. Open `http://127.0.0.1:8000/` (the dashboard, live) and `http://127.0.0.1:8000/docs` (Swagger). The API serves the pages itself, so they use the same address: no CORS and no `ALLOWED_ORIGINS` are needed. The footer lamp says **Live** and Home shows all 100 products. Type your `API_KEY` in the key box on the Inventory page for write actions (it stays in that tab only).
 6. Start the tunnel in terminal 3: `scripts\start_ngrok.bat` (first time only: `ngrok config add-authtoken <token>`). Copy the `https://....ngrok-free.app` address it prints.
 7. Test in Postman: import `postman/Shelfwatch.postman_collection.json` and the local environment, set `apiKey`, run the collection. Then import the public environment, set `baseUrl` to the ngrok address (no trailing slash) and `apiKey`, and run it again. Every test must pass. The collection sends `ngrok-skip-browser-warning: true` on every request.
 8. Take a backup: `scripts\backup_db.bat` writes `backups\shelfwatch_<date>_<time>.sql` (credentials are read from `.env`; the password is never printed). Copy the file to the second laptop.
+
+Live or mock data (`dashboard/config.js` decides from how the page is opened, no file edit needed):
+
+- A page served over http or https (`http://127.0.0.1:8000/`, or the ngrok address) is **live**.
+- A page opened by double-click (`dashboard\index.html`) is set to **mock**, but browsers do not let a file read the sample JSON, so it shows "could not be loaded". For the offline sample data (30 products, lamp "Mock data") open `http://127.0.0.1:8000/?api=mock`, or serve the folder with `venv\Scripts\python.exe -m http.server 8765 --directory dashboard` and open `http://127.0.0.1:8765/index.html?api=mock`.
+- `?api=mock` or `?api=live` on the address forces a mode for that tab; `?api=auto` goes back to the automatic choice.
+- If the API is not running, a live page says "The shelf could not be loaded" and the footer lamp says "API not reachable". Start the API and reload.
 
 Things to know:
 

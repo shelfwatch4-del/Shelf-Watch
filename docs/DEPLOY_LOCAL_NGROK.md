@@ -12,6 +12,8 @@ Follows the mentor's four steps: (1) train and save the model, (2) serve it loca
 
 The public URL works only while the laptop, MySQL, FastAPI and ngrok are all running.
 
+The pages are served by FastAPI, so the browser uses one address for the page and the API: `http://127.0.0.1:8000/` locally and `https://<your-address>.ngrok-free.app/` through ngrok. `dashboard/config.js` sees an http(s) page and uses live data automatically. **No CORS setting is needed** for either address. Only a page served from a different origin (for example `python -m http.server 8765`) is cross-origin: it would need `ALLOWED_ORIGINS=http://127.0.0.1:8765` in `.env` and an `apiBase` of `http://127.0.0.1:8000`, and is not part of the demo. A page with `?api=mock` on the address shows the 30 sample products instead (the lamp says "Mock data"). A file opened by double-click is also set to mock, but the browser blocks the sample files there, so use `?api=mock` on a served address.
+
 ## 1. Install (Windows)
 1. Python 3.11 (tick "Add Python to PATH"), Git, Postman.
 2. **MySQL Community Server 8.x** and MySQL Workbench from mysql.com. Remember the root password. (XAMPP installs MariaDB, not MySQL; use MySQL 8 because the mentor asked for MySQL and the schema uses MySQL 8 features.)
@@ -54,7 +56,8 @@ scripts\start_server.bat
 ```
 (or `venv\Scripts\python -m uvicorn api.main:app --reload --port 8000`)
 Open and check:
-- http://localhost:8000/ : the website (Home, no login)
+- http://127.0.0.1:8000/ : the website (Home, no login). The footer lamp must say "Live" and Home must list 100 products. Add `?api=mock` to see the offline sample data instead.
+- Use `127.0.0.1` or `localhost` consistently in one tab: the key you type is kept per address.
 - http://localhost:8000/docs : Swagger documentation
 - http://localhost:8000/health : `{"status":"ok", ...}`
 
@@ -75,7 +78,7 @@ Open `https://<your-address>/docs` and `/health` in a browser. On the free plan 
 ## 8. Test the public URL with Postman (mentor step 4, second pass)
 1. Import `postman/Shelfwatch.public.postman_environment.json`, set `baseUrl` to your ngrok address (no trailing slash) and `apiKey`.
 2. Select "Shelfwatch public (ngrok)" and run folder 00 and then the whole collection. Screenshot the results next to the local run.
-3. Open the public Home page on a phone to confirm it works from outside your laptop.
+3. Open the public Home page on a phone to confirm it works from outside your laptop. The lamp must say "Live": the page uses the ngrok address for the API as well, so no `ALLOWED_ORIGINS` is needed.
 
 ## 9. Backup and restore
 ```

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>config.js smoke test | Shelfwatch</title>
+<style>body{font:14px system-ui}.pass{color:#1F8F5F}.fail{color:#D93A2F;font-weight:700}</style>
+</head>
+<body>
+<h1 data-test="verdict">Running...</h1>
+<table><tbody data-test="rows"></tbody></table>
+<script src="../config.js"></script>
+<script>
+(function () {
+  // M19: config.js chooses mock or live from how the page is opened. Tested through the pure function pick().
+  var rows = document.querySelector('[data-test="rows"]'), bad = 0, n = 0;
+  function check(name, fn) {
+    var problem; try { problem = fn(); } catch (e) { problem = "threw: " + e.message; }
+    n++; if (problem) bad++;
+    var tr = document.createElement("tr"), a = document.createElement("td"), b = document.createElement("td");
+    a.textContent = name; b.textContent = problem ? "FAIL: " + problem : "PASS"; b.className = problem ? "fail" : "pass";
+    tr.dataset.test = "result"; tr.dataset.result = problem ? "fail" : "pass"; tr.appendChild(a); tr.appendChild(b); rows.appendChild(tr);
+  }
+  function want(actual, expected) { return actual === expected ? "" : "expected " + JSON.stringify(expected) + ", got " + JSON.stringify(actual); }
+  var pick = window.SHELFWATCH_PICK;
+
+  check("pick() is exposed", function () { return typeof pick === "function" ? "" : "missing"; });
+  if (typeof pick === "function") {
+    check("http page: live, same origin", function () { return want(pick("http:", "", null).apiBase, ""); });
+    check("https page (ngrok): live, same origin", function () { return want(pick("https:", "", null).apiBase, ""); });
+    check("file page: mock", function () { return want(pick("file:", "", null).apiBase, "mock"); });
+    check("about:srcdoc frame: mock", function () { return want(pick("about:", "", null).apiBase, "mock"); });
+    check("?api=mock over http: mock and remembered", function () { var r = pick("http:", "?api=mock", null); return want(r.apiBase, "mock") || want(r.keep, "mock"); });
+    check("?api=live over http: live and remembered", function () { var r = pick("http:", "?x=1&api=live", null); return want(r.apiBase, "") || want(r.keep, "live"); });
+    check("?api=live over file: still mock (no server to reach)", function () { return want(pick("file:", "?api=live", null).apiBase, "mock"); });
+    check("?api=auto forgets the choice", function () { var r = pick("http:", "?api=auto", "mock"); return want(r.apiBase, "") || want(r.keep, ""); });
+    check("remembered mock is used when the URL has no choice", function () { var r = pick("http:", "", "mock"); return want(r.apiBase, "mock") || want(r.keep, null); });
+    check("remembered live is used when the URL has no choice", function () { return want(pick("https:", "", "live").apiBase, ""); });
+    check("URL choice beats the remembered one", function () { return want(pick("http:", "?api=live", "mock").apiBase, ""); });
+    check("an unknown value is ignored", function () { var r = pick("http:", "?api=banana", null); return want(r.apiBase, "") || want(r.keep, null); });
+    check("an unknown remembered value is ignored", function () { return want(pick("file:", "", "banana").apiBase, "mock"); });
+  }
+  check("loaded from file:// the page is in mock mode", function () { return want(window.SHELFWATCH.apiBase, "mock"); });
+  check("the key is only the placeholder", function () { return want(window.SHELFWATCH.apiKey, "YOUR_API_KEY"); });
+
+  document.querySelector('[data-test="verdict"]').textContent = bad ? bad + " of " + n + " checks FAIL" : "All " + n + " checks PASS";
+  document.querySelector('[data-test="verdict"]').className = bad ? "fail" : "pass";
+})();
+</script>
+</body>
+</html>

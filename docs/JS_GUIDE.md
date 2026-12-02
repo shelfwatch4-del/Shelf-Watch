@@ -2,7 +2,7 @@
 
 This is the viva guide to the Shelfwatch dashboard: how it fits together, 17 JavaScript concepts, three traces, questions about the whole dashboard and a live demo, all based on its own code in [dashboard/js](../dashboard/js). Excerpts are copied exactly from the files they cite, and [tests/test_js_guide.py](../tests/test_js_guide.py) fails if one no longer matches.
 
-[dashboard/config.js](../dashboard/config.js) currently sets `apiBase: "mock"`, so the dashboard reads the sample files in `dashboard/mock/` and does not call the API.
+[dashboard/config.js](../dashboard/config.js) chooses the data source from how the page is opened. A page served over http or https (the API at `http://127.0.0.1:8000/`, or the ngrok address) is **live** (`apiBase: ""`, the same address as the page). A file opened by double-click (the browser then blocks the sample files, so serve the folder, see "Before you start" in the demo section), and the frames of the smoke pages, are **mock** (`apiBase: "mock"`): the dashboard reads the sample files in `dashboard/mock/` and does not call the API. Add `?api=mock` or `?api=live` to the address to force a mode for the tab, and `?api=auto` to go back to the automatic choice.
 
 ## Contents
 
@@ -54,7 +54,7 @@ config.js -> js/icons.js -> js/motion.js -> js/api.js -> js/labels.js -> js/comm
 
 | File | What it does |
 |---|---|
-| [config.js](../dashboard/config.js) | Settings: where the API is (`apiBase`) and the key placeholder |
+| [config.js](../dashboard/config.js) | Settings: picks mock or live from how the page is opened (`apiBase`) and holds the key placeholder |
 | [icons.js](../dashboard/js/icons.js) | The icon sprite and `Shelf.icon` |
 | [motion.js](../dashboard/js/motion.js) | Reveal, count-up, tilt, and the reduced-motion check |
 | [api.js](../dashboard/js/api.js) | The only file that talks to the API, with the mock version |
@@ -636,9 +636,9 @@ A click on a shelf bin on Home, through to the forecast on Predict.
 13. `run` awaits `Promise.all` of `ShelfApi.predict(body)` and `ShelfApi.getForecast(body.product_id)`.
 14. Both go to `call`, which picks `mock` or `network` according to `IS_MOCK`.
 
-#### Mock path (active today)
+#### Mock path (file pages, the smoke pages, or `?api=mock`)
 
-`config.js` has `apiBase: "mock"`, so `IS_MOCK` is true.
+`config.js` sets `apiBase: "mock"` there, so `IS_MOCK` is true.
 
 | Step | Function | What it does |
 |---|---|---|
@@ -652,9 +652,9 @@ A click on a shelf bin on Home, through to the forecast on Predict.
 
 For `getForecast`, `mockRoute` calls `fixture` for `mock/forecast/<id>.json`; a missing file becomes a 404 result.
 
-#### Live path (not active)
+#### Live path (pages served by the API)
 
-This runs when `apiBase` is `""` or a server address.
+This runs when `apiBase` is `""` or a server address, which is what `config.js` picks for a page opened over http or https.
 
 | Step | Function | What it does |
 |---|---|---|
@@ -785,7 +785,7 @@ For any other failure, `friendly` turns it into a plain message.
 
 ### What is mock mode for?
 
-- With `apiBase: "mock"` the dashboard works with no server, for building pages offline and for the smoke pages. (`call`, `fixture` in [dashboard/js/api.js](../dashboard/js/api.js))
+- With `apiBase: "mock"` (a file opened by double-click, a smoke page, or `?api=mock`) the dashboard works with no server, for building pages offline and for the smoke pages. (`call`, `fixture` in [dashboard/js/api.js](../dashboard/js/api.js))
 - Reads come from JSON files; writes change a copy held in memory, so reloading the page resets them. (`mockRoute`, `state` in [dashboard/js/api.js](../dashboard/js/api.js))
 - Some answers are stand-ins and say so, such as the explanation and the invoice lines. They are not model output or real invoices. (`mockExplain`, `mockTransactions` in [dashboard/js/api.js](../dashboard/js/api.js))
 
@@ -898,7 +898,7 @@ Run this from the project root. The pages must be served: opened as a file, the 
 venv/Scripts/python.exe -m http.server 8765 --bind 127.0.0.1 --directory dashboard
 ```
 
-Check that [dashboard/config.js](../dashboard/config.js) says `apiBase: "mock"`. Open `http://127.0.0.1:8765/index.html` and press F12. In DevTools, Ctrl+P opens a file by name and Ctrl+F finds the line to click for a breakpoint.
+This server is not the API, so the page must be forced into mock mode: open `http://127.0.0.1:8765/index.html?api=mock` (the footer lamp says "Mock data") and press F12. Without `?api=mock` a page served over http is live and finds no API at that address. In DevTools, Ctrl+P opens a file by name and Ctrl+F finds the line to click for a breakpoint.
 
 ### Minute 1: the Network tab
 
