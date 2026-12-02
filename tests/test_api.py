@@ -502,9 +502,11 @@ def _no_customer(obj):
 
 def test_a1_health_and_root_aliases(client):
     h = _json(client.get("/api/health"))
-    assert h["status"] == "ok"
     assert h["database"]["connected"] is True
     assert isinstance(h["database"]["tables"], dict)
+    assert h["database"]["driver"] == "sqlite"
+    # SQLite with no forecast rows is degraded (F11 finding 7); with rows it is ok.
+    assert h["status"] == ("ok" if h["database"]["tables"]["next_week_forecast"] > 0 else "degraded")
     assert _json(client.get("/health")).keys() == h.keys()
 
 

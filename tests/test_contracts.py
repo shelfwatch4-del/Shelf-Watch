@@ -497,3 +497,34 @@ def test_contract_c15_policy_backtest_weekly(env_name: str, data_dir: Path) -> N
     np.testing.assert_allclose(fulfilled.to_numpy(), available.to_numpy(), atol=1e-5)
 
 
+# --- F11: the contract pairs stay identical, and the health mock has the live shape -------------
+
+
+@pytest.mark.parametrize("name", ["CONTRACTS.md", "CONTRACTS_ADDENDUM.md"])
+def test_contract_copies_in_docs_are_identical(name: str) -> None:
+    root = Path(name).read_bytes()
+    assert root == (Path("docs") / name).read_bytes(), f"docs/{name} differs from {name}"
+
+
+@pytest.mark.parametrize("name", ["CONTRACTS.md", "CONTRACTS_ADDENDUM.md"])
+def test_contracts_describe_the_health_driver(name: str) -> None:
+    text = Path(name).read_text(encoding="utf-8")
+    assert "driver" in text and '"degraded"' in text and "CR-021" in text
+
+
+def test_health_mock_has_the_live_shape() -> None:
+    import json
+
+    from api.schemas import HealthDatabaseResponse, HealthResponse
+
+    mock = json.loads(Path("dashboard/mock/health.json").read_text(encoding="utf-8"))
+    assert set(mock) == set(HealthResponse.model_fields)
+    assert set(mock["database"]) == set(HealthDatabaseResponse.model_fields)
+    assert mock["database"]["driver"] == "mysql" and mock["status"] == "ok"
+
+
+@pytest.mark.parametrize("name", ["DEPLOY_LOCAL_NGROK.md", "EVALUATION_PLAN.md"])
+def test_docs_say_to_restart_the_api_after_reset_demo(name: str) -> None:
+    """reset_demo.py writes to MySQL directly; a running API keeps its cached risk figures (F11 finding 6)."""
+    lines = Path("docs", name).read_text(encoding="utf-8").splitlines()
+    assert any("estart the API" in l and "start_server.bat" in l and "reset_demo" in l for l in lines), name

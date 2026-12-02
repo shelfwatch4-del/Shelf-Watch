@@ -106,7 +106,10 @@ def test_demo_runs_end_to_end(api):
     lines = []
     before = api.list_inventory()
     results = run_demo(api, out=lines.append)
-    assert results["health"]["status"] == "ok"
+    health = results["health"]
+    assert health["database"]["connected"] is True and health["database"]["driver"] == "sqlite"
+    # the private test database has no forecast rows, so the server calls itself degraded (F11 finding 7)
+    assert health["status"] == ("ok" if health["database"]["tables"]["next_week_forecast"] > 0 else "degraded")
     assert results["created"]["status"] == "Pending"
     assert results["approved"]["status"] == "Approved"
     assert results["stock"]["on_hand"] == 75

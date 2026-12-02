@@ -322,6 +322,7 @@ The "open point" follows `CHANGE_REQUESTS.md`. There is no entry numbered CR-014
 | CR-018 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
 | CR-019 | Code and data are done. A database reload and team agreement are open | Reload and agree the change |
 | CR-020 | Code is done. Team agreement is open | Agree the change |
+| CR-021 | Code is done. Team agreement is open | Agree the change |
 
 ## 9. Privacy
 

@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FAILS: list[str] = []
+WARNS: list[str] = []  # printed where found and again in the summary; a warning never fails the run
 
 # Tables the system fills at run time; they may legitimately be empty.
 RUNTIME_TABLES = {
@@ -40,6 +41,19 @@ def ok(msg: str) -> None:
 def fail(msg: str) -> None:
     FAILS.append(msg)
     print(f"[FAIL] {msg}")
+
+
+def warn(msg: str) -> None:
+    WARNS.append(msg)
+    print(f"[WARN] {msg}")
+
+
+TEST_DATABASE_URL_WARNING = (
+    "TEST_DATABASE_URL is set in .env. api/db.py prefers it over DATABASE_URL and reads it from .env even "
+    "when scripts\\start_server.bat clears the variable, so the API runs on that database (SQLite) instead of MySQL: "
+    "no forecast data is loaded and nothing is saved to MySQL, and /health reports driver 'sqlite' "
+    "with status 'degraded'. Remove the line from .env, then restart the API."
+)
 
 
 # Files the API loads at start-up (api/main.py) plus the inputs of the feature pipeline.
@@ -130,8 +144,7 @@ def load_env() -> dict:
     elif not env["DATABASE_URL"].startswith("mysql"):
         fail("DATABASE_URL is not a MySQL URL")
     if env.get("TEST_DATABASE_URL"):
-        print("[WARN] TEST_DATABASE_URL is set in .env; api/db.py prefers it over DATABASE_URL. "
-              "scripts\\start_server.bat blanks it; do not start uvicorn any other way.")
+        warn(TEST_DATABASE_URL_WARNING)
     return env
 
 
@@ -238,10 +251,14 @@ def check_health(base: str) -> None:
         body = r.json()
     except Exception:
         body = {}
+    database = body.get("database") if isinstance(body.get("database"), dict) else {}
+    driver = database.get("driver")
     if r.status_code == 200 and body.get("status") == "ok":
-        ok(f"GET {base}/health -> ok")
+        ok(f"GET {base}/health -> ok (database: {driver or 'unknown'})")
     else:
-        fail(f"GET {base}/health -> HTTP {r.status_code}, status={body.get('status')!r}")
+        why = (" The API is running on SQLite, not MySQL: remove TEST_DATABASE_URL from .env and restart the API."
+               if driver == "sqlite" else "")
+        fail(f"GET {base}/health -> HTTP {r.status_code}, status={body.get('status')!r}, database={driver!r}.{why}")
 
 
 def passes(check, *args) -> bool:
@@ -277,6 +294,11 @@ def main(argv: list[str] | None = None) -> int:
                         ("Model files", models_ok), ("Database", database_ok)):
         print(f"  {'PASS' if good else 'FAIL'}  {label}")
     print()
+    if WARNS:
+        print("Warnings")
+        for message in WARNS:
+            print(f"  [WARN] {message}")
+        print()
     if FAILS:
         print(f"{len(FAILS)} check(s) FAILED.")
         return 1

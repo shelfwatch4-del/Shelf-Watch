@@ -19,6 +19,7 @@
 | CR-017 | Feature importance describes the served model | Proposed (data, contracts and dashboard done) | Done (Task F17; design kit shares refreshed in Task M17) | Reload of table `feature_importance`; team to agree |
 | CR-018 | The forecast is the blend; the range stretches to include it | Proposed (code and data done) | No page change. Forecast, risk and plan read the new files after an API restart; analysis needs the reload | Reload; team to agree |
 | CR-019 | The backtest runs on the served blend, not a random model | Proposed (code and data done) | One hint line on the Analysis board. The board reads the tables, so it needs the reload | Reload; team to agree |
+| CR-021 | `/api/health` reports the database driver and is `degraded` on SQLite without forecast data | Proposed (code done) | No page change. The footer lamp already treats any status other than `ok` as a problem, but then reads "database not connected" | Team to agree; lamp wording for the SQLite case |
 
 ## CR-001: SRS Section 5.1 Expected Test Row Count (`800` vs `786`) and Training Target Weeks (`44` vs `35`)
 
@@ -552,3 +553,25 @@ With the committed files the response is unchanged. No dashboard script reads ei
 ### Follow-ups
 1. A client that reads these fields must accept `null`.
 
+---
+
+## CR-021: `/api/health` reports the database driver and does not say "ok" on an empty SQLite
+
+- **Date:** 2026-12-02
+- **Status:** Proposed (code done, Task F11; team agreement open)
+- **Affected Spec:** `GET /api/health` in `CONTRACTS.md`, `CONTRACTS_ADDENDUM.md` and their `docs/` copies.
+
+### Problem
+`api/db.py` prefers `TEST_DATABASE_URL` over `DATABASE_URL`. With `TEST_DATABASE_URL` set in `.env`, the server silently uses an in-memory SQLite database. `scripts\start_server.bat` does not prevent this: its `set TEST_DATABASE_URL=` deletes the variable and `load_dotenv()` then reads it from `.env`. In the live check (Task F11) `/api/health` answered `"status": "ok"` there, with 100 products, 5 stock rows and every data table empty, and nothing in the answer said which database it was.
+
+### Decision
+- `database.driver` is added: `"mysql"` or `"sqlite"`.
+- `status` is `"degraded"` when the database cannot be reached, and also when the driver is `sqlite` and `next_week_forecast` has no rows. A MySQL database is not judged by this rule, and SQLite with forecast rows stays `"ok"`.
+- `scripts/doctor.py` prints the `TEST_DATABASE_URL` warning with its consequence, repeats it in the summary, and its health line names the driver.
+
+### Effects
+On MySQL the answer gains one field and keeps `"ok"`. A client that compares the whole object must accept `driver`. The footer lamp in `dashboard/js/common.js` shows "API up, database not connected" for any status other than `ok`, which is not exact for the SQLite case.
+
+### Follow-ups
+1. Team to agree. Optional: lamp wording for "running on SQLite".
+2. `scripts\start_server.bat` should set the variable to an empty value that survives (as `TEST_DATABASE_URL=` in the environment does), or `.env` should not carry the line. Not changed in Task F11.

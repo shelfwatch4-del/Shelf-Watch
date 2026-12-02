@@ -83,6 +83,7 @@ mysqldump -u shelf -p shelfwatch > backup_YYYYMMDD.sql
 mysql -u shelf -p shelfwatch < backup_YYYYMMDD.sql
 ```
 Keep the dump and the project folder on a second laptop. `python scripts\reset_demo.py` resets stock, plans, orders and logs to the seeded demo state.
+Restart the API after `reset_demo.py` (`scripts\start_server.bat`): a running server keeps its old risk figures until it is restarted.
 
 ## 10. Troubleshooting
 | Symptom | Likely cause and fix |

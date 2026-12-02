@@ -56,4 +56,4 @@ One member **drives the browser** (M4). The presenter of each part narrates.
 - If something fails, say what it is, switch to the fallback within 20 seconds, and continue. Never debug live in front of faculty.
 - If a faculty member types unusual input, let them; the forms validate and the audit log records it.
 - Never claim an improvement the tables do not show. Say "the ablation shows no gain" when it does.
-- After each session: `python scripts\reset_demo.py`.
+- After each session: `python scripts\reset_demo.py`, then restart the API (`scripts\start_server.bat`): a running server keeps its old risk figures until it is restarted.

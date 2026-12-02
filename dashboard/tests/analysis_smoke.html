@@ -86,6 +86,12 @@
     if (!retry("explain")) $(T("ex-product"), pane("explain")).dispatchEvent(new w.Event("change"));
     await until(function () { return $(T("waterfall"), pane("explain")); }, "explain after retry");
     check("A1 Retry loads the weeks and the explanation", $(T("ex-week"), pane("explain")).options.length > 0 && !of("explain", "error").length, $(T("ex-week"), pane("explain")).options.length);
+    // F11: a 422 from the server shows the server's own words, not the generic range message.
+    var bad = stub("getExplain"); bad.mode = "wait";
+    var why422 = "Not enough history before 2010-12-27: need 8 open weeks, have 3.";
+    $(T("ex-week"), pane("explain")).dispatchEvent(new w.Event("change")); await until(function () { return bad.held.length; }, "explain call held for 422");
+    bad.release({ ok: false, data: null, status: 422, error: "Those values are out of range", detail: why422 }); bad.mode = "ok"; await wait(400);
+    check("A1 a 422 on Explain shows the server's own text, not the generic range message", of("explain", "error").length === 1 && pane("explain").textContent.indexOf(why422) >= 0 && !/out of range/.test(pane("explain").textContent), pane("explain").textContent.slice(0, 160));
     var slow = stub("getExplain"); slow.mode = "wait";
     var pick = $(T("ex-product"), pane("explain"));
     $(T("ex-week"), pane("explain")).dispatchEvent(new w.Event("change")); await wait(50);

@@ -19,10 +19,11 @@ from sqlalchemy import (
     Numeric,
     SmallInteger,
     String,
-    func,
 )
 from sqlalchemy.orm import DeclarativeBase, relationship
 from sqlalchemy.types import JSON
+
+from api.clock import server_now
 
 
 class Base(DeclarativeBase):
@@ -172,7 +173,7 @@ class ModelRegistry(Base):
     file_path = Column(String(255), nullable=True)
     library_versions = Column(JSON, nullable=True)
     is_active = Column(SmallInteger().with_variant(Integer, "sqlite"), nullable=False, default=0)
-    created_at = Column(DateTime, server_default=func.now())
+    created_at = Column(DateTime, server_default=server_now())
 
 
 class Prediction(Base):
@@ -370,8 +371,8 @@ class InventoryLevel(Base):
     service_level = Column(Numeric(4, 3), nullable=False, default=0.950)
     updated_at = Column(
         DateTime,
-        server_default=func.now(),
-        onupdate=func.now(),
+        server_default=server_now(),
+        onupdate=server_now(),
     )
 
     product = relationship("Product", back_populates="inventory_level")
@@ -396,7 +397,7 @@ class ReplenishmentPlan(Base):
         default="Draft",
     )
     note = Column(String(255), nullable=True)
-    created_at = Column(DateTime, server_default=func.now())
+    created_at = Column(DateTime, server_default=server_now())
     approved_at = Column(DateTime, nullable=True)
 
     orders = relationship("PurchaseOrder", back_populates="plan")
@@ -436,8 +437,8 @@ class PurchaseOrder(Base):
         nullable=False,
         default="Pending",
     )
-    created_at = Column(DateTime, server_default=func.now())
-    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    created_at = Column(DateTime, server_default=server_now())
+    updated_at = Column(DateTime, server_default=server_now(), onupdate=server_now())
 
     plan = relationship("ReplenishmentPlan", back_populates="orders")
     product = relationship("Product", back_populates="purchase_orders")
@@ -459,7 +460,7 @@ class PredictionLog(Base):
     inputs = Column(JSON, nullable=True)
     outputs = Column(JSON, nullable=True)
     model_name = Column(String(60), nullable=True)
-    created_at = Column(DateTime, server_default=func.now())
+    created_at = Column(DateTime, server_default=server_now())
 
 
 class ApiLog(Base):
@@ -473,4 +474,4 @@ class ApiLog(Base):
     path = Column(String(255), nullable=True)
     status = Column(SmallInteger().with_variant(Integer, "sqlite"), nullable=True)
     duration_ms = Column(Numeric(10, 2), nullable=True)
-    created_at = Column(DateTime, server_default=func.now())
+    created_at = Column(DateTime, server_default=server_now())

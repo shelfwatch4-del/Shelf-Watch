@@ -40,7 +40,7 @@ from api.crud_plans import (
     rows_to_csv,
     update_plan_status,
 )
-from api.db import SessionLocal, get_db, init_db, seed_demo_data
+from api.db import SessionLocal, engine as _engine, get_db, init_db, seed_demo_data
 from api.middleware import register_middleware, requires_api_key
 from api.models import Base, ApiLog, InventoryLevel, PredictionLog, PurchaseOrder, ReplenishmentPlan
 from api.schemas import (
@@ -465,13 +465,27 @@ api_router = APIRouter(prefix="/api", default_response_class=CleanJSONResponse)
 # Meta Endpoints
 # -----------------------------------------------------------------------------
 
+def _database_driver(db: Session) -> str:
+    """'mysql' or 'sqlite': the dialect of the session's database, else of the app's own engine."""
+    try:
+        return db.get_bind().dialect.name
+    except Exception:
+        return _engine.dialect.name
+
+
 @api_router.get(
     "/health",
     response_model=HealthResponse,
     summary="Health check and database table counts",
 )
 def get_health(db: Session = Depends(get_db)) -> Dict[str, Any]:
-    """Check database connectivity and return key table row counts."""
+    """Check database connectivity and return the driver and key table row counts.
+
+    status is "degraded" when the database is unreachable, and also on SQLite when
+    next_week_forecast is empty: SQLite is the silent fallback of api/db.py (TEST_DATABASE_URL set,
+    or DATABASE_URL missing) and it holds only the seeded stock, so the dashboard would have no data.
+    """
+    driver = _database_driver(db)
     tables: Dict[str, int] = {}
     connected = False
     try:
@@ -487,10 +501,12 @@ def get_health(db: Session = Depends(get_db)) -> Dict[str, Any]:
             except Exception:
                 db.rollback()
 
+    no_forecast_data = driver == "sqlite" and tables.get("next_week_forecast", 0) == 0
     return {
-        "status": "ok" if connected else "degraded",
+        "status": "ok" if connected and not no_forecast_data else "degraded",
         "database": {
             "connected": connected,
+            "driver": driver,
             "tables": tables,
         },
     }

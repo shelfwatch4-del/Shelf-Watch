@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Mapping, Optional
 from sqlalchemy.orm import Session
 
 from api import csv_export
+from api.clock import server_now
 from api.crud_inventory import NotFound
 from api.crud_orders import ConflictError
 from api.models import PlanLine, PurchaseOrder, ReplenishmentPlan
@@ -85,14 +86,12 @@ def update_plan_status(db: Session, plan_id: int, status: str) -> ReplenishmentP
     approved_at and the plan status are committed together; if anything fails, all
     of it is rolled back and the plan stays Draft.
     """
-    from datetime import datetime
-
     plan = get_plan(db, plan_id)
     if status not in ("Approved", "Cancelled"):
         raise _invalid_transition(plan.status, status)
     changes: Dict[str, Any] = {"status": status}
     if status == "Approved":
-        changes["approved_at"] = datetime.utcnow()
+        changes["approved_at"] = server_now()  # same clock as created_at
     try:
         claimed = (
             db.query(ReplenishmentPlan)

@@ -269,3 +269,74 @@ def test_no_inventory_hint_otherwise(doc, monkeypatch, capsys, counts, absent) -
 
 def test_the_hint_command_exists(doc) -> None:
     assert (ROOT / "scripts" / "reset_demo.py").is_file()
+
+
+# --- F11 finding 7: the TEST_DATABASE_URL warning and the health line name the database in use ------
+
+
+def _env_file(tmp_path: Path, extra: str = "") -> None:
+    _write(tmp_path / ".env", "API_KEY=abcdefghijklmnopqrst\nDATABASE_URL=mysql+pymysql://u:p@localhost/x\n" + extra)
+
+
+def test_test_database_url_warning_is_prominent_and_states_the_consequence(doc, monkeypatch, tmp_path, capsys) -> None:
+    _env_file(tmp_path, "TEST_DATABASE_URL=sqlite:///:memory:\n")
+    monkeypatch.setattr(doc, "ROOT", tmp_path)
+    doc.load_env()
+    lines = [l for l in capsys.readouterr().out.splitlines() if l.startswith("[WARN]")]
+    assert len(lines) == 1 and len(doc.WARNS) == 1 and not doc.FAILS
+    line = lines[0]
+    for needle in ("TEST_DATABASE_URL", "instead of MySQL", "SQLite", "'degraded'", "nothing is saved to MySQL", "Remove the line"):
+        assert needle in line, needle
+    # start_server.bat does not blank it (set X= deletes the variable and load_dotenv reads .env again)
+    assert "(which blanks it)" not in line
+
+
+def test_no_warning_when_test_database_url_is_absent(doc, monkeypatch, tmp_path, capsys) -> None:
+    _env_file(tmp_path)
+    monkeypatch.setattr(doc, "ROOT", tmp_path)
+    doc.load_env()
+    assert "[WARN]" not in capsys.readouterr().out and doc.WARNS == []
+
+
+def test_warning_is_repeated_in_the_summary_and_is_not_a_failure(doc, monkeypatch, tmp_path, capsys) -> None:
+    _fill_project(doc, tmp_path)
+    monkeypatch.setattr(doc, "ROOT", tmp_path)
+    _stub_environment(doc, monkeypatch, {"DATABASE_URL": "mysql+pymysql://u:p@localhost/x"})
+
+    def env_with_warning() -> dict:
+        doc.warn(doc.TEST_DATABASE_URL_WARNING)
+        return {"DATABASE_URL": "mysql+pymysql://u:p@localhost/x"}
+
+    monkeypatch.setattr(doc, "load_env", env_with_warning)
+    assert doc.main([]) == 0
+    out = capsys.readouterr().out
+    assert out.count(doc.TEST_DATABASE_URL_WARNING) == 2
+    assert out.index("Warnings") < out.rindex("All checks passed.")
+    assert out.rstrip().endswith("All checks passed.")
+
+
+class _Reply:
+    def __init__(self, status_code: int, body: dict) -> None:
+        self.status_code, self._body = status_code, body
+
+    def json(self) -> dict:
+        return self._body
+
+
+def _health(doc, monkeypatch, status_code: int, body: dict, capsys) -> str:
+    import httpx
+
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _Reply(status_code, body))
+    doc.check_health("http://x")
+    return capsys.readouterr().out
+
+
+def test_health_line_names_the_driver_when_ok(doc, monkeypatch, capsys) -> None:
+    out = _health(doc, monkeypatch, 200, {"status": "ok", "database": {"driver": "mysql"}}, capsys)
+    assert "[ OK ] GET http://x/health -> ok (database: mysql)" in out and not doc.FAILS
+
+
+def test_health_on_sqlite_is_a_failure_that_says_so(doc, monkeypatch, capsys) -> None:
+    out = _health(doc, monkeypatch, 200, {"status": "degraded", "database": {"driver": "sqlite"}}, capsys)
+    assert len(doc.FAILS) == 1 and "sqlite" in doc.FAILS[0] and "remove TEST_DATABASE_URL from .env" in doc.FAILS[0]
+    assert "[FAIL]" in out

@@ -42,6 +42,7 @@ class ErrorDetail(BaseSchema):
 class HealthDatabaseResponse(BaseSchema):
     """Database status details in health check."""
     connected: bool = Field(..., description="Whether database connection is healthy")
+    driver: str = Field(..., description="Database in use: 'mysql' or 'sqlite' (SQLite is the fallback and holds no forecast data)")
     tables: Dict[str, int] = Field(
         default_factory=dict,
         description="Row counts for key application tables",
@@ -51,6 +52,7 @@ class HealthDatabaseResponse(BaseSchema):
         json_schema_extra={
             "example": {
                 "connected": True,
+                "driver": "mysql",
                 "tables": {
                     "inventory_levels": 100,
                     "purchase_orders": 4,
@@ -62,7 +64,7 @@ class HealthDatabaseResponse(BaseSchema):
 
 class HealthResponse(BaseSchema):
     """GET /api/health response."""
-    status: str = Field(..., description="API health status (e.g. 'ok')")
+    status: str = Field(..., description="'ok', or 'degraded' when the database is unreachable or is SQLite with no forecast data")
     database: HealthDatabaseResponse = Field(..., description="Database connectivity and row counts")
 
     model_config = ConfigDict(
@@ -71,6 +73,7 @@ class HealthResponse(BaseSchema):
                 "status": "ok",
                 "database": {
                     "connected": True,
+                    "driver": "mysql",
                     "tables": {
                         "inventory_levels": 100
                     }

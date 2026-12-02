@@ -414,3 +414,65 @@ def test_a_draft_plan_can_only_become_approved_or_cancelled(file_db, status):
         with pytest.raises(ConflictError, match=f"from 'Draft' to '{status}'"):
             update_plan_status(s, plan_id, status)
     assert _state(sessions, plan_id) == ("Draft", False, [])
+
+
+# --- F11 finding 1: approved_at and created_at read the same server clock ---------------------
+
+
+def test_server_now_is_the_one_clock_for_created_at_and_approved_at():
+    """Both come from api.clock.server_now(): the column defaults and the approval stamp."""
+    from api import clock
+
+    expr = str(clock.server_now())
+    from api.models import Base
+
+    checked = 0
+    for table in Base.metadata.sorted_tables:
+        for name in ("created_at", "updated_at"):
+            col = table.c.get(name)
+            if col is not None and col.server_default is not None:
+                checked += 1
+                assert str(col.server_default.arg) == expr, f"{table.name}.{name} uses another clock"
+    assert checked >= 5
+
+
+def test_approval_stamps_approved_at_with_the_server_clock(client, monkeypatch):
+    """The stamp is the server_now() expression, not a Python clock such as utcnow()."""
+    from sqlalchemy import literal_column
+
+    from api import clock, crud_plans
+
+    marker = "2031-02-03 04:05:06"
+    monkeypatch.setattr(clock, "server_now", lambda: literal_column(f"'{marker}'"))
+    monkeypatch.setattr(crud_plans, "server_now", clock.server_now, raising=False)
+    plan = _generate(client)
+    r = client.patch(f"/api/plans/{plan['id']}", json={"status": "Approved"}, headers=HEADERS)
+    assert r.status_code == 200, r.text
+    assert r.json()["approved_at"].startswith("2031-02-03T04:05:06"), r.json()["approved_at"]
+
+
+def test_approved_at_is_not_before_created_at(client):
+    plan = _generate(client)
+    body = client.patch(f"/api/plans/{plan['id']}", json={"status": "Approved"}, headers=HEADERS).json()
+    from datetime import datetime
+
+    created = datetime.fromisoformat(body["created_at"])
+    approved = datetime.fromisoformat(body["approved_at"])
+    assert approved >= created, (created, approved)
+    assert (approved - created).total_seconds() < 60
+
+
+def test_no_python_wall_clock_in_the_api_package():
+    """utcnow() and datetime.now() stamp a different clock than the database defaults do."""
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parent.parent / "api"
+    hits = [
+        f"{p.name}:{n}"
+        for p in root.glob("*.py")
+        if p.name != "clock.py"  # its docstring names the clocks it replaces
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if re.search(r"\b(utcnow|datetime\.now)\(", line) and not line.lstrip().startswith("#")
+    ]
+    assert not hits, f"use api.clock.server_now(): {hits}"

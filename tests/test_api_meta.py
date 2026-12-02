@@ -134,7 +134,22 @@ def test_clean_helper_strips_customer_id():
 # Endpoint Tests: GET /api/health and /health
 # -----------------------------------------------------------------------------
 
-def test_health_endpoint(client: TestClient):
+@pytest.fixture
+def reference_data(client: TestClient):
+    """One next_week_forecast row, so the SQLite test database counts as 'has reference data'."""
+    from api.models import NextWeekForecast, Product
+
+    db = next(app.dependency_overrides[get_db]())
+    pid = db.query(Product.product_id).first()[0]
+    db.add(NextWeekForecast(product_id=pid, week_start=date(2011, 12, 5), forecast_weekly=1.0))
+    db.commit()
+    yield
+    db.query(NextWeekForecast).delete()
+    db.commit()
+    db.close()
+
+
+def test_health_endpoint(client: TestClient, reference_data):
     """Verify GET /api/health returns status ok and database table counts."""
     response = client.get("/api/health")
     assert response.status_code == 200
@@ -145,6 +160,37 @@ def test_health_endpoint(client: TestClient):
     assert "tables" in data["database"]
     assert "inventory_levels" in data["database"]["tables"]
     assert data["database"]["tables"]["inventory_levels"] >= 5
+
+
+# F11 finding 7: /health says which database driver is in use and is honest about SQLite fallback.
+
+def test_health_reports_the_database_driver(client: TestClient):
+    for path in ("/api/health", "/health"):
+        assert client.get(path).json()["database"]["driver"] == "sqlite"
+
+
+def test_health_is_degraded_on_sqlite_without_reference_data(client: TestClient):
+    """The silent-fallback case: SQLite holds only the seeded demo rows, so the dashboard has no data."""
+    body = client.get("/api/health").json()
+    assert body["database"]["tables"]["next_week_forecast"] == 0
+    assert body["database"]["connected"] is True
+    assert body["database"]["driver"] == "sqlite"
+    assert body["status"] == "degraded"
+
+
+def test_health_is_ok_on_sqlite_with_reference_data(client: TestClient, reference_data):
+    body = client.get("/api/health").json()
+    assert body["database"]["tables"]["next_week_forecast"] == 1
+    assert (body["status"], body["database"]["driver"]) == ("ok", "sqlite")
+
+
+def test_health_only_sqlite_is_judged_by_reference_rows(client: TestClient, monkeypatch):
+    """A MySQL server is not marked degraded by this rule; only the SQLite fallback is."""
+    import api.main as main
+
+    monkeypatch.setattr(main, "_database_driver", lambda db: "mysql")
+    body = client.get("/api/health").json()
+    assert (body["status"], body["database"]["driver"]) == ("ok", "mysql")
 
 
 def test_health_root_alias(client: TestClient):
@@ -176,7 +222,7 @@ def test_health_degraded_when_db_unreachable(client: TestClient):
             assert r.status_code == 200
             assert r.json() == {
                 "status": "degraded",
-                "database": {"connected": False, "tables": {}},
+                "database": {"connected": False, "driver": "sqlite", "tables": {}},
             }
     finally:
         if previous is not None:
@@ -326,7 +372,7 @@ def test_root_and_api_predict_identical(client: TestClient):
     assert a.json() == r.json()
 
 
-def test_postman_mentor_flow_assertions(client: TestClient):
+def test_postman_mentor_flow_assertions(client: TestClient, reference_data):
     h = client.get("/health")
     assert h.status_code == 200
     j = h.json()

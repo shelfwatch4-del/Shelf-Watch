@@ -47,6 +47,8 @@
 
   function empty(text) { return U.state({ kind: "empty", text: text }); }
   function loading(text) { return U.state({ kind: "loading", text: text }); }
+  // A 422 carries the server's own reason ("Not enough history before ..."); the generic range message hides it.
+  function whyNot(res) { return res.status === 422 && res.detail ? res.detail : res.error; }
   function failed(message, retry) { return U.state({ kind: "error", text: typeof message === "string" ? message : "Check that the API is running, then try again.", action: retry }); }
   function headline(text) { return el("p", { class: "headline", "data-test": "headline", text: text }); }
   function hint(text) { return el("p", { class: "hint", text: text }); }
@@ -875,7 +877,7 @@
           ShelfApi.getExplain(pick.value, weekSel.value || undefined).then(function (res) {
             if (mine !== req) return;
             Shelf.replace(bandBox, explainBand(res.ok ? res.data : null));
-            Shelf.replace(area, res.ok ? explainCards(res.data) : failed(res.error, load));
+            Shelf.replace(area, res.ok ? explainCards(res.data) : failed(whyNot(res), load));
             markContent(body);
           });
         }
@@ -1104,7 +1106,7 @@
       Shelf.replace(featBox, loading("Loading the features..."));
       markContent(body);
       ShelfApi.getExplain(r.product_id, r.week_start).then(function (res) {
-        if (!res.ok) { Shelf.replace(featBox, failed("The feature details could not be loaded: " + (res.error || "unknown error"), loadFeatures)); return markContent(body); }
+        if (!res.ok) { Shelf.replace(featBox, failed("The feature details could not be loaded: " + (whyNot(res) || "unknown error"), loadFeatures)); return markContent(body); }
         var d = res.data, f = arr(d.features), top = bySize(f).slice(0, 3);
         var groups = []; f.forEach(function (x) { if (x.group && groups.indexOf(x.group) < 0) groups.push(x.group); });
         Shelf.replace(featBox, [kvList([["Features built", f.length || null], ["Feature groups", groups.map(groupText).join(", ")], ["History used", arr(d.history_used).length ? arr(d.history_used).length + " weeks" : null]]),

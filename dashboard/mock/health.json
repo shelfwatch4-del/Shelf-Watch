@@ -2,6 +2,7 @@
  "status": "ok",
  "database": {
   "connected": true,
+  "driver": "mysql",
   "tables": {
    "inventory_levels": 2,
    "purchase_orders": 3,

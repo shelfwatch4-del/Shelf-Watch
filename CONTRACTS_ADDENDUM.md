@@ -77,7 +77,7 @@ Orders (writes need `X-API-Key`):
 
 `GET /api/logs?limit=50&offset=0` -> `[{id, request_id, method, path, status, duration_ms, created_at}]`, newest first.
 
-Root aliases (mentor's Postman steps): `GET /health` and `POST /predict` behave exactly like `/api/health` and `/api/predict`. `GET /api/health` returns `{status, database: {connected, tables: {name: rows}}}`.
+Root aliases (mentor's Postman steps): `GET /health` and `POST /predict` behave exactly like `/api/health` and `/api/predict`. `GET /api/health` returns `{status, database: {connected, driver, tables: {name: rows}}}`. `driver` is `"mysql"` or `"sqlite"`; `status` is `"degraded"` when the database is unreachable, and on SQLite when `next_week_forecast` is empty (CR-021).
 
 Weekly plans (writes need `X-API-Key`):
 - `POST /api/plans/generate` -> 201 `{id, week_start, status: "Draft", orders: [...]}`; 409 if a Draft plan exists for the week
@@ -180,3 +180,4 @@ Base value plus contributions equals `w_ridge x Ridge + w_ma x roll_mean_4` (bef
 | 1 Dec 2026 | CR-017: C17 describes the served blend; `gain_importance` is a share; moving-average term centred on the training mean | Proposed (Task B3c) |
 | 1 Dec 2026 | CR-019: C14 states the model behind `best_model` and the source of its safety-stock sigma; columns unchanged | Proposed (Task M16) |
 | 2 Dec 2026 | CR-020: model-info `headline_metrics` and `interval_coverage.val`/`.test` are `null` when not stored | Proposed (Task B4) |
+| 2 Dec 2026 | CR-021: `/api/health` gains `database.driver`; `status` is `degraded` on SQLite without forecast data | Proposed (Task F11) |

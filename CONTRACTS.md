@@ -131,8 +131,9 @@ Every endpoint moves under `/api`. Existing endpoints keep their shapes and gain
 
 ### `GET /api/health`
 ```json
-{"status": "ok", "database": {"connected": true, "tables": {"inventory_levels": 100}}}
+{"status": "ok", "database": {"connected": true, "driver": "mysql", "tables": {"inventory_levels": 100}}}
 ```
+`driver` is `"mysql"` or `"sqlite"`. `status` is `"degraded"` when the database cannot be reached, and also on SQLite when `next_week_forecast` has no rows: SQLite is the silent fallback when `TEST_DATABASE_URL` is set or `DATABASE_URL` is missing, and it holds only the seeded stock, so the dashboard has no data (CR-021).
 
 ### `GET /api/products`
 Returns `[{product_id, description, total_units, pattern_class}]`, ordered by `total_units` descending (training-period total).
