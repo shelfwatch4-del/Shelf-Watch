@@ -1,5 +1,7 @@
 # Shelfwatch: Retail Product Demand Estimation and Stockout Risk Analysis
 
+[![CI](https://github.com/shelfwatch4-del/Shelf-Watch/actions/workflows/ci.yml/badge.svg)](https://github.com/shelfwatch4-del/Shelf-Watch/actions/workflows/ci.yml)
+
 Weekly product-level demand forecasting and configurable simulated stockout-risk analysis built on the UCI Online Retail dataset.
 
 ## Sources of Truth
